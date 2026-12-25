@@ -62,7 +62,17 @@ pnpm dev:web
 
 The API then uses port 8000 and reads its settings from `apps/api/local.env`.
 
-## Check
+## Check the TypeScript code
+
+```sh
+pnpm lint
+pnpm typecheck
+pnpm format
+```
+
+`pnpm lint` checks the code style with ESLint, kebab-case file names, the formatting of all files that Prettier supports, and unused code with knip. Complex functions only give a warning. `pnpm format` fixes the formatting, `pnpm exec eslint --fix .` most of the code style.
+
+## Check the Python code
 
 ```sh
 pnpm check:py
