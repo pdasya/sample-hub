@@ -31,15 +31,15 @@ flowchart TB
     modules -- "results" --> core
 ```
 
-|                      | Core                                                               | Module                                                                 |
-| -------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------- |
-| **Owns**             | Samples, pieces, steps, files, access rights and results           | File readers, formulas and fits of one method                          |
-| **Does**             | Checks access, loads the inputs, runs the module, saves the result | Declares which data it accepts, calculates, returns a result           |
-| **In the web app**   | All screens for samples and progress                               | May bring its own panel                                                |
-| **Knows nothing of** | Band models, diffraction                                           | The database, the file store, access rights, the API and other modules |
+|                      | Core                                                               | Module                                                                                     |
+| -------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| **Owns**             | Samples, pieces, steps, files, access rights and results           | File readers, formulas and fits of one method                                              |
+| **Does**             | Checks access, loads the inputs, runs the module, saves the result | Declares which data it accepts, calculates, returns a result                               |
+| **In the web app**   | All screens for samples and progress                               | May bring its own panel, which gets its data through the API                               |
+| **Knows nothing of** | Band models, diffraction                                           | The code of the application, the database, the file store, access rights and other modules |
 
 - **The core does not import modules.** Only the entry points of the API and of the web app do, and they connect the modules to the core.
-- **Modules never import or call each other.** Linters check both rules by the [names of the packages](../../packages/README.md).
+- **Modules never import or call each other.** Linters check both rules by the [names of the packages](../../packages/README.md), for imports between Python modules from the first module on.
 - **Long calculations run in a separate process**, so that they do not block the API.
 - **A separate service is an exception**, for a module with heavy or conflicting dependencies.
 
@@ -50,9 +50,9 @@ One module reads what another has calculated only as a result stored by the core
 1. The core gives SeeBand the measured data. SeeBand returns the electronic thermal conductivity, and the core stores it.
 2. The core gives XRD the diffraction pattern. XRD returns the density, and the core stores it.
 3. The core gives Thermal both stored results together with the thermal measurement. Thermal does not know which module they came from.
-4. The core stores the result of Thermal with links to all its inputs.
+4. Thermal returns its result, and the core stores it with links to all three inputs.
 
-Each result also keeps the version of its module and the parameters. A new calculation adds a result and never overwrites an old one. This makes it possible to trace a value back to the original files and to recognise a result whose inputs have changed.
+Every result keeps the version of its module, the parameters and links to its inputs. A new calculation adds a result and never overwrites an old one. This makes it possible to trace a value back to the original files and to recognise a result whose inputs have changed.
 
 ## Reasons
 
