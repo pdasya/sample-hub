@@ -48,6 +48,8 @@ Everything below is the agreed target or, where marked _proposed_, a convention 
 The `fastapi` skill comes with the package and does not know this project. Here:
 
 - **The app is built by `create_app()`**, not by a module-level `app`. `pnpm dev:api` starts that factory, so do not switch to `fastapi dev` or an entrypoint in `pyproject.toml`.
+- **A model that the API returns extends `ResponseModel`** (`shared/schemas.py`), also when it is nested in another. Otherwise a field with a default is optional in the web types. Request models extend `BaseModel`. A route never uses `response_model_exclude_none`, `_unset` or `_defaults`: they leave out fields that the web types promise.
+- **The name of a route function names the operation** in OpenAPI and in the web types, so it is unique in the whole API: `list_series`, not `list_all`.
 - **Tables use SQLAlchemy and Alembic**, not SQLModel. Tables and the Pydantic schemas of the API stay separate.
 - **Types are checked by mypy**, not by ty.
 - **Hosting is not chosen.** Do not deploy to FastAPI Cloud or set up telemetry exporters.
