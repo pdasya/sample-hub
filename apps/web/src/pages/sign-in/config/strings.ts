@@ -10,6 +10,8 @@ export const SIGN_IN_STRINGS = localized({
     passwordMissing: "Enter your password",
     submit: "Sign in",
     submitting: "Signing in…",
+    noAccount: "No account yet?",
+    signUp: "Sign up here",
     about: {
       label: "About",
       slogan: "Every sample, every step, in one place.",

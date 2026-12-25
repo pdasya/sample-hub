@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { CheckIcon } from "lucide-react";
-import { Navigate, useLocation } from "react-router";
+import { Link, Navigate, useLocation } from "react-router";
 
 import { sessionQuery } from "@/shared/api";
-import { SHARED_STRINGS } from "@/shared/config";
+import { PATHS, SHARED_STRINGS } from "@/shared/config";
 import { AppLogo } from "@/shared/ui/app-logo";
 import { PageHeading } from "@/shared/ui/layout";
 import { LoadingState } from "@/shared/ui/screen-states";
@@ -65,6 +65,15 @@ export const SignInPage = () => {
           {/* Not `isPending`: it is true again during every later check, and the form would lose
               what was typed. */}
           {isFetched ? <SignInForm /> : <LoadingState />}
+          <p className="m-0 text-center text-(--color-zinc-600)">
+            {SIGN_IN_STRINGS.noAccount}{" "}
+            <Link
+              to={PATHS.signUp}
+              className="font-medium text-foreground underline"
+            >
+              {SIGN_IN_STRINGS.signUp}
+            </Link>
+          </p>
         </div>
       </main>
     </div>

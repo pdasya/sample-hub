@@ -21,6 +21,7 @@ export const APP_STRINGS = localized({
       microscopy: "Microscopy",
     },
     planned: "Planned",
+    signUp: "Sign up",
     signOut: "Sign out",
     signingOut: "Signing out…",
     signOutFailed: "You may still be signed in. Try again.",

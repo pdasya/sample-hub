@@ -156,6 +156,16 @@ test("an address of another site is not opened after signing in", async () => {
   });
 });
 
+test("the link for a person without an account opens without signing in", async () => {
+  await open(PATHS.signIn);
+  fireEvent.click(screen.getByRole("link", { name: SIGN_IN_STRINGS.signUp }));
+
+  expect(
+    await screen.findByRole("heading", { name: APP_STRINGS.signUp }),
+  ).toBeTruthy();
+  expect(currentAddress()).toBe(PATHS.signUp);
+});
+
 test("password managers recognise the fields", async () => {
   await open(PATHS.signIn);
 
