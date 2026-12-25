@@ -49,7 +49,8 @@ These rules win over anything below.
 - An event saved by another `commit()` than its change, in a background task or after the response. One of the two can then exist without the other.
 - An event without who, when, what, the old value or the new one. The old value must be read before the change. The person comes from the session, not from the request body.
 - A bulk action that writes no list of samples, or one event per sample.
-- Code, a grant or a cascade that lets the application change or delete events, or an event with a foreign key that disappears with its sample.
+- An event table that the application can change or delete rows of. Nothing has to do so yet: it is enough that the migration does not limit the role of the application to `INSERT` and `SELECT`, or that this role owns the table or is a superuser, which grants do not limit.
+- An event with a foreign key, so that it blocks the deletion of its sample or disappears with it.
 - A password, its hash, a token or the content of a file inside an event.
 
 ### Migrations
@@ -71,12 +72,17 @@ These rules win over anything below.
 - A converted value without the source value and unit, or rows that are dropped or corrected without a record.
 - An attempt or a result that is changed or deleted instead of adding a new one.
 
+### Deleting and simultaneous edits
+
+- A row that belongs in the trash is deleted for good instead of getting `deleted_at`, or a list, count or export still includes rows that have it.
+- An edit that saves over a newer value without checking the `version`, so that someone's change is lost silently. `update()` of a table with a `version` skips that check.
+
 ## Not a finding
 
 - A missing event for a row that is not a record of the group's work, such as a session or a queued job, or for `updated_at`.
 - Reference rows such as units that a migration inserts without an event.
 - A missing lock timeout, `NOT VALID` or concurrent index while nobody works in Sample Hub yet. The database skill says when they start to matter.
-- A table or helper without a route: nothing reaches it yet. Say in one line what the first route or service needs.
+- A missing access check or event for a table or helper that no route, job or script reaches yet. Say in one line what the first one needs. Migrations, constraints, cascades, grants and file keys are still checked in full.
 - Test fixtures and factories that write without a check or an event.
 
 ## Findings
