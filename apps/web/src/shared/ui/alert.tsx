@@ -21,6 +21,7 @@ const alertVariants = cva(
   },
 );
 
+/** Has no role: pass `role="alert"` for something urgent that appears, `role="status"` for the rest. */
 const Alert = ({
   className,
   variant,
@@ -28,7 +29,6 @@ const Alert = ({
 }: React.ComponentProps<"div"> & VariantProps<typeof alertVariants>) => (
   <div
     data-slot="alert"
-    role="alert"
     className={cn(alertVariants({ variant }), className)}
     {...props}
   />
@@ -37,10 +37,7 @@ const Alert = ({
 const AlertTitle = ({ className, ...props }: React.ComponentProps<"div">) => (
   <div
     data-slot="alert-title"
-    className={cn(
-      "col-start-2 line-clamp-1 min-h-4 font-medium tracking-tight",
-      className,
-    )}
+    className={cn("col-start-2 min-h-4 font-medium tracking-tight", className)}
     {...props}
   />
 );

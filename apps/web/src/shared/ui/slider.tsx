@@ -10,9 +10,13 @@ const Slider = ({
   min = 0,
   max = 100,
   "aria-label": ariaLabel,
+  thumbLabels,
   "aria-labelledby": ariaLabelledBy,
   ...props
-}: React.ComponentProps<typeof SliderPrimitive.Root>) => {
+}: React.ComponentProps<typeof SliderPrimitive.Root> & {
+  /** A name for each thumb. A slider with several values needs it to tell them apart. */
+  thumbLabels?: readonly string[];
+}) => {
   const _values = React.useMemo(
     () =>
       Array.isArray(value)
@@ -54,9 +58,9 @@ const Slider = ({
           data-slot="slider-thumb"
           key={index}
           // The thumb has the role of slider, so its name belongs here, not on the root.
-          aria-label={ariaLabel}
+          aria-label={thumbLabels?.[index] ?? ariaLabel}
           aria-labelledby={ariaLabelledBy}
-          className="block size-4 shrink-0 rounded-full border border-primary bg-background shadow-sm ring-ring/50 transition-[color,box-shadow] hover:ring-4 focus-visible:ring-4 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
+          className="block size-4 shrink-0 rounded-full border border-primary bg-background shadow-sm ring-ring/50 transition-[color,box-shadow] hover:ring-4 focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
         />
       ))}
     </SliderPrimitive.Root>
