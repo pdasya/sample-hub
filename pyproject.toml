@@ -15,4 +15,45 @@ members = ["apps/api"]
 sample-hub-api = { workspace = true }
 
 [dependency-groups]
-dev = ["sample-hub-api"]
+dev = [
+    "sample-hub-api",
+    "httpx2>=2.16",
+    "mypy>=1.15",
+    "pytest>=8",
+    "ruff>=0.11",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+extend-exclude = [".claude"]
+# Lets the import order tell our packages from installed ones.
+src = ["apps/api/src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "T20", "RUF100"]
+# The complexity rules run only in `pnpm lint:py-complexity`; their `noqa` exemptions are not unused.
+external = ["C901", "PLR0912", "PLR0915"]
+
+# Thresholds for the complexity report (`pnpm lint:py-complexity`), which warns and never fails.
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-branches = 12
+max-statements = 50
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+files = ["apps/api/src", "apps/api/tests"]
+# Test folders have no __init__.py, so two files with the same name need their path in the module name.
+mypy_path = "apps/api/src:apps/api"
+explicit_package_bases = true
+
+[tool.pytest.ini_options]
+testpaths = ["apps/api/tests"]
+addopts = "--import-mode=importlib"
+# So that tests can import shared helpers: `from tests.factories import make_sample`.
+pythonpath = ["apps/api"]
+anyio_mode = "auto"
