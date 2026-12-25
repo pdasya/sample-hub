@@ -32,18 +32,15 @@ const LinkGroup = ({
 
 const NavigationLink = ({
   to,
-  onNavigate,
   children,
 }: {
   to: string;
-  onNavigate: (() => void) | undefined;
   children: ReactNode;
 }) => (
   <li>
     <NavLink
       to={to}
       end={to === PATHS.home}
-      onClick={onNavigate}
       className={({ isActive }) =>
         cn(
           "flex h-11 items-center gap-2.5 rounded-md px-2 font-medium lg:h-8.5",
@@ -58,15 +55,11 @@ const NavigationLink = ({
   </li>
 );
 
-export const NavigationLinks = ({
-  onNavigate,
-}: {
-  onNavigate?: () => void;
-}) => (
+export const NavigationLinks = () => (
   <>
     <LinkGroup title={APP_STRINGS.workspace}>
       {SCREEN_LINKS.map(({ id, path, icon: Icon }) => (
-        <NavigationLink key={id} to={path} onNavigate={onNavigate}>
+        <NavigationLink key={id} to={path}>
           <Icon aria-hidden="true" className="size-4 flex-none" />
           {APP_STRINGS.screens[id]}
         </NavigationLink>
@@ -74,7 +67,7 @@ export const NavigationLinks = ({
     </LinkGroup>
     <LinkGroup title={APP_STRINGS.modules}>
       {MODULE_LINKS.map(({ id, path, icon, colorClass }) => (
-        <NavigationLink key={id} to={path} onNavigate={onNavigate}>
+        <NavigationLink key={id} to={path}>
           <span
             className={cn(
               "flex size-6 flex-none items-center justify-center rounded-md bg-[color-mix(in_srgb,currentColor_7%,var(--background))]",

@@ -15,7 +15,7 @@ export const APP_STRINGS = localized({
     },
     modules: "Modules",
     moduleNames: {
-      seeband: "Seeband",
+      seeband: "SeeBand",
       thermal: "Thermal",
       xrd: "XRD",
       microscopy: "Microscopy",

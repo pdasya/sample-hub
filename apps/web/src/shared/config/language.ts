@@ -16,5 +16,6 @@ export const LANGUAGE: Language = readLanguage(
  * Picks the texts of the current language. Each further language of a slice is a file next to its
  * `strings.ts`, such as `strings-de.ts`, passed here under its code.
  */
-export const localized = <Texts>(texts: Record<Language, Texts>): Texts =>
-  texts[LANGUAGE];
+export const localized = <Texts>(
+  texts: { en: Texts } & Record<Language, NoInfer<Texts>>,
+): Texts => texts[LANGUAGE];
