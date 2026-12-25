@@ -18,7 +18,7 @@ They are in `apps/api/tests/conftest.py`:
 - To send requests as a signed-in person, create one with `make_account_with_password()` and post its address and `PASSWORD` to `/api/session`. The client keeps the cookie.
 
 - `ASGITransport` does not run the lifespan of the application. What the lifespan creates is replaced through `dependency_overrides`.
-- The session of the test and of the route is the same object, so a changed row can be stale in it. Read it back with `await session.refresh(row)`, or select the column.
+- Each request gets a session of its own in the same transaction. It sees what the test flushed, and what a service forgets to commit is gone afterwards. An object that the test loaded before the request is stale: read it back with `await session.refresh(row)`, or select the column.
 
 ## Factories
 

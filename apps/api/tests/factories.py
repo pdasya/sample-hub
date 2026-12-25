@@ -23,8 +23,8 @@ async def make_account(session: AsyncSession, **values: Any) -> Account:
 
 
 async def make_account_with_password(session: AsyncSession, **values: Any) -> Account:
-    """Signs in with PASSWORD. Committed, so that a rollback in a service keeps it."""
+    """Signs in with PASSWORD."""
     account = await make_account(session, **values)
     session.add(AccountPassword(account_id=account.id, password_hash=hash_password(PASSWORD)))
-    await session.commit()
+    await session.flush()
     return account

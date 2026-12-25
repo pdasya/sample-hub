@@ -181,7 +181,6 @@ async def test_block_ends_with_its_time(session: AsyncSession, sign_in: SignIn) 
     for _ in range(MAX_ATTEMPTS + 1):
         await sign_in(account.email, "another-password")
     await session.execute(update(SignInAttempts).values(resets_at=func.now()))
-    await session.commit()
 
     assert (await sign_in(account.email, "another-password")).status_code == 401
     assert (await session.scalars(select(SignInAttempts.attempts))).all() == [1]

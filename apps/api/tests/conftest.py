@@ -118,7 +118,16 @@ def app() -> FastAPI:
 
 @pytest.fixture
 async def client(app: FastAPI, session: AsyncSession) -> AsyncIterator[AsyncClient]:
-    app.dependency_overrides[get_session] = lambda: session
+    async def open_request_session() -> AsyncIterator[AsyncSession]:
+        # A session of its own, as in the application: what a service does not commit is lost.
+        async with AsyncSession(
+            bind=await session.connection(),
+            expire_on_commit=False,
+            join_transaction_mode="create_savepoint",
+        ) as request_session:
+            yield request_session
+
+    app.dependency_overrides[get_session] = open_request_session
     app.dependency_overrides[get_session_cookie] = lambda: SessionCookie(is_secure=True)
     # Over HTTPS, or the client would not send the Secure cookie back.
     async with AsyncClient(transport=ASGITransport(app=app), base_url="https://test") as client:

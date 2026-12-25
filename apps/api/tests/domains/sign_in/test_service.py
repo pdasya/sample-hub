@@ -1,7 +1,7 @@
 import asyncio
 
 import pytest
-from sqlalchemy import URL, delete
+from sqlalchemy import URL, delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -31,6 +31,8 @@ async def test_simultaneous_attempts_do_not_pass_the_limit(
     # Each attempt has its own connection, so its rows are committed and removed here.
     try:
         results = await asyncio.gather(*(attempt() for _ in range(service.MAX_ATTEMPTS + 5)))
+        async with AsyncSession(engine) as session:
+            stored = (await session.scalars(select(SignInAttempts.attempts))).one()
     finally:
         async with AsyncSession(engine) as session:
             await session.execute(delete(SignInAttempts))
@@ -39,3 +41,4 @@ async def test_simultaneous_attempts_do_not_pass_the_limit(
 
     assert results.count("WrongCredentialsError") == service.MAX_ATTEMPTS
     assert results.count("TooManyAttemptsError") == 5
+    assert stored == service.MAX_ATTEMPTS
