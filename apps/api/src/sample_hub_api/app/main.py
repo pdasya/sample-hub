@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.routing import APIRoute
 
 from sample_hub_api.app.settings import Settings
 from sample_hub_api.domains.health.router import router as health_router
@@ -33,6 +34,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         yield
 
 
+def _name_operation(route: APIRoute) -> str:
+    # FastAPI's own name contains the path, so the web types would change with every address.
+    return route.name
+
+
 def create_app() -> FastAPI:
     app = FastAPI(
         title="Sample Hub API",
@@ -41,6 +47,7 @@ def create_app() -> FastAPI:
         docs_url=DOCS_PATH,
         redoc_url=None,
         lifespan=lifespan,
+        generate_unique_id_function=_name_operation,
     )
     app.include_router(health_router, prefix="/api")
     return app
