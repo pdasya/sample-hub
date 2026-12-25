@@ -5,6 +5,7 @@ Sample Hub tracks series of samples from weighing and synthesis to measurement: 
 The project has just started: the web app, the API, the database and the file store run, but they are still empty. The [Roadmap](https://github.com/pdasya/sample-hub/issues/157) lists the tasks.
 
 - [Architecture and stack](docs/architecture.md)
+- [Decision: core and analysis modules](docs/decisions/core-and-modules.md)
 
 ## Repository
 

@@ -5,7 +5,7 @@ description: Where code belongs in Sample Hub and which rules its data model mus
 
 # Sample Hub architecture
 
-One application with a small core. The core owns samples, pieces, steps, files, access rights and results. Analysis tools (SeeBand, XRD, Thermal) are modules: versioned packages connected when the application is built. `docs/architecture.md` holds the decision, its reasons and the stack.
+One application with a small core. The core owns samples, pieces, steps, files, access rights and results. Analysis tools (SeeBand, XRD, Thermal) are modules: versioned packages connected when the application is built. `docs/decisions/core-and-modules.md` holds this decision, its reasons and what is still open, `docs/architecture.md` the stack.
 
 ## What exists today
 
