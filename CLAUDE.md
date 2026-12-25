@@ -1,12 +1,13 @@
 # Sample Hub
 
-Tracks series of samples from weighing and synthesis to measurement: what is done, what is not, and which files and results belong to each sample. `docs/architecture.md` holds the architecture and the stack. Read it before adding a dependency, a module or a new kind of data.
+Tracks series of samples from weighing and synthesis to measurement: what is done, what is not, and which files and results belong to each sample. `docs/architecture.md` holds the architecture and the stack. Read it before adding a dependency, a module or a new kind of data. For a module, also read `docs/decisions/core-and-modules.md`.
 
 ## Commands
 
 - First setup: see `README.md`
 - Run everything: `pnpm dev`, which needs Docker. In the background: `docker compose up --build --wait`, then `docker compose down`. Never add `--volumes`: it deletes the local data
-- Run the code without containers: `docker compose up --wait db files`, then `pnpm dev:api` and `pnpm dev:web`, each in its own terminal
+- Run the code without containers: `docker compose up --wait db files`, `pnpm db:migrate`, then `pnpm dev:api` and `pnpm dev:web`, each in its own terminal
+- Database migrations: `pnpm db:migrate` applies them to the local database. `pnpm dev` and `docker compose up` do it by themselves. Writing one: see the `database` skill
 - TypeScript types: `pnpm typecheck`, which also fails if the API types are older than `apps/api/openapi.json`
 - After a change of a route or a schema of the API: `pnpm api:generate`, and commit `apps/api/openapi.json` and `apps/web/src/shared/api/schema.d.ts`. Never edit them or write API types by hand: use `Schema<"Name">` and `paths` from `@/shared/api`
 - Production build of the web app: `pnpm build`

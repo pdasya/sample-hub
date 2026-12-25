@@ -8,20 +8,15 @@ They are in `apps/api/tests/conftest.py`:
 
 | Fixture        | Gives                                                                                      |
 | -------------- | ------------------------------------------------------------------------------------------ |
-| `database_url` | An empty database, created for this run and dropped after it                               |
+| `database_url` | A database with the tables of the migrations, created for this run and dropped after it    |
 | `session`      | An `AsyncSession` in a transaction that is rolled back, also after `commit()` in a service |
 | `app`          | A new application                                                                          |
 | `client`       | An `httpx2.AsyncClient` that calls `app` without a network                                 |
 
 - `TEST_DATABASE_URL` names a PostgreSQL 18 server and a role that may create databases. The database named in it is never changed, so it can be the server of `pnpm dev:api`.
-- The database has no tables yet. The task that adds the first migration runs `alembic upgrade head` in `database_url` and adds it with `alembic check`, on an empty database, to the Python job in `.github/workflows/ci.yml`, and the task that adds the session dependency overrides it in `client` with `session`:
+- The task that adds the session dependency overrides it in `client` with `session`:
 
 ```python
-config = Config("apps/api/alembic.ini")
-url = database_url.render_as_string(hide_password=False)  # str(url) replaces the password with ***
-config.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
-command.upgrade(config, "head")
-
 app.dependency_overrides[get_session] = lambda: session
 ```
 
@@ -188,18 +183,6 @@ def test_only_public_routes_lack_an_access_check() -> None:
 
 ## Migrations
 
-```python
-# tests/test_migrations.py
-from alembic import command
-from alembic.config import Config
-from sqlalchemy import URL
-
-
-def test_migrations_match_the_models(database_url: URL) -> None:
-    config = Config("apps/api/alembic.ini")
-    url = database_url.render_as_string(hide_password=False)
-    config.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
-    command.check(config)
-```
+`tests/test_migrations.py` runs `alembic check` on the migrated database, so a model without its migration fails.
 
 `check` does not see every difference, for example a new `CHECK`. The constraint tests cover those.
