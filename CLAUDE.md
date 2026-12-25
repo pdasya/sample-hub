@@ -34,6 +34,7 @@ All except `architecture` are third-party or adapted from third-party guides, se
 
 - `code-reviewer`, `python-reviewer`, `fastapi-reviewer`, `typescript-reviewer`, `react-reviewer`, `security-reviewer`: reviewers in `.claude/agents` that only read and report. Run them when asked, and only those that match the changed files.
 - They are adapted from a third party, see `.claude/THIRD_PARTY.md`.
+- Codex has its own roles in `.codex/agents`, described in `AGENTS.md`. It reads the skills through the link `.agents/skills`.
 
 ## Branches and pull requests
 
