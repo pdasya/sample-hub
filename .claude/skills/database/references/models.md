@@ -2,6 +2,8 @@
 
 ## Base
 
+This is `shared/db/base.py`. If the two differ, the code is right.
+
 ```python
 # shared/db/base.py
 from datetime import datetime
@@ -108,5 +110,5 @@ class Attempt(TimestampMixin, Base):
 - `passive_deletes="all"` leaves deleting to the database. Without it SQLAlchemy tries to set `sample_id` of the attempts to `NULL` when a sample is deleted.
 - A class with its own `__mapper_args__` replaces the one of `Base`, so repeat it with `**Base.__mapper_args__`.
 - The list of states exists twice, in Python and in the `CHECK`. Changing it is a migration.
-- Every module with models is imported in one place that `migrations/env.py` imports too. A model that is not imported does not exist for Alembic, and autogenerate then proposes to drop its table.
+- Every module with models is imported in `shared/db/tables.py`, which `migrations/env.py` imports. A model that is not imported does not exist for Alembic, and autogenerate then proposes to drop its table.
 - `step` is a string only to keep the example short. In the application it is a foreign key to the step of the series.

@@ -10,6 +10,7 @@
     "dev": "docker compose up --build --watch",
     "dev:web": "pnpm --filter @sample-hub/web run dev",
     "dev:api": "uv run --env-file apps/api/local.env uvicorn sample_hub_api.app.main:create_app --factory --reload --reload-dir apps/api/src --port 8000",
+    "db:migrate": "uv run --env-file apps/api/local.env alembic -c apps/api/alembic.ini upgrade head",
     "build": "pnpm -r --if-present run build",
     "api:generate": "uv run python -m sample_hub_api.app.export_openapi apps/api/openapi.json && pnpm --filter @sample-hub/web run generate:api-types",
     "typecheck": "pnpm -r --if-present run typecheck",

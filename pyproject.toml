@@ -30,7 +30,7 @@ line-length = 100
 target-version = "py313"
 extend-exclude = [".claude"]
 # Lets the import order tell our packages from installed ones.
-src = ["apps/api/src"]
+src = ["apps/api/src", "apps/api"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "T20", "RUF100"]
@@ -50,7 +50,7 @@ python_version = "3.13"
 strict = true
 # Knows that settings come from the environment, not from arguments.
 plugins = ["pydantic.mypy"]
-files = ["apps/api/src", "apps/api/tests"]
+files = ["apps/api/src", "apps/api/tests", "apps/api/migrations"]
 # Test folders have no __init__.py, so two files with the same name need their path in the module name.
 mypy_path = "apps/api/src:apps/api"
 explicit_package_bases = true

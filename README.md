@@ -2,7 +2,7 @@
 
 Sample Hub tracks series of samples from weighing and synthesis to measurement: what is done, what is not, and which files and results belong to each sample. The first version is for one research group that works mostly with crystals.
 
-The project has just started: the web app, the API, the database and the file store run, but they are still empty. The [Roadmap](https://github.com/pdasya/sample-hub/issues/157) lists the tasks.
+The project has just started: the web app, the API, the database and the file store run, but there is nothing to use yet. The [Roadmap](https://github.com/pdasya/sample-hub/issues/157) lists the tasks.
 
 - [Architecture and stack](docs/architecture.md)
 - [Decision: core and analysis modules](docs/decisions/core-and-modules.md)
@@ -39,7 +39,7 @@ sh scripts/setup-claude.sh
 pnpm dev
 ```
 
-This starts the web app, the API, PostgreSQL and the file store in Docker, and passes every change of the code to them. The first start downloads the images and takes a few minutes. Ctrl+C stops everything.
+This starts the web app, the API, PostgreSQL and the file store in Docker, brings the tables of the database up to date, and passes every change of the code to them. The first start downloads the images and takes a few minutes. Ctrl+C stops everything.
 
 - Web app: http://localhost:5173
 - API description: http://localhost:5173/api/docs
@@ -57,6 +57,7 @@ To run the API and the web app directly, for example with a debugger, start each
 
 ```sh
 docker compose up --wait db files
+pnpm db:migrate
 pnpm dev:api
 pnpm dev:web
 ```
@@ -103,7 +104,7 @@ Each run creates a database of its own and drops it at the end. It changes no ot
 
 Every pull request runs three jobs, defined in [`ci.yml`](.github/workflows/ci.yml):
 
-- **Python:** the steps of `pnpm check:py`, with the tests on PostgreSQL 18
+- **Python:** the steps of `pnpm check:py`, with the tests on PostgreSQL 18, and the migrations on an empty database
 - **TypeScript:** `pnpm lint`, `pnpm typecheck` and `pnpm build`
 - **Containers:** builds and starts the whole stack, then asks the web app and `/api/ready`
 
