@@ -12,10 +12,11 @@ allowed-tools: Bash(pnpm dlx shadcn@4.23.0 info *), Bash(pnpm dlx shadcn@4.23.0 
 These win over the rest of this file.
 
 - Run the CLI as `pnpm dlx shadcn@4.23.0`, from `apps/web`, whatever the examples below say. Do not change the version without reading the upstream diff.
-- If the project context below shows `"config": null`, `components.json` does not exist yet. [Issue #20](https://github.com/pdasya/sample-hub/issues/20) sets it up. Do not run `init` to get around it.
+- If the project context below is missing, `ui.shadcn.com` could not be reached: `info` asks it too. Read `apps/web/components.json` and list `apps/web/src/shared/ui` instead. Do not run `init`.
 - Components live in `apps/web/src/shared/ui`. Before adding one from the registry, look for it in `apps/web/src/shared/ui` of [seeband-web](https://github.com/pdasya/seeband-web) and copy it from there: "Base components" in its `apps/web/README.md` lists the differences from upstream to keep.
+- The copies here also differ from seeband-web: the classes `white` and `black` became tokens, `Sheet` has no `container`, and `PageHeading` and `Panel` in `layout.tsx` do not lower symbol indices. For keyboard and screen reader use, the focus ring has its full colour, `AlertDialog` has a trigger, long content of `AlertDialog` and `Sheet` scrolls, `Slider` takes `thumbLabels`, and `Alert` has no role of its own and does not cut its title. Keep that when you copy again.
 - With this version the registry's components import `cn` from the npm package `cn`, and the CLI installs that package. Import it from `../lib/utils` instead, and run `pnpm --filter @sample-hub/web remove cn`.
-- Style through the design tokens of `@seeband/ui`, not through new colours or a `globals.css`. They have no dark mode.
+- Style through the design tokens of `@seeband/ui`, not through new colours or a `globals.css`. Tailwind's own colours and fonts are removed in `apps/web/src/app/styles/tokens-only.css`, so a class such as `bg-red-500` or `text-white` does nothing. The tokens have no dark mode. A new token goes to seeband-web first, then the commit in `apps/web/package.json` moves.
 - Visible text goes to `config/strings.ts` of the slice, as `CLAUDE.md` says.
 - Plots do not use `Chart`, and the matrix of samples and steps uses TanStack Table. See `docs/architecture.md`.
 - Do not run `init`, `apply`, `--preset` or `add --all`. Use `--overwrite` only when the maintainer agrees, and then reapply the differences. Do not add from a URL or another registry without asking.
@@ -28,7 +29,7 @@ A framework for building ui, components and design systems. Components are added
 ## Current Project Context
 
 ```json
-!`pnpm dlx shadcn@4.23.0 info --json -c ${CLAUDE_SKILL_DIR}/../../../apps/web`
+!`pnpm dlx shadcn@4.23.0 info --json -c ${CLAUDE_SKILL_DIR}/../../../apps/web || echo "No project context: the command failed"`
 ```
 
 The JSON above contains the project config and installed components. Use `npx shadcn@4.23.0 docs <component>` to get documentation and example URLs for any component.

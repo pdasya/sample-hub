@@ -3,6 +3,6 @@
   "ignore": [".claude/**"],
   "ignoreBinaries": ["uv"],
   "workspaces": {
-    "apps/web": { "entry": ["src/shared/api/index.ts"] }
+    "apps/web": { "entry": ["src/shared/api/index.ts", "src/shared/ui/*.tsx"] }
   }
 }

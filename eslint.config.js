@@ -111,10 +111,10 @@ export default defineConfig(
       "A module imports neither another module nor the application. They exchange results through the core.",
     ),
   },
-  // Complexity warns and does not fail.
+  // Complexity warns and does not fail; the folder of the shadcn components is left out.
   {
     files: ["{apps,packages}/*/src/**/*.{ts,tsx}"],
-    ignores: ["**/*.test.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}", "apps/web/src/shared/ui/*.tsx"],
     rules: {
       complexity: ["warn", 10],
       "max-depth": ["warn", 4],

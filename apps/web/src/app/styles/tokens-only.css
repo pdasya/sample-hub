@@ -1,0 +1,8 @@
+/* Removes Tailwind's own colours and fonts, so that a class outside the tokens, such as
+   `bg-red-500`, does nothing. Imported after Tailwind and before the theme of the tokens. */
+@theme {
+  --color-*: initial;
+  --font-sans: initial;
+  --font-serif: initial;
+  --font-mono: initial;
+}

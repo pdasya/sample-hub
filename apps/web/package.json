@@ -12,17 +12,26 @@
     "lint:fsd": "steiger ./src"
   },
   "dependencies": {
+    "@seeband/ui": "github:pdasya/seeband-web#1f385280f5019c5f4255f834940ed04c3421882c&path:/packages/ui",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.96.0",
+    "radix-ui": "^1.9.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
     "@feature-sliced/steiger-plugin": "^0.9.0",
+    "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
     "openapi-typescript": "^7.13.0",
     "steiger": "^0.11.0",
+    "tailwindcss": "^4.3.5",
+    "tw-animate-css": "^1.5.0",
     "typescript": "^6.0.3",
     "vite": "^8.4.6"
   }
