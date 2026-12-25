@@ -42,7 +42,17 @@ pnpm dev:web
 - Web app: http://localhost:5173
 - API description: http://localhost:5173/api/docs, which the web app's server passes to the API on port 8000
 
-## Check
+## Check the TypeScript code
+
+```sh
+pnpm lint
+pnpm typecheck
+pnpm format
+```
+
+`pnpm lint` checks the code style with ESLint, kebab-case file names, the formatting of all files that Prettier supports, and unused code with knip. Complex functions only give a warning. `pnpm format` fixes the formatting, `pnpm exec eslint --fix .` most of the code style.
+
+## Check the Python code
 
 ```sh
 pnpm check:py
