@@ -1,0 +1,114 @@
+---
+name: architecture
+description: Where code belongs in Sample Hub and which rules its data model must keep. Use when adding or moving a table, API route, screen, file reader, analysis module, package or dependency, when deciding between `apps/api`, `apps/web` and `packages`, or when working with samples, pieces, shared synthesis, steps, attempts, statuses, files or results.
+---
+
+# Sample Hub architecture
+
+One application with a small core. The core owns samples, pieces, steps, files, access rights and results. Analysis tools (SeeBand, XRD, Thermal) are modules: versioned packages connected when the application is built. `docs/architecture.md` holds the decision, its reasons and the stack.
+
+## What exists today
+
+Only the skeleton: an empty API (`apps/api/src/sample_hub_api/app/main.py`), an empty web app (`apps/web/src/app`), and no packages. There is no database, file store, sign-in, import linter or module yet.
+
+Everything below is the agreed target or, where marked _proposed_, a convention to follow until the task that builds it decides otherwise. Check that a file or helper exists before you import it or tell someone to use it. If your task needs one that is missing, look for its issue in the [Roadmap](https://github.com/pdasya/sample-hub/issues/157) before you build it. The pull request that builds a part updates this section and removes its _proposed_ mark.
+
+## Where new code goes
+
+| New thing                                  | Place                                                                                                                                                                        |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API route                                  | `apps/api/src/sample_hub_api/domains/<domain>/router.py`, with its models in `schemas.py` and its logic in `service.py`. A new domain only for a new group of endpoints      |
+| Table                                      | `shared/db/` of the API (_proposed_), because several domains read the same tables, with an Alembic migration in `apps/api/migrations` (_proposed_) in the same pull request |
+| Rule that two domains need                 | `shared/` of the API                                                                                                                                                         |
+| Status, readiness or percentage            | `shared/progress/` of the API (_proposed_), and nowhere else                                                                                                                 |
+| "May this person do this"                  | `shared/access/` of the API (_proposed_), used by every route                                                                                                                |
+| Screen                                     | `apps/web/src/pages/<screen>`, with its route in `apps/web/src/app/routes`                                                                                                   |
+| Part of a screen                           | `widgets` for a large block, `features` for an action of the user, `entities` for how a sample, piece or step is shown, `shared` for what knows nothing about samples        |
+| API types for the web app                  | generated from OpenAPI, never written by hand                                                                                                                                |
+| Step type, step template, quantity or unit | a record in the database, not a list or an enum in code                                                                                                                      |
+| Instrument file reader                     | the package of the module that understands that measurement, `packages/<module>`. See "File readers"                                                                         |
+| Formula, fit or phase analysis             | `packages/<module>`. Band fits and table parsing come from `seeband_core` of seeband-web and are not rewritten here                                                          |
+| Analysis module                            | its own folder `packages/<module>`: a Python package, and an npm package if it has a panel. A Python package is also added to the uv workspace, see `packages/README.md`     |
+| Import of a tracking table (CSV, Excel)    | a domain of the API. It describes samples and statuses, not a measurement, so it is not a module                                                                             |
+
+## Imports
+
+- **API:** `app → domains → shared`, only downward. A domain never imports another domain: what both need goes to `shared`. A `worker.py`, which runs in a separate process, imports neither FastAPI nor a router.
+- **Web app:** Feature-Sliced Design, `app → pages → widgets → features → entities → shared`, only downward. Another slice is imported only through its `index.ts`.
+- **Core and modules:** `domains`, `shared` and every web layer below `app` never import a module. Only the `app` layer of the API and of the web app imports them. It passes them down through an interface defined in `shared`: a plain list fixed at build time, not a registry that finds modules by itself.
+- **Modules never import or call each other.** Thermal reads the electronic thermal conductivity and the density as results stored by the core, not from the SeeBand or XRD package.
+- **A module does not know the application:** no FastAPI, no database session, no file store, no access rights. It receives data with units and returns data with units.
+
+## Data model
+
+- **A series** has any number of equal parameters, none of them the main one, and its own step plan: which steps, which are optional, what each step is done on, and what must be done before it. The order of columns says nothing about dependencies.
+- **A sample** is one combination of the parameters of its series and one row of the matrix. It always belongs to a series.
+- **A synthesis** can be shared by several samples, for example when parts of one batch are annealed at different temperatures.
+- **A piece** is a crystal, powder, pellet, bar or disc with its own record, dimensions and progress. It belongs to one sample at a time, and keeps its history if it moves to another. A bar or disc knows the pellet it was cut from.
+- **An attempt** is one execution of a step.
+- **A file, a measurement and a result are three entities.** One file can belong to several measurements, and a measurement can exist before its file. A result is what a module calculated.
+
+Never write `if step == "xrd"` in the core. If the behaviour of a step depends on its kind, that is a property of the step type: preparation or measurement, what counts as its result, what it is done on.
+
+### Attempts
+
+- Repeating a step adds an attempt. The earlier attempt stays with its files, and nothing overwrites it.
+- If the step is done on a piece, the attempt names the piece.
+- At most one attempt of a sample's step is the main one, also across pieces. Plots and modules read that one. An attempt marked Redo cannot be the main one.
+- What a repeat does depends on the step:
+
+| Repeated                                                    | Effect                                                                                                                                                    |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Measurement                                                 | new attempt in the same step                                                                                                                              |
+| Annealing                                                   | new attempt in the same sample. Later measurements of the annealed crystals go to history and are open again; other crystals keep theirs                  |
+| Annealing at another temperature that is a series parameter | the crystal moves to the sample with that temperature                                                                                                     |
+| Sintering (SPS) with the same parameters                    | new pellet in the same sample. The old pellet, its pieces and their data go to history, and those steps are open again; measurements on powder stay valid |
+| Synthesis                                                   | new sample linked to the old one, which is marked as dropped. For a shared synthesis, a person chooses which samples are replaced                         |
+
+History can be opened but does not count in statuses or percentages. Not decided yet: which attempt becomes the main one when the main one goes to history. Ask the maintainer instead of choosing silently.
+
+### Shared synthesis
+
+Weighing, synthesis and measurements on powder belong to the synthesis and are recorded there once. Every linked sample reads their status and files through the link. Never copy them to the samples, or they drift apart. Such a step takes one line in a queue, but is a cell of every linked sample and counts in the percentage of each.
+
+### Status
+
+One place on the server turns attempts into the status of a cell. The matrix, grid, queues, home page, sample page and export all take it from there. The web app shows the status it receives and never works it out, and no table holds a second copy that is edited by hand.
+
+- **Cell:** Done if the result is confirmed on at least one piece of the right type. Otherwise the first of these that any piece has: Redo, In progress, To do. Attempts in history are ignored. A step done on the whole sample or on the shared synthesis has no pieces, and its own attempts decide. Skipped means that this sample does not need the step.
+- **Done is confirmed by a person.** An upload only suggests it. The person who did the step confirms, or the owner of the series for them. A measurement needs a file, a number such as density needs its value and unit, and weighing needs the masses. Synthesis, annealing, sintering and cutting need no file. The same check serves one cell and a bulk action. Only the import of a tracking table differs: old preparation steps come in as Done, and a weighing without masses gets a mark.
+- **Ready and waiting** are calculated from the step plan and cannot be set. A step is ready when every step required before it is Done or Skipped. A measurement imported from a tracking table without its file stays In progress, but does not hold up later steps.
+- **Percentage:** Done steps divided by required steps. Skipped, optional and hidden steps and dropped samples do not count. A sample set aside leaves the queues but still counts.
+- **A hidden step** keeps its attempts and does not hold up later steps.
+
+## Storage
+
+Sample Hub stores measurements, unlike seeband-web. The rules on access, events, original files and units are in `CLAUDE.md`. Where they are built:
+
+- **Every service that changes data** saves the change and its event in one transaction. A bulk action is one event with a list of samples.
+- **File content goes to the file store,** behind the S3 interface, with its checksum in the database. Only the API's storage code talks to the store. A download goes through the same access check as the series.
+- **Values are stored in SI,** and converted for display, in one place. The original file keeps the source units, and the conversion is recorded.
+- **A result is added, never overwritten.** It keeps the module's version, its parameters and links to its inputs, so that an outdated one can be recognised.
+- **Logs hold no measurements, passwords or request bodies.**
+
+## Modules
+
+A module declares which data it accepts, calculates, and returns a result. The core loads the inputs, checks access, runs the module and stores the result.
+
+- A long calculation runs in a separate process that can be stopped. `async` does not make it parallel.
+- A separate service is an exception, for heavy or conflicting dependencies.
+- Do not build a module registry, an SDK or loading at run time. The contract will be derived from two real modules, SeeBand and Thermal.
+
+### File readers
+
+A reader takes the content of a file and returns a table with units. It stores nothing and never changes the file.
+
+An XRD reader, for example:
+
+1. The code that reads the format goes to `packages/xrd`, one module per format, with tests on invented files. The core knows nothing about diffraction.
+2. The `app` layer of the API adds it to the list of readers that it passes to the core. No domain imports it.
+3. The core has already stored the original file, passes its content to the reader, and stores the returned table separately from the file.
+4. If the reader does not recognise the file or fails, the file stays stored and is marked as having no plot.
+5. The plot of the pattern is a panel of the same module and gets its data from the API.
+
+If a task seems to need breaking one of these rules, stop and raise it instead of working around it.
