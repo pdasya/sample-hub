@@ -1,6 +1,6 @@
 # Architecture and stack
 
-Status: architecture accepted on 2026-12-25. Items under "Proposed" are not confirmed yet.
+Status: architecture and stack accepted on 2026-12-25.
 
 ## Decision
 
@@ -41,26 +41,20 @@ Not now: a module registry, an SDK, microservices. The module contract will be d
 
 ## Stack
 
-Decided:
-
-| Part       | Choice                                                                   |
-| ---------- | ------------------------------------------------------------------------ |
-| Interface  | React and TypeScript                                                     |
-| API        | Python and FastAPI                                                       |
-| Database   | PostgreSQL                                                               |
-| Repository | Private, separate from seeband-web                                       |
-| Sign-in    | Email and password, by invitation. University sign-in can be added later |
-| Hosting    | Cloud, provider not chosen. Docker Compose on a local machine until then |
+| Part                        | Choice                                                                     |
+| --------------------------- | -------------------------------------------------------------------------- |
+| Interface                   | React, TypeScript, Vite, Tailwind and shadcn, as in seeband-web            |
+| Matrix of samples and steps | TanStack Table                                                             |
+| API                         | Python and FastAPI                                                         |
+| API types                   | TypeScript types generated from the API's OpenAPI description              |
+| Database                    | PostgreSQL 18, with SQLAlchemy and Alembic                                 |
+| Files                       | Behind an S3-compatible interface, so that the host can change             |
+| Job queue                   | Procrastinate, which keeps it in PostgreSQL, once a stored queue is needed |
+| Sign-in                     | Email and password, by invitation. University sign-in can be added later   |
+| Repository                  | Private, separate from seeband-web                                         |
+| Hosting                     | Cloud, provider not chosen. Docker Compose on a local machine until then   |
 
 No real data is uploaded until the university's rules on keeping it in the cloud are known.
-
-Proposed:
-
-- Vite, Tailwind and shadcn, as in seeband-web, and TanStack Table for the matrix of samples and steps.
-- PostgreSQL 18, with SQLAlchemy and Alembic.
-- Files behind an S3-compatible interface, so that the host can change.
-- TypeScript types generated from the API's OpenAPI description.
-- If a stored job queue is needed, Procrastinate, which keeps it in PostgreSQL.
 
 ## Code shared with seeband-web
 
