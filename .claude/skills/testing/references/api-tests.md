@@ -1,68 +1,30 @@
 # API tests
 
-The tests are `async` and run with the pytest plugin of AnyIO, which FastAPI installs anyway:
-
-```toml
-[tool.pytest.ini_options]
-anyio_mode = "auto"
-```
+The tests are `async` and run with the pytest plugin of AnyIO, which FastAPI installs anyway. `anyio_mode = "auto"` in the root `pyproject.toml` makes a marker on each test unnecessary.
 
 ## Fixtures
 
+They are in `apps/api/tests/conftest.py`:
+
+| Fixture        | Gives                                                                                      |
+| -------------- | ------------------------------------------------------------------------------------------ |
+| `database_url` | An empty database, created for this run and dropped after it                               |
+| `session`      | An `AsyncSession` in a transaction that is rolled back, also after `commit()` in a service |
+| `app`          | A new application                                                                          |
+| `client`       | An `httpx2.AsyncClient` that calls `app` without a network                                 |
+
+- `TEST_DATABASE_URL` names a PostgreSQL 18 server and a role that may create databases. The database named in it is never changed, so it can be the server of `pnpm dev:api`.
+- The database has no tables yet. The task that adds the first migration runs `alembic upgrade head` in `database_url`, and the task that adds the session dependency overrides it in `client` with `session`:
+
 ```python
-# tests/conftest.py
-import os
-from collections.abc import AsyncIterator
+config = Config("apps/api/alembic.ini")
+url = database_url.render_as_string(hide_password=False)  # str(url) replaces the password with ***
+config.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
+command.upgrade(config, "head")
 
-import pytest
-from alembic import command
-from alembic.config import Config
-from httpx import ASGITransport, AsyncClient
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
-from sqlalchemy.pool import NullPool
-
-from app.main import create_app
-from shared.http.session import get_session
-
-
-@pytest.fixture(scope="session")
-def anyio_backend() -> str:
-    return "asyncio"
-
-
-@pytest.fixture(scope="session")
-def database_url() -> str:
-    """An empty PostgreSQL 18 database that only the tests use."""
-    url = os.environ["TEST_DATABASE_URL"]
-    config = Config("alembic.ini")
-    config.set_main_option("sqlalchemy.url", url)
-    command.upgrade(config, "head")
-    return url
-
-
-@pytest.fixture
-async def session(database_url: str) -> AsyncIterator[AsyncSession]:
-    """commit() inside a service only ends a savepoint; the outer transaction is rolled back."""
-    engine = create_async_engine(database_url, poolclass=NullPool)
-    async with engine.connect() as connection:
-        transaction = await connection.begin()
-        async with AsyncSession(
-            bind=connection, expire_on_commit=False, join_transaction_mode="create_savepoint"
-        ) as session:
-            yield session
-        await transaction.rollback()
-    await engine.dispose()
-
-
-@pytest.fixture
-async def client(session: AsyncSession) -> AsyncIterator[AsyncClient]:
-    app = create_app()
-    app.dependency_overrides[get_session] = lambda: session
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        yield client
+app.dependency_overrides[get_session] = lambda: session
 ```
 
-- `TEST_DATABASE_URL` is never the database that `pnpm dev:api` uses. Where it comes from, Docker Compose or a container started by the tests, is decided by [issue #5](https://github.com/pdasya/sample-hub/issues/5).
 - `ASGITransport` does not run the lifespan of the application. What the lifespan creates is replaced through `dependency_overrides`.
 - The session of the test and of the route is the same object, so a changed row can be stale in it. Read it back with `await session.refresh(row)`, or select the column.
 
@@ -230,11 +192,13 @@ def test_only_public_routes_lack_an_access_check() -> None:
 # tests/test_migrations.py
 from alembic import command
 from alembic.config import Config
+from sqlalchemy import URL
 
 
-def test_migrations_match_the_models(database_url: str) -> None:
-    config = Config("alembic.ini")
-    config.set_main_option("sqlalchemy.url", database_url)
+def test_migrations_match_the_models(database_url: URL) -> None:
+    config = Config("apps/api/alembic.ini")
+    url = database_url.render_as_string(hide_password=False)
+    config.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
     command.check(config)
 ```
 
