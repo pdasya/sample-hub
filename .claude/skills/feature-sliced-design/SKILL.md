@@ -34,7 +34,7 @@ This copy is adapted: advice that contradicts this project is removed, see `../T
 - **The server decides.** Statuses, readiness, percentages and access rights come from the API. Do not write such a rule into an entity or a feature.
 - **API types are generated from OpenAPI.** Where an example writes a DTO by hand, import the generated type.
 - **File names are kebab-case**, also for components: `sample-card.tsx` exports `SampleCard`.
-- **Visible strings** go to `config/strings.ts` of the slice, or to `shared/config` when several slices share them.
+- **Visible strings** go to `config/strings.ts` of the slice, or to `shared/config` when several slices share them, wrapped in `localized()`.
 - **`pnpm lint` checks the boundaries** with Steiger (`apps/web/steiger.config.ts`). Import another slice as `@/entities/sample`, and files of the same slice by a relative path.
 - **Check that a tool or library is installed before using it.** The API client and TanStack Query come with [issue #23](https://github.com/pdasya/sample-hub/issues/23).
 

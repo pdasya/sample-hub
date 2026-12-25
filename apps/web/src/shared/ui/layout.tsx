@@ -1,5 +1,8 @@
 import type { ReactNode } from "react";
 
+import { SHARED_STRINGS } from "../config";
+
+/** The heading of a screen, which also names the browser tab. One for each page. */
 export const PageHeading = ({
   title,
   subtitle,
@@ -12,6 +15,7 @@ export const PageHeading = ({
   actions?: ReactNode;
 }) => (
   <div className="flex flex-wrap items-end justify-between gap-3">
+    <title>{`${title} · ${SHARED_STRINGS.appName}`}</title>
     <div>
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="m-0 text-2xl font-semibold tracking-[-0.02em]">

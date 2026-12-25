@@ -1,8 +1,5 @@
-import { SHARED_STRINGS } from "@/shared/config";
-import { PageHeading } from "@/shared/ui/layout";
+import { RouterProvider } from "react-router/dom";
 
-export const App = () => (
-  <main className="mx-auto max-w-(--layout-max-width) p-6">
-    <PageHeading title={SHARED_STRINGS.appName} />
-  </main>
-);
+import { router } from "./routes/router";
+
+export const App = () => <RouterProvider router={router} />;
