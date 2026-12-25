@@ -35,6 +35,15 @@ export const SHARED_STRINGS = localized({
           "Your change was not saved, so that theirs is not lost. Load the current version, then make your change again.",
         reload: "Load current version",
       },
+      notFound: {
+        title: "This is no longer available",
+        explanation:
+          "Your change was not saved. It was deleted, or you no longer have access to it.",
+      },
+      invalid: {
+        title: "Some values cannot be saved",
+        explanation: "Your change was not saved. Check what you entered.",
+      },
       lostConnection: {
         title: "The connection was lost",
         explanation:

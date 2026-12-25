@@ -13,6 +13,8 @@ afterEach(cleanup);
 test.each([
   ["forbidden", 403, STRINGS.forbidden],
   ["edit_conflict", 409, STRINGS.editConflict],
+  ["not_found", 404, STRINGS.notFound],
+  ["validation_error", 422, STRINGS.invalid],
   ["network_error", 0, STRINGS.lostConnection],
   ["internal_error", 500, STRINGS.other],
 ] as const)("%s has a text of its own", (code, status, texts) => {

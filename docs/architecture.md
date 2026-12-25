@@ -35,7 +35,7 @@ No real data is uploaded until the university's rules on keeping it in the cloud
 
 ### Requests and errors
 
-- **One error format.** Every error of the API has a `code`, a `message` for developers and `details` about a wrong request. The web app chooses its text by the code and never shows the message, because a message can hold data. For the same reason a validation error does not repeat the submitted value.
+- **One error format.** Every error of the API has a `code`, a `message` for developers and `details` about a wrong request. The web app chooses its text by the code and never shows the message, because a message can hold data. A validation error leaves out the submitted value, but its message can still quote a part of the request to the person who sent it. The only exception is `/api/ready`, whose 503 says what is down.
 - **A code, not only a status.** A 409 can mean that someone else changed the record or that a name is taken, and these need different texts.
 - **Queries are repeated once,** and only if the connection was lost or the server is unavailable for a moment.
 - **A change is never repeated by itself,** also not when the connection comes back: it may have been saved although the answer was lost. The person is told to check.

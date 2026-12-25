@@ -5,7 +5,8 @@ from typing import Any, Literal
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
+from fastapi.utils import is_body_allowed_for_status_code
 from starlette.exceptions import HTTPException
 
 from sample_hub_api.shared.schemas import ResponseModel
@@ -79,20 +80,24 @@ def _handle_api_error(_: Request, error: Exception) -> JSONResponse:
     return _error_response(error.status_code, error.code, error.message)
 
 
-def _handle_http_exception(_: Request, error: Exception) -> JSONResponse:
+def _handle_http_exception(_: Request, error: Exception) -> Response:
     assert isinstance(error, HTTPException)
+    # A 405 must keep its Allow header.
+    headers = dict(error.headers) if error.headers else None
+    if not is_body_allowed_for_status_code(error.status_code):
+        return Response(status_code=error.status_code, headers=headers)
     return _error_response(
         error.status_code,
         _CODES.get(error.status_code, "http_error"),
         str(error.detail),
-        # A 405 must keep its Allow header.
-        headers=dict(error.headers) if error.headers else None,
+        headers=headers,
     )
 
 
 def _handle_validation_error(_: Request, error: Exception) -> JSONResponse:
     assert isinstance(error, RequestValidationError)
-    # Pydantic's `input` and `ctx` repeat submitted values, a password for example.
+    # Pydantic's `input` and `ctx` repeat submitted values, a password for example. `msg` and `loc`
+    # can still quote a part, such as an unknown field name, but only to the person who sent it.
     details = [
         ErrorDetail(location=list(item["loc"]), code=item["type"], message=item["msg"])
         for item in error.errors()

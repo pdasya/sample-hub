@@ -114,6 +114,10 @@ describe("types", () => {
       void apiRequest("patch", "/api/samples/{sample_id}", {
         params: { path: { sample_id: "1" } },
       });
+      // @ts-expect-error -- the answer is always read as JSON
+      void apiRequest("get", "/api/samples", { parseAs: "blob" });
+      // @ts-expect-error -- TanStack Query stops its requests itself
+      apiQuery("/api/samples", { signal: AbortSignal.abort() });
       // @ts-expect-error -- an unknown query parameter
       apiQuery("/api/samples", { params: { query: { find: "x" } } });
       // @ts-expect-error -- the parameter is missing
@@ -159,7 +163,7 @@ describe("a request", () => {
   test.each([
     ["text of a proxy", 502, "Bad Gateway"],
     ["JSON of another form", 404, '{"detail":"Not Found"}'],
-    ["a page instead of JSON", 200, "<html>"],
+    ["a page instead of JSON", 201, "<html>"],
     ["an empty answer", 200, ""],
   ])("%s is an unexpected response", async (_, status, body) => {
     answer(() => new Response(body, { status }));
@@ -181,6 +185,20 @@ describe("a request", () => {
 
     expect(error).toMatchObject({ status: 0, code: "network_error" });
     expect((error as Error).message).not.toContain("INVENTED-01");
+  });
+
+  test("a body that cannot be sent is not a lost connection", async () => {
+    const fetch = answer(() => Response.json(SAMPLE));
+    const label = 1n as unknown as string;
+
+    await expect(
+      apiRequest("patch", "/api/samples/{sample_id}", {
+        params: { path: { sample_id: "1" } },
+        body: { label },
+      }),
+    ).rejects.toBeInstanceOf(TypeError);
+
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   test("a stopped request is not a failure of the connection", async () => {

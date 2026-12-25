@@ -17,11 +17,16 @@ type PathsWith<Paths, Method extends HttpMethod> = {
 }[keyof Paths] &
   string;
 
-/** Parameters and body of a route, and the usual options of `fetch`. */
-type InitOf<Route, Method extends HttpMethod> = MaybeOptionalInit<
-  Route,
-  Method & keyof Route
->;
+/**
+ * Parameters and body of a route, and the usual options of `fetch`. An answer is always read as
+ * JSON: a download needs a function of its own.
+ */
+type InitOf<Route, Method extends HttpMethod, Omitted extends string = never> =
+  MaybeOptionalInit<Route, Method & keyof Route> extends infer Init
+    ? Init extends object
+      ? Omit<Init, "parseAs" | "fetch" | Omitted>
+      : undefined
+    : never;
 
 /** Can be left out only if the route needs neither a parameter nor a body. */
 type InitArgument<Init> = undefined extends Init ? [init?: Init] : [init: Init];
@@ -51,30 +56,38 @@ const throwErrors: Middleware = {
 export const createApi = <Paths extends object>(baseUrl = "") => {
   const client = createClient<Record<string, Record<HttpMethod, object>>>({
     baseUrl,
-    // Looked up at each call, so that a test can replace it.
-    fetch: (request) => globalThis.fetch(request),
   });
   client.use(throwErrors);
 
   const send = async (method: HttpMethod, path: string, init?: object) => {
+    let isSent = false;
+    const fetch = (request: Request) => {
+      isSent = true;
+
+      return globalThis.fetch(request);
+    };
     let result: { data?: unknown; response: Response };
     try {
-      result = await client.request(method as "get", path, { ...init });
+      result = await client.request(method as "get", path, {
+        ...init,
+        fetch,
+        parseAs: "text",
+      });
     } catch (error) {
-      if (error instanceof SyntaxError) {
-        throw unexpectedResponse(200);
-      }
-
       // `fetch` reports a lost connection as a TypeError, also while the body arrives.
-      throw error instanceof TypeError ? networkError() : error;
+      throw isSent && error instanceof TypeError ? networkError() : error;
     }
     const { data, response } = result;
 
-    if (data === undefined && response.status !== 204) {
-      throw unexpectedResponse(response.status);
+    if (response.status === 204) {
+      return undefined;
     }
 
-    return data;
+    try {
+      return JSON.parse(String(data)) as unknown;
+    } catch {
+      throw unexpectedResponse(response.status);
+    }
   };
 
   /**
@@ -96,15 +109,16 @@ export const createApi = <Paths extends object>(baseUrl = "") => {
    */
   const apiQuery = <Path extends PathsWith<Paths, "get">>(
     path: Path,
-    ...args: InitArgument<InitOf<Paths[Path], "get">>
+    ...args: InitArgument<InitOf<Paths[Path], "get", "signal">>
   ) =>
     queryOptions({
       queryKey: [path, ...args] as const,
       queryFn: async ({ signal }) =>
-        (await send("get", path, { ...args[0], signal })) as AnswerOf<
-          Paths[Path],
-          "get"
-        >,
+        (await send(
+          "get",
+          path,
+          Object.assign({ signal }, args[0]),
+        )) as AnswerOf<Paths[Path], "get">,
     });
 
   return { apiQuery, apiRequest };

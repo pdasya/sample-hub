@@ -169,7 +169,10 @@ export const NoAccessState = () => (
   />
 );
 
-/** For a screen whose data did not load. The error only chooses the state, its text is not shown. */
+/**
+ * For a query with `isLoadingError`. With `isError` alone, a failed refresh would replace data that
+ * is already shown. The error only chooses the state, its text is not shown.
+ */
 export const LoadFailedState = ({
   error,
   onRetry,

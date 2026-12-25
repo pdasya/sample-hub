@@ -52,6 +52,14 @@ async def test_http_exception_gets_the_code_of_its_status(
     assert response.headers["x-invented"] == "kept"
 
 
+async def test_answer_that_may_have_no_body_stays_empty(client: AsyncClient) -> None:
+    response = await client.get("/invented/refused/304")
+
+    assert response.status_code == 304
+    assert response.content == b""
+    assert response.headers["x-invented"] == "kept"
+
+
 async def test_unknown_address_and_method_have_the_format(client: AsyncClient) -> None:
     missing = await client.get("/api/invented")
     wrong_method = await client.post("/api/ready")

@@ -40,7 +40,8 @@ const FailureAlert = ({
  * text, its message is not shown. None of the texts offers to repeat the change with one click,
  * because it may have been saved although the answer was lost.
  *
- * `onReload` loads the version that is saved now. The form decides what happens to typed values.
+ * `onReload` loads the version that is saved now and resets the mutation, which removes this alert.
+ * The form decides what happens to typed values.
  */
 export const ChangeFailedAlert = ({
   error,
@@ -76,6 +77,22 @@ export const ChangeFailedAlert = ({
               {STRINGS.editConflict.reload}
             </Button>
           }
+        />
+      );
+    case "not_found":
+      return (
+        <FailureAlert
+          icon={LockIcon}
+          variant="default"
+          texts={STRINGS.notFound}
+        />
+      );
+    case "validation_error":
+      return (
+        <FailureAlert
+          icon={CircleAlertIcon}
+          variant="destructive"
+          texts={STRINGS.invalid}
         />
       );
     case "network_error":
