@@ -29,7 +29,12 @@ const forbidImports = (regex, message) => ({
 
 export default defineConfig(
   // Skills are mostly third-party copies, see .claude/skills/THIRD_PARTY.md.
-  globalIgnores(["**/dist/**", ".venv/**", ".claude/**"]),
+  globalIgnores([
+    "**/dist/**",
+    ".venv/**",
+    ".claude/**",
+    "apps/web/src/shared/api/schema.d.ts",
+  ]),
   {
     files: ["scripts/**/*.mjs"],
     languageOptions: { globals: { console: "readonly", process: "readonly" } },
