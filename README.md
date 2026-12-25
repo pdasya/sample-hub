@@ -5,16 +5,17 @@ Sample Hub tracks series of samples from weighing and synthesis to measurement: 
 The project has just started: the web app, the API, the database and the file store run, but there is nothing to use yet. The [Roadmap](https://github.com/pdasya/sample-hub/issues/157) lists the tasks.
 
 - [Architecture and stack](docs/architecture.md)
+- [Database](docs/database.md)
 - [Decision: core and analysis modules](docs/decisions/core-and-modules.md)
 
 ## Repository
 
-| Folder     | Purpose                          |
-| ---------- | -------------------------------- |
-| `apps/web` | web app: React, TypeScript, Vite |
-| `apps/api` | HTTP API: Python, FastAPI        |
-| `packages` | shared code and analysis modules |
-| `docs`     | architecture and decisions       |
+| Folder     | Purpose                           |
+| ---------- | --------------------------------- |
+| `apps/web` | web app: React, TypeScript, Vite  |
+| `apps/api` | HTTP API: Python, FastAPI         |
+| `packages` | shared code and analysis modules  |
+| `docs`     | architecture, database, decisions |
 
 ## Setup
 
