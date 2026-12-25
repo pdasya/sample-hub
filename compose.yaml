@@ -64,6 +64,8 @@ services:
       dockerfile: apps/api/Dockerfile
     environment:
       SAMPLE_HUB_DATABASE_URL: postgresql+psycopg://sample_hub_api:sample_hub_api@db:5432/sample_hub
+      # Safari refuses a Secure cookie on http://localhost.
+      SAMPLE_HUB_SESSION_COOKIE_SECURE: "false"
       SAMPLE_HUB_S3_ENDPOINT_URL: http://files:8333
       SAMPLE_HUB_S3_REGION: us-east-1
       SAMPLE_HUB_S3_BUCKET: sample-hub
