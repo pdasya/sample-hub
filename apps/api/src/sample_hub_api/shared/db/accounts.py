@@ -7,8 +7,9 @@ own that points at the account, so another way, such as a university sign-in, is
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, UniqueConstraint, func
+from sqlalchemy import CheckConstraint, Dialect, ForeignKey, Index, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.types import TypeDecorator
 
 from sample_hub_api.shared.db.base import Base, TimestampMixin
 
@@ -16,11 +17,15 @@ from sample_hub_api.shared.db.base import Base, TimestampMixin
 class Account(TimestampMixin, Base):
     __tablename__ = "accounts"
     __table_args__ = (
-        CheckConstraint("char_length(name) BETWEEN 1 AND 200 AND name = btrim(name)", name="name"),
-        # Only what would break the comparison of addresses. Whether an address exists, only a
-        # message sent to it can tell. 254 is the longest address that mail can be sent to.
         CheckConstraint(
-            r"char_length(email) <= 254 AND email ~ '^[^[:space:]@]+@[^[:space:]@]+$'",
+            "char_length(name) BETWEEN 1 AND 200"
+            " AND name !~ '^[[:space:]]|[[:space:]]$|[[:cntrl:]]'",
+            name="name",
+        ),
+        # Visible ASCII only: with an invisible or lookalike character, two addresses that look the
+        # same could each have an account. 254 is the longest address that mail can be sent to.
+        CheckConstraint(
+            r"char_length(email) <= 254 AND email ~ '^[!-?A-~]+@[!-?A-~]+$'",
             name="email",
         ),
     )
@@ -33,18 +38,34 @@ class Account(TimestampMixin, Base):
 Index("accounts_email_key", func.lower(Account.email), unique=True)
 
 
+class Argon2idHash(TypeDecorator[str]):
+    """Refuses any other text before it is sent.
+
+    A CHECK alone would do it too late: PostgreSQL quotes the refused row, and with it a password
+    that was not hashed, in its log and in the error.
+    """
+
+    impl = Text
+    cache_ok = True
+
+    def process_bind_param(self, value: str | None, dialect: Dialect) -> str | None:
+        if value is not None and not value.startswith("$argon2id$"):
+            raise ValueError("Not an Argon2id hash. The value is left out of this message.")
+        return value
+
+
 class AccountPassword(TimestampMixin, Base):
     """The password of an account. An account that signs in another way has none."""
 
     __tablename__ = "account_passwords"
     __table_args__ = (
         UniqueConstraint("account_id"),
-        # Refuses a password that was saved without hashing it.
+        # The last guard, for SQL that does not go through Argon2idHash.
         CheckConstraint("starts_with(password_hash, '$argon2id$')", name="password_hash"),
     )
 
     account_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"))
-    password_hash: Mapped[str]
+    password_hash: Mapped[str] = mapped_column(Argon2idHash)
 
 
 class AccountSession(Base):

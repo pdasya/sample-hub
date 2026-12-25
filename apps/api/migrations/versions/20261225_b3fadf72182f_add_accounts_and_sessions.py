@@ -30,11 +30,12 @@ def upgrade() -> None:
         ),
         sa.Column("id", sa.Uuid(), server_default=sa.text("uuidv7()"), nullable=False),
         sa.CheckConstraint(
-            "char_length(email) <= 254 AND email ~ '^[^[:space:]@]+@[^[:space:]@]+$'",
+            "char_length(email) <= 254 AND email ~ '^[!-?A-~]+@[!-?A-~]+$'",
             name=op.f("accounts_email_check"),
         ),
         sa.CheckConstraint(
-            "char_length(name) BETWEEN 1 AND 200 AND name = btrim(name)",
+            "char_length(name) BETWEEN 1 AND 200"
+            " AND name !~ '^[[:space:]]|[[:space:]]$|[[:cntrl:]]'",
             name=op.f("accounts_name_check"),
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("accounts_pkey")),

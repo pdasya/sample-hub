@@ -20,7 +20,7 @@ def run_migrations() -> None:
     # Not the settings of the API: a migration needs no file store, and on a server it signs in to
     # the database as another role.
     url = config.get_main_option("sqlalchemy.url") or os.environ["SAMPLE_HUB_DATABASE_URL"]
-    with create_engine(url, poolclass=NullPool).connect() as connection:
+    with create_engine(url, poolclass=NullPool, hide_parameters=True).connect() as connection:
         context.configure(
             connection=connection,
             target_metadata=Base.metadata,

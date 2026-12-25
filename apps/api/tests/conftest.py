@@ -73,7 +73,7 @@ def database_url() -> Iterator[URL]:
 @pytest.fixture
 async def session(database_url: URL) -> AsyncIterator[AsyncSession]:
     """commit() inside a service only ends a savepoint; the outer transaction is rolled back."""
-    engine = create_async_engine(database_url, poolclass=NullPool)
+    engine = create_async_engine(database_url, poolclass=NullPool, hide_parameters=True)
     async with engine.connect() as connection:
         transaction = await connection.begin()
         async with AsyncSession(

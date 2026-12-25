@@ -4,8 +4,8 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import func, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import func, select, text
+from sqlalchemy.exc import IntegrityError, StatementError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sample_hub_api.shared.auth.passwords import hash_password
@@ -46,14 +46,20 @@ async def test_email_keeps_the_letter_case_it_was_typed_in(session: AsyncSession
 @pytest.mark.parametrize(
     "email",
     ["", "person", "@example.com", "person@", " person@example.com", "a@b@example.com", "a\n@b.com"]
-    + ["a" * 243 + "@example.com"],
+    + ["a" * 243 + "@example.com"]
+    # Invisible or lookalike: no-break space, zero-width space, control character, Cyrillic letter.
+    + ["person@example.com\u00a0", "per\u200bson@example.com", "person\x01@example.com"]
+    + ["p\u0435rson@example.com"],
 )
 async def test_database_refuses_a_malformed_email(session: AsyncSession, email: str) -> None:
     with pytest.raises(IntegrityError, match="accounts_email_check"):
         await make_account(session, email=email)
 
 
-@pytest.mark.parametrize("name", ["", " ", " Invented Person", "a" * 201])
+@pytest.mark.parametrize(
+    "name",
+    ["", " ", "\t", "\n", " Invented Person", "Invented Person\n", "Invented\nPerson", "a" * 201],
+)
 async def test_database_refuses_a_blank_or_long_name(session: AsyncSession, name: str) -> None:
     with pytest.raises(IntegrityError, match="accounts_name_check"):
         await make_account(session, name=name)
@@ -72,11 +78,28 @@ async def test_account_needs_no_password_and_can_get_one_later(session: AsyncSes
     assert password.account_id == signed_in.account_id == account.id
 
 
-async def test_database_refuses_a_password_that_is_not_hashed(session: AsyncSession) -> None:
+async def test_unhashed_password_is_refused_without_quoting_it(session: AsyncSession) -> None:
     account = await make_account(session)
 
+    with pytest.raises(StatementError, match="Not an Argon2id hash") as error:
+        await add(session, AccountPassword(account_id=account.id, password_hash="invented-secret"))
+
+    assert "invented-secret" not in str(error.value)
+
+
+async def test_database_refuses_it_too_when_sent_as_plain_sql(session: AsyncSession) -> None:
+    account = await make_account(session)
+    insert = text("INSERT INTO account_passwords (account_id, password_hash) VALUES (:id, 'plain')")
+
     with pytest.raises(IntegrityError, match="account_passwords_password_hash_check"):
-        await add(session, AccountPassword(account_id=account.id, password_hash="invented"))
+        await session.execute(insert, {"id": account.id})
+
+
+async def test_password_needs_an_account(session: AsyncSession) -> None:
+    password = AccountPassword(account_id=uuid4(), password_hash=hash_password("invented"))
+
+    with pytest.raises(IntegrityError, match="account_passwords_account_id_fkey"):
+        await add(session, password)
 
 
 async def test_account_has_one_password(session: AsyncSession) -> None:

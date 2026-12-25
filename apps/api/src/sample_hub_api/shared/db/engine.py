@@ -12,7 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 async def open_engine(database_url: str) -> AsyncIterator[AsyncEngine]:
     """Does not connect yet, so the API also starts while the database is down."""
     # pool_pre_ping replaces connections that broke when the database restarted.
-    # hide_parameters keeps addresses, password hashes and measurements out of errors and logs.
+    # hide_parameters keeps the values of a statement out of errors and logs. PostgreSQL can still
+    # quote a refused row, so a secret has to be checked before it is sent.
     engine = create_async_engine(database_url, pool_pre_ping=True, hide_parameters=True)
     try:
         yield engine

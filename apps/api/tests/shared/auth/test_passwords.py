@@ -16,5 +16,11 @@ def test_hash_matches_only_its_password() -> None:
         PasswordHasher().verify(password_hash, "another-password")
 
 
+def test_password_matches_however_the_device_encodes_its_letters() -> None:
+    one_character, two_characters = "caf\u00e9", "cafe\u0301"
+
+    assert PasswordHasher().verify(hash_password(two_characters), one_character)
+
+
 def test_equal_passwords_get_different_hashes() -> None:
     assert hash_password(PASSWORD) != hash_password(PASSWORD)
