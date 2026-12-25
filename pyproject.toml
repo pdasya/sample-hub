@@ -21,6 +21,7 @@ dev = [
     "mypy>=1.15",
     "pytest>=8",
     "ruff>=0.11",
+    "types-aiobotocore[s3]>=3.10",
 ]
 
 [tool.ruff]
@@ -46,6 +47,8 @@ max-statements = 50
 [tool.mypy]
 python_version = "3.13"
 strict = true
+# Knows that settings come from the environment, not from arguments.
+plugins = ["pydantic.mypy"]
 files = ["apps/api/src", "apps/api/tests"]
 # Test folders have no __init__.py, so two files with the same name need their path in the module name.
 mypy_path = "apps/api/src:apps/api"

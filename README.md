@@ -2,7 +2,7 @@
 
 Sample Hub tracks series of samples from weighing and synthesis to measurement: what is done, what is not, and which files and results belong to each sample. The first version is for one research group that works mostly with crystals.
 
-The project has just started: the web app and the API run, but they are still empty. The [Roadmap](https://github.com/pdasya/sample-hub/issues/157) lists the tasks.
+The project has just started: the web app, the API, the database and the file store run, but they are still empty. The [Roadmap](https://github.com/pdasya/sample-hub/issues/157) lists the tasks.
 
 - [Architecture and stack](docs/architecture.md)
 
@@ -17,7 +17,9 @@ The project has just started: the web app and the API run, but they are still em
 
 ## Setup
 
-Requires [Node.js](https://nodejs.org) 24.18 or newer, [pnpm](https://pnpm.io) 12 and [uv](https://docs.astral.sh/uv/). uv installs Python 3.13 if needed.
+Running the application needs [Docker](https://docs.docker.com/get-started/get-docker/) with Compose 2.24 or newer, for example Docker Desktop, and pnpm.
+
+Editors, checks and running without containers also need the dependencies on your computer. This requires [Node.js](https://nodejs.org) 24.18 or newer, [pnpm](https://pnpm.io) 12 and [uv](https://docs.astral.sh/uv/). uv installs Python 3.13 if needed.
 
 ```sh
 pnpm install
@@ -32,15 +34,33 @@ sh scripts/setup-claude.sh
 
 ## Run
 
-Start each in its own terminal:
+```sh
+pnpm dev
+```
+
+This starts the web app, the API, PostgreSQL and the file store in Docker, and passes every change of the code to them. The first start downloads the images and takes a few minutes. Ctrl+C stops everything.
+
+- Web app: http://localhost:5173
+- API description: http://localhost:5173/api/docs
+- State of the database and the file store: http://localhost:5173/api/ready
+
+If another project uses port 5173, choose a different one: `SAMPLE_HUB_PORT=5174 pnpm dev`. PostgreSQL uses port 5432 and the file store 8333. All ports are open only to your own computer.
+
+To start in the background, without passing on changes: `docker compose up --build --wait`, and `docker compose down` to stop.
+
+The database and the files are kept in Docker volumes and survive a restart. `docker compose down --volumes` deletes them for good. The passwords in `compose.yaml` protect nothing, so never keep real data here.
+
+### Without containers for the code
+
+To run the API and the web app directly, for example with a debugger, start each command in its own terminal:
 
 ```sh
+docker compose up --wait db files
 pnpm dev:api
 pnpm dev:web
 ```
 
-- Web app: http://localhost:5173
-- API description: http://localhost:5173/api/docs, which the web app's server passes to the API on port 8000
+The API then uses port 8000 and reads its settings from `apps/api/local.env`.
 
 ## Check the TypeScript code
 
@@ -60,7 +80,7 @@ pnpm check:py
 
 It runs the linter, the formatter, strict types and the tests of the Python code. `uv run ruff check --fix .` and `uv run ruff format .` correct what can be corrected automatically.
 
-The tests need a PostgreSQL 18 server and a role that may create databases. By default they look for user, password and database `sample_hub` on `localhost:5432`. For another server, set `TEST_DATABASE_URL`:
+The tests need a PostgreSQL 18 server and a role that may create databases. By default they look for user, password and database `sample_hub` on `localhost:5432`, which `docker compose up --wait db` starts. For another server, set `TEST_DATABASE_URL`:
 
 ```sh
 TEST_DATABASE_URL=postgresql+psycopg://user:password@localhost:5433/postgres pnpm check:py

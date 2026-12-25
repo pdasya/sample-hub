@@ -9,7 +9,7 @@ const CHECKED = [
   ":(glob)packages/**/*.tsx",
 ];
 // Names that tools and conventions fix.
-const FIXED_NAMES = new Set(["README.md", "LICENSE"]);
+const FIXED_NAMES = new Set(["README.md", "LICENSE", "Dockerfile"]);
 const KEBAB_PART = "[a-z0-9]+(?:-[a-z0-9]+)*";
 const KEBAB_NAME = new RegExp(`^${KEBAB_PART}(?:\\.${KEBAB_PART})*$`);
 
