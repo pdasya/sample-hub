@@ -64,6 +64,11 @@ Decided on 2026-12-25: the API uses SQLAlchemy asynchronously (`AsyncSession`), 
 - **Cost:** the code is harder to debug, and a blocking call inside `async def` stops all other requests. Parsing and calculations therefore run outside of it. For one group the difference in speed is not noticeable.
 - **Driver:** `psycopg` 3 works both ways, and Procrastinate uses it too, so there is one driver.
 
+### File store
+
+- **Client:** `aiobotocore`, the asynchronous version of the AWS client, for the same reason as the asynchronous database access. It works with any host that offers an S3 interface.
+- **On a local machine:** SeaweedFS in one container, under the Apache 2.0 licence. MinIO is no longer an option, because its open edition was archived. The code knows only the S3 interface, so the choice for the server stays open.
+
 ## Code shared with seeband-web
 
 [seeband-web](https://github.com/pdasya/seeband-web) is public, so its packages can be installed from git at a fixed commit.

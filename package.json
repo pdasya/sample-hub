@@ -7,8 +7,9 @@
     "node": ">=24.18"
   },
   "scripts": {
+    "dev": "docker compose up --build --watch",
     "dev:web": "pnpm --filter @sample-hub/web run dev",
-    "dev:api": "uv run uvicorn sample_hub_api.app.main:create_app --factory --reload --reload-dir apps/api/src --port 8000",
+    "dev:api": "uv run --env-file apps/api/local.env uvicorn sample_hub_api.app.main:create_app --factory --reload --reload-dir apps/api/src --port 8000",
     "build": "pnpm -r --if-present run build",
     "typecheck": "pnpm -r --if-present run typecheck",
     "lint:py-complexity": "uv run ruff check --select C901,PLR0912,PLR0915 --exit-zero apps/api/src",

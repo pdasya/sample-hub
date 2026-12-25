@@ -1,16 +1,46 @@
 """The application factory."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
+
+from sample_hub_api.app.settings import Settings
+from sample_hub_api.domains.health.router import router as health_router
+from sample_hub_api.shared.db.engine import open_engine
+from sample_hub_api.shared.files.store import open_file_store
 
 OPENAPI_PATH = "/api/openapi.json"
 DOCS_PATH = "/api/docs"
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    # Read here and not in create_app(), so that tests and the OpenAPI export need no configuration.
+    settings = Settings()
+    async with (
+        open_engine(settings.database_url.get_secret_value()) as engine,
+        open_file_store(
+            endpoint_url=settings.s3_endpoint_url,
+            region=settings.s3_region,
+            bucket=settings.s3_bucket,
+            access_key_id=settings.s3_access_key_id,
+            secret_access_key=settings.s3_secret_access_key.get_secret_value(),
+        ) as file_store,
+    ):
+        app.state.engine = engine
+        app.state.file_store = file_store
+        yield
+
+
 def create_app() -> FastAPI:
-    return FastAPI(
+    app = FastAPI(
         title="Sample Hub API",
         version="0.0.0",
         openapi_url=OPENAPI_PATH,
         docs_url=DOCS_PATH,
         redoc_url=None,
+        lifespan=lifespan,
     )
+    app.include_router(health_router, prefix="/api")
+    return app

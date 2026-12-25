@@ -1,0 +1,117 @@
+# The local environment: `pnpm dev` starts it. Not for a server.
+# The passwords protect nothing: every port is open only to this computer. Never keep real data here.
+name: sample-hub
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    environment:
+      SAMPLE_HUB_API_TARGET: http://api:8000
+    ports:
+      - "127.0.0.1:${SAMPLE_HUB_PORT:-5173}:5173"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:5173/').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 30s
+      start_period: 30s
+      start_interval: 1s
+    develop:
+      watch:
+        - action: sync
+          path: apps/web
+          target: /repo/apps/web
+          ignore: [node_modules/, dist/, package.json]
+        - action: rebuild
+          path: apps/web/package.json
+        - action: rebuild
+          path: pnpm-lock.yaml
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      SAMPLE_HUB_DATABASE_URL: postgresql+psycopg://sample_hub:sample_hub@db:5432/sample_hub
+      SAMPLE_HUB_S3_ENDPOINT_URL: http://files:8333
+      SAMPLE_HUB_S3_REGION: us-east-1
+      SAMPLE_HUB_S3_BUCKET: sample-hub
+      SAMPLE_HUB_S3_ACCESS_KEY_ID: sample_hub
+      SAMPLE_HUB_S3_SECRET_ACCESS_KEY: sample_hub
+    depends_on:
+      db:
+        condition: service_healthy
+      files:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/ready')",
+        ]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      start_interval: 1s
+    develop:
+      watch:
+        - action: sync
+          path: apps/api/src
+          target: /repo/apps/api/src
+          ignore: [__pycache__/]
+        - action: rebuild
+          path: apps/api/pyproject.toml
+        - action: rebuild
+          path: uv.lock
+
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: sample_hub
+      POSTGRES_PASSWORD: sample_hub
+      POSTGRES_DB: sample_hub
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # Since version 18 the image keeps its data one level above `data`.
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      # Through TCP: during its first start PostgreSQL already answers on the socket, then restarts.
+      test:
+        ["CMD", "pg_isready", "--host", "127.0.0.1", "--username", "sample_hub"]
+      interval: 10s
+      start_period: 30s
+      start_interval: 1s
+
+  files:
+    image: chrislusf/seaweedfs:4.59
+    command: ["mini", "-dir=/data"]
+    environment:
+      AWS_ACCESS_KEY_ID: sample_hub
+      AWS_SECRET_ACCESS_KEY: sample_hub
+      S3_BUCKET: sample-hub
+    ports:
+      - "127.0.0.1:8333:8333"
+    volumes:
+      - files-data:/data
+    healthcheck:
+      test:
+        ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8333/healthz"]
+      interval: 10s
+      start_period: 30s
+      start_interval: 1s
+
+volumes:
+  db-data:
+  files-data:

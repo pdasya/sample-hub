@@ -5,8 +5,10 @@ description = "HTTP API of Sample Hub"
 requires-python = ">=3.13"
 license = "MIT"
 dependencies = [
+    "aiobotocore>=3.10",
     "fastapi>=0.168",
     "psycopg[binary]>=3.3",
+    "pydantic-settings>=2.16",
     "sqlalchemy[asyncio]>=2.1",
     "uvicorn>=0.58",
 ]

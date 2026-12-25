@@ -9,7 +9,7 @@ description: How Sample Hub writes PostgreSQL tables, SQLAlchemy models, queries
 
 The session is asynchronous, with the `psycopg` 3 driver, see "Database access" in `docs/architecture.md`.
 
-There is no database in the repository yet. Until the first table is merged, the `Base` class in [references/models.md](references/models.md) is _proposed_ and may be changed by the task that builds it. After that, follow the code.
+The engine is in `shared/db/engine.py`, but there are no tables, session or migrations yet. Until the first table is merged, the `Base` class in [references/models.md](references/models.md) is _proposed_ and may be changed by the task that builds it. After that, follow the code.
 
 | Task                                              | Read                                                 |
 | ------------------------------------------------- | ---------------------------------------------------- |
