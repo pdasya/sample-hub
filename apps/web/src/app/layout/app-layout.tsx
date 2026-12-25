@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef } from "react";
-import { Outlet, ScrollRestoration, useLocation } from "react-router";
+import {
+  NavigationType,
+  Outlet,
+  ScrollRestoration,
+  useLocation,
+  useNavigationType,
+} from "react-router";
 
 import { APP_STRINGS } from "../config/strings";
 import { HomeLink } from "./home-link";
@@ -12,12 +18,21 @@ const CONTENT_ID = "content";
 /** The frame of every screen: navigation on the left, the page on the right. */
 export const AppLayout = () => {
   const { pathname } = useLocation();
+  const navigationType = useNavigationType();
+  const isFirstPage = useRef(navigationType === NavigationType.Pop);
   const content = useRef<HTMLElement>(null);
   const shownPath = useRef(pathname);
 
   const focusPage = useCallback(() => {
     content.current?.focus({ preventScroll: true });
   }, []);
+
+  // After signing in this frame is new, and the field that had the focus is gone.
+  useEffect(() => {
+    if (!isFirstPage.current) {
+      focusPage();
+    }
+  }, [focusPage]);
 
   // The browser does this for a page load, but not when the router swaps the page. Filters, kept in
   // the query, do not count as another page.

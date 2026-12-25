@@ -10,7 +10,7 @@ import { RouterProvider } from "react-router/dom";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { SIGN_IN_STRINGS } from "@/pages/sign-in/config/strings";
-import { createQueryClient, type Schema } from "@/shared/api";
+import { ApiError, createQueryClient, type Schema } from "@/shared/api";
 import { PATHS, SHARED_STRINGS } from "@/shared/config";
 
 import { APP_STRINGS } from "../config/strings";
@@ -38,6 +38,7 @@ const refusal = (status: number, code: string) =>
 
 /** Stands in for the API. `signInAnswer` replaces its answer to the next attempts to sign in. */
 const server = {
+  account: PERSON,
   isSignedIn: false,
   isReachable: true,
   signInAnswer: undefined as (() => Response) | undefined,
@@ -65,12 +66,13 @@ const answer = async (request: Request): Promise<Response> => {
   }
 
   return server.isSignedIn
-    ? Response.json(PERSON)
+    ? Response.json(server.account)
     : refusal(401, "not_signed_in");
 };
 
 beforeEach(() => {
   Object.assign(server, {
+    account: PERSON,
     isSignedIn: false,
     isReachable: true,
     signInAnswer: undefined,
@@ -228,14 +230,49 @@ test("what was typed survives a later check of the session", async () => {
   expect((await emailField()).value).toBe(PERSON.email);
 });
 
-test("signing in keeps nothing that was loaded before", async () => {
+const OTHER_PERSON = {
+  id: "00000000-0000-0000-0000-000000000002",
+  name: "Another Invented Person",
+  email: "another@example.com",
+};
+
+test("a person who signs in in this tab gets nothing that was loaded for another", async () => {
+  server.isSignedIn = true;
   const queryClient = await open("/series");
-  await emailField();
+  await screen.findByText(PERSON.name);
   queryClient.setQueryData(["/api/samples"], ["INVENTED-01"]);
+
+  server.isSignedIn = false;
+  await queryClient.invalidateQueries({ queryKey: ["/api/session"] });
+  server.account = OTHER_PERSON;
+  await signIn();
+  await screen.findByText(OTHER_PERSON.name);
+
+  expect(queryClient.getQueryData(["/api/samples"])).toBeUndefined();
+});
+
+test("a person who signs in in another tab gets nothing that was loaded for another", async () => {
+  server.isSignedIn = true;
+  const queryClient = await open("/series");
+  await screen.findByText(PERSON.name);
+  queryClient.setQueryData(["/api/samples"], ["INVENTED-01"]);
+
+  server.account = OTHER_PERSON;
+  await queryClient.invalidateQueries({ queryKey: ["/api/session"] });
+  await screen.findByText(OTHER_PERSON.name);
+
+  expect(queryClient.getQueryData(["/api/samples"])).toBeUndefined();
+});
+
+test("the focus follows into the sign-in screen and into the page after it", async () => {
+  await open("/series");
+  const email = await emailField();
+  expect(document.activeElement).toBe(email);
+
   await signIn();
   await screen.findByRole("heading", { name: APP_STRINGS.screens.series });
 
-  expect(queryClient.getQueryData(["/api/samples"])).toBeUndefined();
+  expect(document.activeElement).toBe(screen.getByRole("main"));
 });
 
 test("a session that has ended leads to signing in and back", async () => {
@@ -244,7 +281,16 @@ test("a session that has ended leads to signing in and back", async () => {
   await screen.findByRole("heading", { name: APP_STRINGS.screens.series });
 
   server.isSignedIn = false;
-  await queryClient.invalidateQueries();
+  // Only this request says that the session has ended.
+  await queryClient
+    .fetchQuery({
+      queryKey: ["/api/samples"],
+      queryFn: () =>
+        Promise.reject(
+          new ApiError(401, { code: "not_signed_in", message: "" }),
+        ),
+    })
+    .catch(() => undefined);
   await signIn();
 
   await waitFor(() => {

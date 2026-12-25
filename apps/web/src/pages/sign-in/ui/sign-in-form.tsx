@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CircleAlertIcon } from "lucide-react";
-import { type SubmitEvent, useRef, useState } from "react";
+import { type SubmitEvent, useEffect, useRef, useState } from "react";
 
 import { ApiError, apiRequest, type Schema, startSession } from "@/shared/api";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert";
@@ -11,8 +11,8 @@ import { Field } from "./field";
 
 const FAILED = SIGN_IN_STRINGS.failed;
 
-/** The rule of the API: visible ASCII characters around one `@`. */
-const EMAIL_PATTERN = /^[!-?A-~]+@[!-?A-~]+$/;
+/** The rules of the API: visible ASCII characters around one `@`, at most 254 of them. */
+const EMAIL_PATTERN = /^(?=.{3,254}$)[!-?A-~]+@[!-?A-~]+$/;
 
 const failureTexts = (error: Error) => {
   switch (error instanceof ApiError ? error.code : undefined) {
@@ -46,6 +46,12 @@ export const SignInForm = () => {
   const email = useRef<HTMLInputElement>(null);
   const password = useRef<HTMLInputElement>(null);
   const [invalid, setInvalid] = useState({ email: false, password: false });
+
+  // Otherwise the focus would be lost with the screen that led here.
+  useEffect(() => {
+    email.current?.focus();
+  }, []);
+
   const signIn = useMutation({
     mutationFn: (body: Schema<"Credentials">) =>
       apiRequest("post", "/api/session", { body }),

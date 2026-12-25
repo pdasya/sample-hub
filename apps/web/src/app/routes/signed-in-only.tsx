@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router";
 
 import { returnState } from "@/pages/sign-in";
@@ -21,7 +21,8 @@ export const SignedInOnly = ({ children }: { children: ReactNode }) => {
 
   // A check that failed for another reason does not close a screen that is already open.
   if (data !== undefined) {
-    return children;
+    // Another person starts with fresh screens, without what the previous one typed.
+    return <Fragment key={data.id}>{children}</Fragment>;
   }
 
   return (

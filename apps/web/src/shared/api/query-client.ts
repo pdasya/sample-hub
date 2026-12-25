@@ -1,7 +1,7 @@
 import { QueryCache, QueryClient } from "@tanstack/react-query";
 
 import { ApiError } from "./errors";
-import { isSessionKey, sessionQuery } from "./session";
+import { dropDataOfOtherAccounts, isSessionKey, sessionQuery } from "./session";
 
 const MAX_RETRIES = 1;
 
@@ -17,8 +17,8 @@ const canRetry = (failures: number, error: unknown): boolean =>
 export const createQueryClient = (): QueryClient => {
   const queryClient = new QueryClient({
     queryCache: new QueryCache({
-      // Asks again who is signed in, which leads to the sign-in screen. A refused change does not:
-      // that would throw away what the person typed.
+      // Asks again who is signed in, which leads to the sign-in screen. A refused change does
+      // not do this, so that the person can still see what they typed.
       onError: (error, { queryKey }) => {
         if (
           error instanceof ApiError &&
@@ -46,6 +46,7 @@ export const createQueryClient = (): QueryClient => {
       },
     },
   });
+  dropDataOfOtherAccounts(queryClient);
 
   return queryClient;
 };
