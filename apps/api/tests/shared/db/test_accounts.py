@@ -1,0 +1,157 @@
+from datetime import UTC, datetime, timedelta
+from hashlib import sha256
+from typing import Any
+from uuid import uuid4
+
+import pytest
+from sqlalchemy import func, select, text
+from sqlalchemy.exc import IntegrityError, StatementError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from sample_hub_api.shared.auth.passwords import hash_password
+from sample_hub_api.shared.db.accounts import Account, AccountPassword, AccountSession
+from sample_hub_api.shared.db.base import Base
+from tests.factories import make_account
+
+TOKEN_HASH = sha256(b"invented-token").digest()
+
+
+def in_an_hour() -> datetime:
+    return datetime.now(UTC) + timedelta(hours=1)
+
+
+async def add(session: AsyncSession, row: Base) -> None:
+    session.add(row)
+    await session.flush()
+
+
+@pytest.mark.parametrize("email", ["person@example.com", "Person@Example.com"])
+async def test_email_is_unique_regardless_of_letter_case(session: AsyncSession, email: str) -> None:
+    await make_account(session, email="person@example.com")
+
+    with pytest.raises(IntegrityError, match="accounts_email_key"):
+        await make_account(session, email=email)
+
+
+async def test_email_keeps_the_letter_case_it_was_typed_in(session: AsyncSession) -> None:
+    account = await make_account(session, email="Person@Example.com")
+
+    found = await session.scalar(
+        select(Account.email).where(func.lower(Account.email) == func.lower("person@example.COM"))
+    )
+
+    assert account.email == found == "Person@Example.com"
+
+
+@pytest.mark.parametrize(
+    "email",
+    ["", "person", "@example.com", "person@", " person@example.com", "a@b@example.com", "a\n@b.com"]
+    + ["a" * 243 + "@example.com"]
+    # Invisible or lookalike: no-break space, zero-width space, control character, Cyrillic letter.
+    + ["person@example.com\u00a0", "per\u200bson@example.com", "person\x01@example.com"]
+    + ["p\u0435rson@example.com"],
+)
+async def test_database_refuses_a_malformed_email(session: AsyncSession, email: str) -> None:
+    with pytest.raises(IntegrityError, match="accounts_email_check"):
+        await make_account(session, email=email)
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["", " ", "\t", "\n", " Invented Person", "Invented Person\n", "Invented\nPerson", "a" * 201],
+)
+async def test_database_refuses_a_blank_or_long_name(session: AsyncSession, name: str) -> None:
+    with pytest.raises(IntegrityError, match="accounts_name_check"):
+        await make_account(session, name=name)
+
+
+async def test_account_needs_no_password_and_can_get_one_later(session: AsyncSession) -> None:
+    account = await make_account(session)
+    signed_in = AccountSession(
+        account_id=account.id, token_hash=TOKEN_HASH, expires_at=in_an_hour()
+    )
+    await add(session, signed_in)
+
+    password = AccountPassword(account_id=account.id, password_hash=hash_password("invented"))
+    await add(session, password)
+
+    assert password.account_id == signed_in.account_id == account.id
+
+
+async def test_unhashed_password_is_refused_without_quoting_it(session: AsyncSession) -> None:
+    account = await make_account(session)
+
+    with pytest.raises(StatementError, match="Not an Argon2id hash") as error:
+        await add(session, AccountPassword(account_id=account.id, password_hash="invented-secret"))
+
+    assert "invented-secret" not in str(error.value)
+
+
+async def test_database_refuses_it_too_when_sent_as_plain_sql(session: AsyncSession) -> None:
+    account = await make_account(session)
+    insert = text("INSERT INTO account_passwords (account_id, password_hash) VALUES (:id, 'plain')")
+
+    with pytest.raises(IntegrityError, match="account_passwords_password_hash_check"):
+        await session.execute(insert, {"id": account.id})
+
+
+async def test_password_needs_an_account(session: AsyncSession) -> None:
+    password = AccountPassword(account_id=uuid4(), password_hash=hash_password("invented"))
+
+    with pytest.raises(IntegrityError, match="account_passwords_account_id_fkey"):
+        await add(session, password)
+
+
+async def test_account_has_one_password(session: AsyncSession) -> None:
+    account = await make_account(session)
+    await add(session, AccountPassword(account_id=account.id, password_hash=hash_password("one")))
+
+    with pytest.raises(IntegrityError, match="account_passwords_account_id_key"):
+        await add(
+            session, AccountPassword(account_id=account.id, password_hash=hash_password("two"))
+        )
+
+
+@pytest.mark.parametrize(
+    ("values", "constraint"),
+    [
+        ({"token_hash": b"invented-token"}, "account_sessions_token_hash_check"),
+        ({"expires_at": datetime(2026, 1, 1, tzinfo=UTC)}, "account_sessions_expires_at_check"),
+        ({"account_id": uuid4()}, "account_sessions_account_id_fkey"),
+    ],
+)
+async def test_database_refuses_a_wrong_session(
+    session: AsyncSession, values: dict[str, Any], constraint: str
+) -> None:
+    account = await make_account(session)
+    valid = {"account_id": account.id, "token_hash": TOKEN_HASH, "expires_at": in_an_hour()}
+
+    with pytest.raises(IntegrityError, match=constraint):
+        await add(session, AccountSession(**{**valid, **values}))
+
+
+async def test_two_sessions_cannot_share_a_token(session: AsyncSession) -> None:
+    for_two = [await make_account(session), await make_account(session)]
+    first, second = (
+        AccountSession(account_id=account.id, token_hash=TOKEN_HASH, expires_at=in_an_hour())
+        for account in for_two
+    )
+    await add(session, first)
+
+    with pytest.raises(IntegrityError, match="account_sessions_token_hash_key"):
+        await add(session, second)
+
+
+async def test_deleting_an_account_deletes_its_password_and_sessions(session: AsyncSession) -> None:
+    account = await make_account(session)
+    await add(session, AccountPassword(account_id=account.id, password_hash=hash_password("one")))
+    await add(
+        session,
+        AccountSession(account_id=account.id, token_hash=TOKEN_HASH, expires_at=in_an_hour()),
+    )
+
+    await session.delete(account)
+    await session.flush()
+
+    assert await session.scalar(select(func.count()).select_from(AccountPassword)) == 0
+    assert await session.scalar(select(func.count()).select_from(AccountSession)) == 0

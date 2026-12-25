@@ -6,6 +6,8 @@ requires-python = ">=3.13"
 license = "MIT"
 dependencies = [
     "aiobotocore>=3.10",
+    "alembic>=1.20",
+    "argon2-cffi>=25.1",
     "fastapi>=0.168",
     "psycopg[binary]>=3.3",
     "pydantic-settings>=2.16",

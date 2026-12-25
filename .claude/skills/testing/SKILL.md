@@ -5,7 +5,7 @@ description: How Sample Hub tests the API, the database and the analysis package
 
 # Testing
 
-Adapted from an open guide, see `../THIRD_PARTY.md`. The API is tested with `uv run pytest`, and `pnpm check:py` runs it together with the linter and mypy, which checks the tests too. The fixtures are in `apps/api/tests/conftest.py`. The factories and examples in the reference are _proposed_ until the first table is merged; after that, follow the code. Tests of the web app have no runner yet. Take the tools of seeband-web when their task comes, and do not add others on your own.
+Adapted from an open guide, see `../THIRD_PARTY.md`. The API is tested with `uv run pytest`, and `pnpm check:py` runs it together with the linter and mypy, which checks the tests too. The fixtures are in `apps/api/tests/conftest.py`. The factories are in `apps/api/tests/factories.py`. The names in the examples of the reference are invented. Tests of the web app have no runner yet. Take the tools of seeband-web when their task comes, and do not add others on your own.
 
 Fixtures, factories and full examples: [references/api-tests.md](references/api-tests.md).
 
