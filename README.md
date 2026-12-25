@@ -32,6 +32,26 @@ If you work with Claude Code, also link the FastAPI skill that comes with the in
 sh scripts/setup-claude.sh
 ```
 
+### Claude Code
+
+[`.claude/settings.json`](.claude/settings.json) turns on two plugins that show Claude type errors right after an edit. Each person installs them and their language servers once:
+
+```sh
+claude plugin install pyright-lsp@claude-plugins-official --scope project
+claude plugin install typescript-lsp@claude-plugins-official --scope project
+npm install -g pyright typescript-language-server
+```
+
+Cloud sessions [do not start language servers](https://code.claude.com/docs/en/plugins/code-intelligence). There Claude checks the types with `pnpm typecheck` and mypy.
+
+A new cloud session prepares itself with one command, which `CLAUDE.md` tells Claude to run. It switches to Node.js 24, installs the dependencies, and starts Docker and PostgreSQL:
+
+```sh
+sh scripts/setup-cloud.sh
+```
+
+The containers of the web app and the API are not built there: the image builds cannot reach the network through the proxy of the session. The Containers job on GitHub checks them.
+
 ## Run
 
 ```sh
@@ -62,6 +82,15 @@ pnpm dev:web
 ```
 
 The API then uses port 8000 and reads its settings from `apps/api/local.env`.
+
+## Check everything
+
+```sh
+docker compose up --wait db
+pnpm check
+```
+
+It runs all checks of the two sections below and the production build of the web app.
 
 ## Check the TypeScript code
 

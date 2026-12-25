@@ -4,7 +4,8 @@ Tracks series of samples from weighing and synthesis to measurement: what is don
 
 ## Commands
 
-- First setup: see `README.md`
+- First setup: see `README.md`. In a cloud session run `sh scripts/setup-cloud.sh` before the first check, and again if the database does not answer
+- Every check at once: `pnpm check`. It needs the database
 - Run everything: `pnpm dev`, which needs Docker. In the background: `docker compose up --build --wait`, then `docker compose down`. Never add `--volumes`: it deletes the local data
 - Run the code without containers: `docker compose up --wait db files`, `pnpm db:migrate`, then `pnpm dev:api` and `pnpm dev:web`, each in its own terminal
 - Database migrations: `pnpm db:migrate` applies them to the local database. `pnpm dev` and `docker compose up` do it by themselves. Writing one: see the `database` skill

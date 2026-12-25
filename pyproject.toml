@@ -55,6 +55,12 @@ files = ["apps/api/src", "apps/api/tests", "apps/api/migrations"]
 mypy_path = "apps/api/src:apps/api"
 explicit_package_bases = true
 
+# For the language server in editors and Claude Code. `pnpm check:py` checks the types with mypy.
+[tool.pyright]
+venvPath = "."
+venv = ".venv"
+extraPaths = ["apps/api/src", "apps/api"]
+
 # `lint-imports` checks these boundaries, see "Imports" in .claude/skills/architecture/SKILL.md.
 # Analysis modules are the packages `sample_hub_modules.<module>`. The first one adds
 # "sample_hub_modules" to root_packages: until then the contracts about modules check only that the
