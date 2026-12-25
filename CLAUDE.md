@@ -38,7 +38,7 @@ All except `architecture` are third-party or adapted from third-party guides, se
 ## Branches and pull requests
 
 - Work only in a branch. Never commit or push to `main`, and never merge a pull request or turn on auto-merge: the maintainer reviews it and decides. Permission to implement is not permission to merge.
-- Every issue title starts with a task code. `[F1] Set up monorepo skeleton` gives the branch `F-1-monorepo-skeleton` and a pull request title that starts with `[F1]`. Do not use `claude/...` names.
+- Every issue title starts with a task code, listed in `CONTRIBUTING.md`. `[F1] Set up monorepo skeleton` gives the branch `F-1-monorepo-skeleton` and a pull request title that starts with `[F1]`. Do not use `claude/...` names.
 - One task per pull request, with `Closes #<issue number>` in the description.
 - Commits, issues, pull requests, code and documentation are in English.
 
