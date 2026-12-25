@@ -18,6 +18,7 @@ sample-hub-api = { workspace = true }
 dev = [
     "sample-hub-api",
     "httpx2>=2.16",
+    "import-linter>=2.18",
     "mypy>=1.15",
     "pytest>=8",
     "ruff>=0.11",
@@ -53,6 +54,55 @@ files = ["apps/api/src", "apps/api/tests"]
 # Test folders have no __init__.py, so two files with the same name need their path in the module name.
 mypy_path = "apps/api/src:apps/api"
 explicit_package_bases = true
+
+# `lint-imports` checks these boundaries, see "Imports" in .claude/skills/architecture/SKILL.md.
+# Analysis modules are the packages `sample_hub_modules.<module>`. The first one adds
+# "sample_hub_modules" to root_packages: until then the contracts about modules check only that the
+# core does not import them. A pattern with `*` that matches nothing passes.
+[tool.importlinter]
+root_packages = ["sample_hub_api"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "The API imports downward: app, then domains, then shared"
+type = "layers"
+containers = ["sample_hub_api"]
+layers = ["app", "domains", "shared"]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+name = "A domain does not import another"
+type = "independence"
+modules = ["sample_hub_api.domains.*"]
+
+[[tool.importlinter.contracts]]
+name = "The core does not import analysis modules"
+type = "forbidden"
+source_modules = ["sample_hub_api.domains", "sample_hub_api.shared"]
+forbidden_modules = ["sample_hub_modules", "seeband_core"]
+
+[[tool.importlinter.contracts]]
+name = "An analysis module does not import another"
+type = "independence"
+modules = ["sample_hub_modules.*"]
+
+[[tool.importlinter.contracts]]
+name = "An analysis module does not know the application"
+type = "forbidden"
+source_modules = ["sample_hub_modules.*"]
+forbidden_modules = ["sample_hub_api", "fastapi", "starlette", "sqlalchemy", "psycopg", "aiobotocore"]
+
+[[tool.importlinter.contracts]]
+name = "Worker processes load no web framework and no routes"
+type = "forbidden"
+source_modules = ["sample_hub_api.domains.*.worker"]
+forbidden_modules = [
+    "fastapi",
+    "starlette",
+    "uvicorn",
+    "sample_hub_api.app",
+    "sample_hub_api.domains.*.router",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["apps/api/tests"]

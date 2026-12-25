@@ -35,7 +35,8 @@ This copy is adapted: advice that contradicts this project is removed, see `../T
 - **API types are generated from OpenAPI.** Where an example writes a DTO by hand, import the generated type.
 - **File names are kebab-case**, also for components: `sample-card.tsx` exports `SampleCard`.
 - **Visible strings** go to `config/strings.ts` of the slice, or to `shared/config` when several slices share them.
-- **Check that a tool or library is installed before using it.** The boundaries get a linter with [issue #6](https://github.com/pdasya/sample-hub/issues/6), the API client and TanStack Query come with [issue #23](https://github.com/pdasya/sample-hub/issues/23).
+- **`pnpm lint` checks the boundaries** with Steiger (`apps/web/steiger.config.ts`). Import another slice as `@/entities/sample`, and files of the same slice by a relative path.
+- **Check that a tool or library is installed before using it.** The API client and TanStack Query come with [issue #23](https://github.com/pdasya/sample-hub/issues/23).
 
 ## 1. Core philosophy & layer overview
 

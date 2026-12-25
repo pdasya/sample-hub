@@ -70,7 +70,7 @@ pnpm typecheck
 pnpm format
 ```
 
-`pnpm lint` checks the code style with ESLint, kebab-case file names, the formatting of all files that Prettier supports, and unused code with knip. Complex functions only give a warning. `pnpm format` fixes the formatting, `pnpm exec eslint --fix .` most of the code style.
+`pnpm lint` checks the code style with ESLint, kebab-case file names, the formatting of all files that Prettier supports, unused code with knip, and the import boundaries of the web app with ESLint and Steiger. Complex functions only give a warning. `pnpm format` fixes the formatting, `pnpm exec eslint --fix .` most of the code style.
 
 ## Check the Python code
 
@@ -78,7 +78,7 @@ pnpm format
 pnpm check:py
 ```
 
-It runs the linter, the formatter, strict types and the tests of the Python code. `uv run ruff check --fix .` and `uv run ruff format .` correct what can be corrected automatically.
+It runs the linter, the formatter, the import boundaries (import-linter), strict types and the tests of the Python code. `uv run ruff check --fix .` and `uv run ruff format .` correct what can be corrected automatically.
 
 The tests need a PostgreSQL 18 server and a role that may create databases. By default they look for user, password and database `sample_hub` on `localhost:5432`, which `docker compose up --wait db` starts. For another server, set `TEST_DATABASE_URL`:
 

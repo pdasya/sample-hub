@@ -9,7 +9,7 @@ One application with a small core. The core owns samples, pieces, steps, files, 
 
 ## What exists today
 
-Only the skeleton: an API with one route, `/api/ready` (`domains/health`), an empty web app (`apps/web/src/app`), and no packages. PostgreSQL and the file store run in Docker Compose, still empty. The lifespan in `app/main.py` opens both: `shared/db/engine.py` holds the engine, and `shared/files/store.py` is the only code that talks to the file store. A setting is a field in `app/settings.py`, and its local value goes to `compose.yaml` and `apps/api/local.env`. There are no tables, sign-in, import linter or modules yet.
+Only the skeleton: an API with one route, `/api/ready` (`domains/health`), an empty web app (`apps/web/src/app`), and no packages. PostgreSQL and the file store run in Docker Compose, still empty. The lifespan in `app/main.py` opens both: `shared/db/engine.py` holds the engine, and `shared/files/store.py` is the only code that talks to the file store. A setting is a field in `app/settings.py`, and its local value goes to `compose.yaml` and `apps/api/local.env`. There are no tables, sign-in or modules yet.
 
 Everything below is the agreed target or, where marked _proposed_, a convention to follow until the task that builds it decides otherwise. Check that a file or helper exists before you import it or tell someone to use it. If your task needs one that is missing, look for its issue in the [Roadmap](https://github.com/pdasya/sample-hub/issues/157) before you build it. The pull request that builds a part updates this section and removes its _proposed_ mark.
 
@@ -32,6 +32,8 @@ Everything below is the agreed target or, where marked _proposed_, a convention 
 | Import of a tracking table (CSV, Excel)    | a domain of the API. It describes samples and statuses, not a measurement, so it is not a module                                                                             |
 
 ## Imports
+
+`pnpm lint` (Steiger and ESLint) and `pnpm check:py` (import-linter, contracts in the root `pyproject.toml`) check these rules. The linters recognise a module by its package name, see `packages/README.md`. If one of them fails, move the code or raise it; do not add an exception.
 
 - **API:** `app → domains → shared`, only downward. A domain never imports another domain: what both need goes to `shared`. A `worker.py`, which runs in a separate process, imports neither FastAPI nor a router.
 - **Web app:** Feature-Sliced Design, `app → pages → widgets → features → entities → shared`, only downward. Another slice is imported only through its `index.ts`.

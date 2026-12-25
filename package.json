@@ -12,10 +12,10 @@
     "dev:api": "uv run --env-file apps/api/local.env uvicorn sample_hub_api.app.main:create_app --factory --reload --reload-dir apps/api/src --port 8000",
     "build": "pnpm -r --if-present run build",
     "typecheck": "pnpm -r --if-present run typecheck",
-    "lint": "node scripts/check-file-names.mjs && eslint . && prettier --check . && knip --no-progress",
+    "lint": "node scripts/check-file-names.mjs && eslint . && prettier --check . && knip --no-progress && pnpm --filter @sample-hub/web run lint:fsd",
     "format": "prettier --write .",
     "lint:py-complexity": "uv run ruff check --select C901,PLR0912,PLR0915 --exit-zero apps/api/src",
-    "check:py": "uv run ruff check . && uv run ruff format --check . && pnpm lint:py-complexity && uv run mypy && uv run pytest"
+    "check:py": "uv run ruff check . && uv run ruff format --check . && uv run lint-imports && pnpm lint:py-complexity && uv run mypy && uv run pytest"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
