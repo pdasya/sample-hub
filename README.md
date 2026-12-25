@@ -28,11 +28,13 @@ pnpm install
 uv sync
 ```
 
-If you work with Claude Code, also link the FastAPI skill that comes with the installed package. Run it again after recreating `.venv` or changing the Python version:
+If you work with Claude Code or Codex, also link the FastAPI skill that comes with the installed package. Run it again after recreating `.venv` or changing the Python version:
 
 ```sh
 sh scripts/setup-claude.sh
 ```
+
+Codex reads `AGENTS.md`, its roles in `.codex/agents` and the same skills as Claude Code. It loads the roles only if you trust the project when it asks, and only in a chat started after that. To see them without starting a model, run `codex debug prompt-input` in the repository.
 
 ### Claude Code
 
