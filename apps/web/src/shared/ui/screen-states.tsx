@@ -1,0 +1,133 @@
+import {
+  CircleAlertIcon,
+  InboxIcon,
+  LoaderCircleIcon,
+  LockIcon,
+  type LucideIcon,
+} from "lucide-react";
+import type { ReactNode } from "react";
+import { Link } from "react-router";
+
+import { PATHS, SHARED_STRINGS } from "../config";
+import { cn } from "../lib/utils";
+import { Button } from "./button";
+
+const STRINGS = SHARED_STRINGS.states;
+
+/** The title is no heading, because a state stands on a screen as well as inside a panel. */
+const StateFrame = ({
+  icon: Icon,
+  title,
+  explanation,
+  action,
+  role,
+  className,
+  iconClassName,
+}: {
+  icon: LucideIcon;
+  title: string;
+  explanation?: string | undefined;
+  action?: ReactNode;
+  role?: "alert" | "status";
+  className?: string;
+  iconClassName?: string;
+}) => (
+  <div
+    role={role}
+    className={cn(
+      "flex flex-col items-center gap-2.5 rounded-xl border bg-card px-6 py-10 text-center text-card-foreground",
+      className,
+    )}
+  >
+    <span className="flex size-11 flex-none items-center justify-center rounded-lg bg-muted text-(--color-zinc-600)">
+      <Icon aria-hidden="true" className={cn("size-5.5", iconClassName)} />
+    </span>
+    <p className="m-0 text-lg font-semibold">{title}</p>
+    {explanation !== undefined && (
+      <p className="m-0 max-w-130 text-balance text-(--color-zinc-600)">
+        {explanation}
+      </p>
+    )}
+    {action}
+  </div>
+);
+
+/** Stays invisible for a moment, so that a fast answer does not make the screen flicker. */
+export const LoadingState = () => (
+  <StateFrame
+    role="status"
+    icon={LoaderCircleIcon}
+    title={STRINGS.loading}
+    className="animate-in fill-mode-backwards delay-300 fade-in"
+    iconClassName="animate-spin motion-reduce:animate-none"
+  />
+);
+
+/** Nothing to show, and nothing went wrong. The screen says what is missing and how to add it. */
+export const EmptyState = ({
+  icon = InboxIcon,
+  title,
+  explanation,
+  action,
+}: {
+  icon?: LucideIcon;
+  title: string;
+  explanation?: string;
+  action?: ReactNode;
+}) => (
+  <StateFrame
+    icon={icon}
+    title={title}
+    explanation={explanation}
+    action={action}
+    className="border-dashed border-(--color-zinc-300)"
+  />
+);
+
+const reloadPage = () => {
+  window.location.reload();
+};
+
+/**
+ * Takes no error and no text on purpose: a message of the server or of the browser can hold data.
+ * Without `onRetry` it loads the whole page again.
+ */
+export const ErrorState = ({
+  onRetry = reloadPage,
+}: {
+  onRetry?: () => void;
+}) => (
+  <StateFrame
+    role="alert"
+    icon={CircleAlertIcon}
+    title={STRINGS.error.title}
+    explanation={STRINGS.error.explanation}
+    action={
+      <Button
+        variant="outline"
+        onClick={() => {
+          onRetry();
+        }}
+      >
+        {STRINGS.error.retry}
+      </Button>
+    }
+  />
+);
+
+/**
+ * For the API's 404 as well as its 403. The API does not tell a hidden record from a missing one,
+ * so the text must not say that the record exists.
+ */
+export const NoAccessState = () => (
+  <StateFrame
+    icon={LockIcon}
+    title={STRINGS.noAccess.title}
+    explanation={STRINGS.noAccess.explanation}
+    action={
+      <Button asChild variant="outline">
+        <Link to={PATHS.home}>{SHARED_STRINGS.goHome}</Link>
+      </Button>
+    }
+  />
+);

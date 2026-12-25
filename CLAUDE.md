@@ -11,19 +11,20 @@ Tracks series of samples from weighing and synthesis to measurement: what is don
 - Database migrations: `pnpm db:migrate` applies them to the local database. `pnpm dev` and `docker compose up` do it by themselves. Writing one: see the `database` skill
 - TypeScript types: `pnpm typecheck`, which also fails if the API types are older than `apps/api/openapi.json`
 - After a change of a route or a schema of the API: `pnpm api:generate`, and commit `apps/api/openapi.json` and `apps/web/src/shared/api/schema.d.ts`. Never edit them or write API types by hand: use `Schema<"Name">` and `paths` from `@/shared/api`
+- Tests of the web app: `pnpm test`
 - Production build of the web app: `pnpm build`
 - ESLint, file names, formatting, unused code and import boundaries of the web app: `pnpm lint`; `pnpm format` fixes the formatting
 - Python linter, formatter, import boundaries, types and tests: `pnpm check:py`. The tests need PostgreSQL 18: `docker compose up --wait db`
 - CI in `.github/workflows/ci.yml` runs all of this and starts the containers, on every pull request and on `main`. A check added to `pnpm check:py` goes there too
 
-There is no test for TypeScript yet. The pull request that adds a command, a skill or an agent also adds it to this file, and removes any rule here that a linter now checks.
+The pull request that adds a command, a skill or an agent also adds it to this file, and removes any rule here that a linter now checks.
 
 ## Skills
 
 - `architecture`: where a new table, API route, screen, file reader or module goes, and the rules for attempts, shared synthesis and statuses. Load it before writing code in `apps` or `packages`.
 - `database`: tables, SQLAlchemy models, transactions and migrations. Load it before changing any of them.
 - `documentation`: which document changes together with which code, and how to write it. Load it before opening a pull request and before writing a document.
-- `testing`: what to test and how, on a real PostgreSQL. Load it before writing tests.
+- `testing`: what to test and how: the API on a real PostgreSQL, the web app with Vitest. Load it before writing tests.
 - `feature-sliced-design`: whether code stays in its page or becomes a widget, feature or entity, and how slices are named and imported.
 - `vercel-react-best-practices`: React performance and hooks, for a Vite app.
 - `fastapi`: guidance of the installed FastAPI version. `scripts/setup-claude.sh` links it, see `README.md`.
