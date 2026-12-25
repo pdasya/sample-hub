@@ -13,5 +13,8 @@ dist/
 .env.*
 !.env.example
 
+# Claude Code: link that scripts/setup-claude.sh creates on each machine
+.claude/skills/fastapi
+
 # macOS
 .DS_Store

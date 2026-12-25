@@ -24,6 +24,12 @@ pnpm install
 uv sync
 ```
 
+If you work with Claude Code, also link the FastAPI skill that comes with the installed package. Run it again after recreating `.venv` or changing the Python version:
+
+```sh
+sh scripts/setup-claude.sh
+```
+
 ## Run
 
 Start each in its own terminal:

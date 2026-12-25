@@ -39,6 +39,16 @@ Everything below is the agreed target or, where marked _proposed_, a convention 
 - **Modules never import or call each other.** Thermal reads the electronic thermal conductivity and the density as results stored by the core, not from the SeeBand or XRD package.
 - **A module does not know the application:** no FastAPI, no database session, no file store, no access rights. It receives data with units and returns data with units.
 
+## Where the FastAPI skill does not apply
+
+The `fastapi` skill comes with the package and does not know this project. Here:
+
+- **The app is built by `create_app()`**, not by a module-level `app`. `pnpm dev:api` starts that factory, so do not switch to `fastapi dev` or an entrypoint in `pyproject.toml`.
+- **Tables use SQLAlchemy and Alembic**, not SQLModel. Tables and the Pydantic schemas of the API stay separate.
+- **Types are checked by mypy** once [issue #5](https://github.com/pdasya/sample-hub/issues/5) adds it, not by ty.
+- **Hosting is not chosen.** Do not deploy to FastAPI Cloud or set up telemetry exporters.
+- **`fastapi[standard]`, Asyncer and HTTPX2 are not installed.** Adding one is a decision about the stack, see `docs/architecture.md`.
+
 ## Data model
 
 - **A series** has any number of equal parameters, none of them the main one, and its own step plan: which steps, which are optional, what each step is done on, and what must be done before it. The order of columns says nothing about dependencies.
