@@ -15,6 +15,11 @@ There is no linter, test or CI yet. The pull request that adds a command, a skil
 
 - `architecture`: where a new table, API route, screen, file reader or module goes, and the rules for attempts, shared synthesis and statuses. Load it before writing code in `apps` or `packages`.
 
+## Agents
+
+- `code-reviewer`, `python-reviewer`, `fastapi-reviewer`, `typescript-reviewer`, `react-reviewer`, `security-reviewer`: reviewers in `.claude/agents` that only read and report. Run them when asked, and only those that match the changed files.
+- They are adapted from a third party, see `.claude/THIRD_PARTY.md`.
+
 ## Branches and pull requests
 
 - Work only in a branch. Never commit or push to `main`, and never merge a pull request or turn on auto-merge: the maintainer reviews it and decides. Permission to implement is not permission to merge.
