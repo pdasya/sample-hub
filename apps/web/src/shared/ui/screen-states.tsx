@@ -5,7 +5,7 @@ import {
   LockIcon,
   type LucideIcon,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Link } from "react-router";
 
 import { PATHS, SHARED_STRINGS } from "../config";
@@ -28,7 +28,7 @@ const StateFrame = ({
   title: string;
   explanation?: string | undefined;
   action?: ReactNode;
-  role?: "alert" | "status";
+  role?: "alert";
   className?: string;
   iconClassName?: string;
 }) => (
@@ -52,16 +52,38 @@ const StateFrame = ({
   </div>
 );
 
-/** Stays invisible for a moment, so that a fast answer does not make the screen flicker. */
-export const LoadingState = () => (
-  <StateFrame
-    role="status"
-    icon={LoaderCircleIcon}
-    title={STRINGS.loading}
-    className="animate-in fill-mode-backwards delay-300 fade-in"
-    iconClassName="animate-spin motion-reduce:animate-none"
-  />
-);
+const LOADING_DELAY_MS = 300;
+
+/**
+ * Appears after a moment, so that a fast answer does not make the screen flicker. The status
+ * element is there from the start: screen readers announce text that is added to it, and often
+ * miss an element that arrives with its text.
+ */
+export const LoadingState = () => {
+  const [isSlow, setIsSlow] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setIsSlow(true);
+    }, LOADING_DELAY_MS);
+
+    return () => {
+      clearTimeout(timer);
+    };
+  }, []);
+
+  return (
+    <div role="status">
+      {isSlow && (
+        <StateFrame
+          icon={LoaderCircleIcon}
+          title={STRINGS.loading}
+          iconClassName="animate-spin motion-reduce:animate-none"
+        />
+      )}
+    </div>
+  );
+};
 
 /** Nothing to show, and nothing went wrong. The screen says what is missing and how to add it. */
 export const EmptyState = ({
@@ -116,8 +138,9 @@ export const ErrorState = ({
 );
 
 /**
- * For the API's 404 as well as its 403. The API does not tell a hidden record from a missing one,
- * so the text must not say that the record exists.
+ * For the API's 404: it does not tell a hidden record from a missing one, so the text must not say
+ * that the record exists. A 403 is a refused change of a visible record: the screen stays and says
+ * so next to the action.
  */
 export const NoAccessState = () => (
   <StateFrame

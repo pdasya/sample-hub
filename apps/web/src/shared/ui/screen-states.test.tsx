@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
@@ -12,12 +18,24 @@ import {
 
 const STRINGS = SHARED_STRINGS.states;
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
-test("loading is announced as a status", () => {
+test("loading adds its text to a status that is already there", () => {
+  vi.useFakeTimers();
   render(<LoadingState />);
+  const status = screen.getByRole("status");
 
-  expect(screen.getByRole("status").textContent).toBe(STRINGS.loading);
+  expect(status.textContent).toBe("");
+
+  act(() => {
+    vi.runAllTimers();
+  });
+
+  expect(status.textContent).toBe(STRINGS.loading);
 });
 
 describe("empty", () => {
@@ -49,6 +67,16 @@ describe("error", () => {
     expect(screen.getByRole("alert").textContent).toContain(
       STRINGS.error.explanation,
     );
+  });
+
+  test("its button loads the page again if the screen gives no other way", () => {
+    const reload = vi.fn();
+    vi.stubGlobal("location", { reload });
+    render(<ErrorState />);
+
+    fireEvent.click(screen.getByRole("button", { name: STRINGS.error.retry }));
+
+    expect(reload).toHaveBeenCalledOnce();
   });
 
   test("its button repeats what failed", () => {

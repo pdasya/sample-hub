@@ -1,6 +1,6 @@
 ---
 name: testing
-description: How Sample Hub tests the API, the database and the analysis packages with pytest on a real PostgreSQL, and the web app with Vitest. Use when writing or changing tests, fixtures or factories, when a new route, service, constraint, migration or file reader or component needs tests, or when a test is flaky or passes on its own and fails in the suite.
+description: How Sample Hub tests the API, the database and the analysis packages with pytest on a real PostgreSQL, and the web app with Vitest. Use when writing or changing tests, fixtures or factories, when a new route, service, constraint, migration, file reader or component needs tests, or when a test is flaky or passes on its own and fails in the suite.
 ---
 
 # Testing
