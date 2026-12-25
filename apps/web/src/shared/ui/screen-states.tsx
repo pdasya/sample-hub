@@ -14,6 +14,9 @@ import { Button } from "./button";
 
 const STRINGS = SHARED_STRINGS.states;
 
+/** Room for a text of three lines and a button, so that a screen does not jump between states. */
+const STATE_HEIGHT = "min-h-72";
+
 /** The title is no heading, because a state stands on a screen as well as inside a panel. */
 const StateFrame = ({
   icon: Icon,
@@ -35,7 +38,8 @@ const StateFrame = ({
   <div
     role={role}
     className={cn(
-      "flex flex-col items-center gap-2.5 rounded-xl border bg-card px-6 py-10 text-center text-card-foreground",
+      STATE_HEIGHT,
+      "flex flex-col items-center justify-center gap-2.5 rounded-xl border bg-card px-6 py-10 text-center text-card-foreground",
       className,
     )}
   >
@@ -73,7 +77,7 @@ export const LoadingState = () => {
   }, []);
 
   return (
-    <div role="status">
+    <div role="status" className={STATE_HEIGHT}>
       {isSlow && (
         <StateFrame
           icon={LoaderCircleIcon}
