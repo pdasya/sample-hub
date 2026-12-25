@@ -19,7 +19,7 @@ For work that has no issue yet, [open one](https://github.com/pdasya/sample-hub/
 
 ## Task codes
 
-An issue title starts with a task code: letters for the area and a number, as in `[W2] Redo with a reason opens a new attempt`. A new task takes the next free number of its area, counting closed issues too. If you are not sure about the area, leave the code out and the maintainer adds it. The maintainer, or an agent working for them, also sets the milestone and the `area:` labels. The Roadmap shows the planned order; a task added later is found through its milestone.
+An issue title starts with a task code: letters for the area and a number, as in `[W2] Redo with a reason opens a new attempt`. A new task takes the next free number of its area, counting closed issues too. If you are not sure about the area, leave the code out and the maintainer adds it. The maintainer, or an agent working for them, also sets the milestone and the `area:` labels, which name the parts of the repository that change. The Roadmap shows the planned order; a task added later is found through its milestone.
 
 | Code | Area                                                               |
 | ---- | ------------------------------------------------------------------ |
@@ -77,10 +77,9 @@ The README explains what the checks of [TypeScript](README.md#check-the-typescri
 
 The agents in [`.claude/agents`](.claude/agents) review a pull request when the maintainer or the task asks for it. Only those that match the changed files run, before the maintainer reads the change.
 
-- Post the findings as one GitHub review of the type "Comment", never as an approval. Each finding is a comment on its line, with the severity, the names of the agents that found it, the fix and the evidence. The same finding from several agents is one comment.
+- Whoever ran the agents posts the findings, as one GitHub review of the type "Comment", never as an approval. Each finding is a comment on its line, with the severity, the names of the agents that found it, the fix and the evidence. The same finding from several agents is one comment. A finding outside the diff goes into the summary.
 - The summary says which agents ran and why the others did not, the number of findings per severity, and what was not checked.
-- Answer every finding in its thread: the commit that fixes it, or why it stays as it is.
-- An agent's "Approve" is advice. The maintainer still reviews and decides.
+- Answer every finding, in its thread or, for one from the summary, in a comment on the pull request: the commit that fixes it, or why it stays as it is.
 
 ### Merging
 
