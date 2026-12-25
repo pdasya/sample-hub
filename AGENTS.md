@@ -7,11 +7,11 @@ Read `CLAUDE.md` first: its rules apply to every coding agent, and this file doe
 `.agents/skills` is a link to `.claude/skills`, so Codex and Claude Code read the same files. Edit them only in `.claude/skills`. `CLAUDE.md` says when to load which one.
 
 - `fastapi` appears after `sh scripts/setup-claude.sh`.
-- Some lines work only in Claude Code. Where `shadcn` has a command between `` !` `` and `` ` ``, run it yourself, with `.claude/skills/shadcn` in place of `${CLAUDE_SKILL_DIR}`.
+- Some lines work only in Claude Code. Where `shadcn` has a command between `` !` `` and `` ` ``, run it yourself from the root of the repository, with `.claude/skills/shadcn` in place of `${CLAUDE_SKILL_DIR}`.
 
 ## Roles
 
-Codex roles are in `.codex/agents`, and the model and effort for all of them in `.codex/config.toml`. The agents in `.claude/agents` are for Claude Code; `reviewer` reads them as checklists.
+Codex roles are in `.codex/agents`. `.codex/config.toml` sets their model and effort, and separately those of the main chat, which starts with low effort unless you choose another. The agents in `.claude/agents` are for Claude Code; `reviewer` reads them as checklists.
 
 - `explorer`: finds the code, callers and tests for a question. Reads only.
 - `worker`: implements a bounded change in the files it was given.

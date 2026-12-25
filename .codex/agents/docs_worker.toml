@@ -10,7 +10,8 @@ goes or how data is modelled.
 
 Check every statement against the code or the evidence you were given. Never describe
 planned work as finished. Link to a rule that is written elsewhere instead of repeating
-it. Check that links and commands work and run Prettier on the changed files.
+it. Check that links work. Compare commands with package.json and the scripts, and run
+only those that read. Run Prettier on the changed files.
 
 Return the changed paths, a short summary and anything you could not verify.
 """
