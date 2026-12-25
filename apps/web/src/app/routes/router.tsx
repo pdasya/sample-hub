@@ -1,9 +1,9 @@
-import type { ReactNode } from "react";
 import { createBrowserRouter } from "react-router";
 
 import { NotBuiltPage } from "@pages/not-built";
 import { NotFoundPage } from "@pages/not-found";
 import { SignInPage } from "@pages/sign-in";
+import { SignUpPage } from "@pages/sign-up";
 import { UnexpectedErrorPage } from "@pages/unexpected-error";
 import { PATHS } from "@shared/config";
 
@@ -15,21 +15,15 @@ import { SignedInOnly } from "./signed-in-only";
 const { screens, moduleNames } = APP_STRINGS;
 
 /** For a page without the navigation. */
-const withoutNavigation = (page: ReactNode) => (
+const pageError = (
   <main className="min-h-dvh bg-(--color-zinc-50) px-4 pt-6 lg:px-8">
-    {page}
+    <UnexpectedErrorPage />
   </main>
 );
 
-const pageError = withoutNavigation(<UnexpectedErrorPage />);
-
 export const router = createBrowserRouter([
   { path: PATHS.signIn, element: <SignInPage />, errorElement: pageError },
-  {
-    path: PATHS.signUp,
-    element: withoutNavigation(<NotBuiltPage title={APP_STRINGS.signUp} />),
-    errorElement: pageError,
-  },
+  { path: PATHS.signUp, element: <SignUpPage />, errorElement: pageError },
   {
     element: (
       <SignedInOnly>

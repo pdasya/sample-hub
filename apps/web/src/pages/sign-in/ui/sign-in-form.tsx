@@ -1,5 +1,4 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CircleAlertIcon } from "lucide-react";
 import { type SubmitEvent, useEffect, useRef, useState } from "react";
 
 import {
@@ -9,11 +8,11 @@ import {
   type Schema,
   startSession,
 } from "@shared/api";
-import { Alert, AlertDescription, AlertTitle } from "@shared/ui/alert";
 import { Button } from "@shared/ui/button";
+import { FailureAlert } from "@shared/ui/failure-alert";
+import { Field } from "@shared/ui/field";
 
 import { SIGN_IN_STRINGS } from "../config/strings";
-import { Field } from "./field";
 
 const FAILED = SIGN_IN_STRINGS.failed;
 
@@ -31,20 +30,6 @@ const failureTexts = (error: Error) => {
     default:
       return FAILED.other;
   }
-};
-
-const FailureAlert = ({ error }: { error: Error }) => {
-  const { title, explanation } = failureTexts(error);
-
-  return (
-    <Alert role="alert" variant="destructive">
-      <CircleAlertIcon aria-hidden="true" />
-      <AlertTitle>{title}</AlertTitle>
-      <AlertDescription>
-        <p className="m-0">{explanation}</p>
-      </AlertDescription>
-    </Alert>
-  );
 };
 
 export const SignInForm = () => {
@@ -107,7 +92,7 @@ export const SignInForm = () => {
       onSubmit={submit}
       className="flex flex-col gap-3"
     >
-      {signIn.isError && <FailureAlert error={signIn.error} />}
+      {signIn.isError && <FailureAlert texts={failureTexts(signIn.error)} />}
       <Field
         ref={email}
         label={SIGN_IN_STRINGS.email}

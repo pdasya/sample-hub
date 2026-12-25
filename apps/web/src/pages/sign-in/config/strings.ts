@@ -12,21 +12,11 @@ export const SIGN_IN_STRINGS = localized({
     submitting: "Signing in…",
     noAccount: "No account yet?",
     signUp: "Sign up here",
-    about: {
-      label: "About",
-      slogan: "Every sample, every step, in one place.",
-      explanation:
-        "Track series from weighing to measurement, plot data as it arrives and share it with your group.",
-      points: [
-        "Shared and personal spaces",
-        "Who changed what, and when",
-        "Seeband fits only when you need them",
-      ],
-    },
     failed: {
       wrongCredentials: {
         title: "Wrong email or password",
-        explanation: "Check both and try again.",
+        explanation:
+          "Check both and try again. If you signed up but never entered the code from the email, sign up again.",
       },
       tooManyAttempts: {
         title: "Too many attempts",

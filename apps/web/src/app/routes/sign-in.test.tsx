@@ -11,6 +11,7 @@ import { RouterProvider } from "react-router/dom";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { SIGN_IN_STRINGS } from "@pages/sign-in/config/strings";
+import { SIGN_UP_STRINGS } from "@pages/sign-up/config/strings";
 import {
   ApiError,
   ApiErrorCode,
@@ -163,7 +164,7 @@ test("the link for a person without an account opens without signing in", async 
   fireEvent.click(screen.getByRole("link", { name: SIGN_IN_STRINGS.signUp }));
 
   expect(
-    await screen.findByRole("heading", { name: APP_STRINGS.signUp }),
+    await screen.findByRole("heading", { name: SIGN_UP_STRINGS.title }),
   ).toBeTruthy();
   expect(currentAddress()).toBe(PATHS.signUp);
 });

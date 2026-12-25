@@ -1,0 +1,78 @@
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { Link, Navigate, useLocation, useNavigate } from "react-router";
+
+import { type Schema, sessionQuery } from "@shared/api";
+import { PATHS } from "@shared/config";
+import { PageHeading } from "@shared/ui/layout";
+import { LoadingState } from "@shared/ui/screen-states";
+import { AuthLayout } from "@widgets/auth-layout";
+
+import { SIGN_UP_STRINGS } from "../config/strings";
+import { pendingState, readPendingSignUp } from "../model/pending-sign-up";
+import { ConfirmForm } from "./confirm-form";
+import { SignUpForm } from "./sign-up-form";
+
+const NOTHING_TYPED: Schema<"SignUpRequest"> = {
+  name: "",
+  email: "",
+  password: "",
+};
+
+export const SignUpPage = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { isSuccess, isFetched } = useQuery(sessionQuery);
+  // Kept here for the way back from the code to the form.
+  const [typed, setTyped] = useState(NOTHING_TYPED);
+  const pending = readPendingSignUp(location.state);
+
+  // Also after entering the code, or after signing in in another tab.
+  if (isSuccess) {
+    return <Navigate to={PATHS.home} replace />;
+  }
+
+  const askForCode = (id: string, values: Schema<"SignUpRequest">) => {
+    setTyped(values);
+    void navigate(PATHS.signUp, {
+      state: pendingState({ id, email: values.email }),
+    });
+  };
+
+  const renderForm = () =>
+    pending === undefined ? (
+      <SignUpForm initialValues={typed} onCodeSent={askForCode} />
+    ) : (
+      <ConfirmForm
+        key={pending.id}
+        signUp={pending}
+        onChangeEmail={() => {
+          void navigate(PATHS.signUp, { replace: true });
+        }}
+      />
+    );
+
+  return (
+    <AuthLayout>
+      <PageHeading
+        title={
+          pending === undefined
+            ? SIGN_UP_STRINGS.title
+            : SIGN_UP_STRINGS.confirm.title
+        }
+      />
+      {/* Not `isPending`: it is true again during every later check, and the form would lose what
+          was typed. */}
+      {isFetched ? renderForm() : <LoadingState />}
+      <p className="m-0 text-center text-(--color-zinc-600)">
+        {SIGN_UP_STRINGS.haveAccount}{" "}
+        <Link
+          to={PATHS.signIn}
+          className="font-medium text-foreground underline"
+        >
+          {SIGN_UP_STRINGS.signIn}
+        </Link>
+      </p>
+    </AuthLayout>
+  );
+};
