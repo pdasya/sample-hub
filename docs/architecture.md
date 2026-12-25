@@ -56,6 +56,14 @@ Not now: a module registry, an SDK, microservices. The module contract will be d
 
 No real data is uploaded until the university's rules on keeping it in the cloud are known.
 
+### Database access
+
+Decided on 2026-12-25: the API uses SQLAlchemy asynchronously (`AsyncSession`), with the `psycopg` 3 driver.
+
+- **Why:** one request can wait for the database and the file store at the same time. Related rows have to be loaded explicitly, so a query for each sample of a series shows up as an error instead of a slow matrix. Changing synchronous code to asynchronous later would touch every service.
+- **Cost:** the code is harder to debug, and a blocking call inside `async def` stops all other requests. Parsing and calculations therefore run outside of it. For one group the difference in speed is not noticeable.
+- **Driver:** `psycopg` 3 works both ways, and Procrastinate uses it too, so there is one driver.
+
 ## Code shared with seeband-web
 
 [seeband-web](https://github.com/pdasya/seeband-web) is public, so its packages can be installed from git at a fixed commit.
