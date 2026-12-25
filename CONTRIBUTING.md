@@ -9,7 +9,7 @@ Nothing goes into `main` directly. Every change is made in a branch and reaches 
 ## From a task to a pull request
 
 1. Choose an open [issue](https://github.com/pdasya/sample-hub/issues). The [Roadmap](https://github.com/pdasya/sample-hub/issues/157) shows the order. The issues under "Blocked by" must be closed first, and the labels `needs-input` and `decision` mean that something still has to be provided or decided.
-2. Comment on the issue that you are taking it, so that nobody else starts the same work.
+2. Unless you are the maintainer or an agent working for them, comment on the issue that you are taking it, so that nobody else starts the same work.
 3. Set the project up as described in the [README](README.md#setup).
 4. Create a branch from the latest `main`. Without write access to the repository, do this in a fork.
 5. Make the change and run the [checks](#checks).
@@ -19,7 +19,7 @@ For work that has no issue yet, [open one](https://github.com/pdasya/sample-hub/
 
 ## Task codes
 
-An issue title starts with a task code: letters for the area and a number, as in `[W2] Redo with a reason opens a new attempt`. A new task takes the next free number of its area, counting closed issues too. If you are not sure about the area, leave the code out and the maintainer adds it.
+An issue title starts with a task code: letters for the area and a number, as in `[W2] Redo with a reason opens a new attempt`. A new task takes the next free number of its area, counting closed issues too. If you are not sure about the area, leave the code out and the maintainer adds it. The maintainer, or an agent working for them, also sets the milestone and the `area:` labels, which name the parts of the repository that change. The Roadmap shows the planned order; a task added later is found through its milestone.
 
 | Code | Area                                                               |
 | ---- | ------------------------------------------------------------------ |
@@ -72,6 +72,14 @@ The README explains what the checks of [TypeScript](README.md#check-the-typescri
 - For each acceptance criterion of the issue, say how it is met. If one is not met, say so and why.
 - List what you checked and what you could not check.
 - `main` accepts a pull request only when the jobs `Python`, `TypeScript` and `Containers` have passed and the branch is up to date with `main`. If `main` has moved on, merge it into your branch.
+
+### Review by agents
+
+The agents in [`.claude/agents`](.claude/agents) review a pull request when the maintainer or the task asks for it. Only those that match the changed files run, before the maintainer reads the change.
+
+- Whoever ran the agents posts the findings, as one GitHub review of the type "Comment", never as an approval. Each finding is a comment on its line, with the severity, the names of the agents that found it, the fix and the evidence. The same finding from several agents is one comment. A finding outside the diff goes into the summary.
+- The summary says which agents ran and why the others did not, the number of findings per severity, and what was not checked.
+- Answer every finding, in its thread or, for one from the summary, in a comment on the pull request: the commit that fixes it, or why it stays as it is.
 
 ### Merging
 
