@@ -12,7 +12,7 @@ def test_error_about_a_missing_setting_shows_no_passwords(monkeypatch: pytest.Mo
     monkeypatch.setenv("SAMPLE_HUB_S3_SECRET_ACCESS_KEY", "invented-secret")
 
     with pytest.raises(ValidationError) as error:
-        Settings()
+        Settings()  # pyright: ignore[reportCallIssue]
 
     assert "s3_bucket" in str(error.value)
     assert "invented-secret" not in str(error.value)

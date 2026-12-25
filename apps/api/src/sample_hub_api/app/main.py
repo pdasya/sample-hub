@@ -18,7 +18,7 @@ DOCS_PATH = "/api/docs"
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Read here and not in create_app(), so that tests and the OpenAPI export need no configuration.
-    settings = Settings()
+    settings = Settings()  # pyright: ignore[reportCallIssue]
     async with (
         open_engine(settings.database_url.get_secret_value()) as engine,
         open_file_store(
