@@ -112,6 +112,10 @@ Every pull request runs three jobs, defined in [`ci.yml`](.github/workflows/ci.y
 
 Actions are pinned to a commit, with the version in a comment.
 
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) describes how a task becomes a pull request.
+
 ## License
 
 [MIT](LICENSE)
