@@ -68,6 +68,8 @@ jobs:
         run: pnpm lint
       - name: Type check
         run: pnpm typecheck
+      - name: Tests
+        run: pnpm test
       - name: Production build
         run: pnpm build
 

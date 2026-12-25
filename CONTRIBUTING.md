@@ -55,13 +55,13 @@ Name a branch `<letters>-<number>-<short-summary>`: the task code with a hyphen,
 
 ## Checks
 
-| Changed                            | Run                                |
-| ---------------------------------- | ---------------------------------- |
-| anything, documentation included   | `pnpm lint`                        |
-| TypeScript                         | `pnpm typecheck` and `pnpm build`  |
-| Python                             | `pnpm check:py`                    |
-| a route or a schema of the API     | `pnpm api:generate`                |
-| Dockerfiles, Compose, dependencies | `docker compose up --build --wait` |
+| Changed                            | Run                                            |
+| ---------------------------------- | ---------------------------------------------- |
+| anything, documentation included   | `pnpm lint`                                    |
+| TypeScript                         | `pnpm typecheck`, `pnpm test` and `pnpm build` |
+| Python                             | `pnpm check:py`                                |
+| a route or a schema of the API     | `pnpm api:generate`                            |
+| Dockerfiles, Compose, dependencies | `docker compose up --build --wait`             |
 
 The README explains what the checks of [TypeScript](README.md#check-the-typescript-code) and [Python](README.md#check-the-python-code) need and how to fix what they find. `pnpm check` runs all of them at once, except the containers. GitHub runs the same checks on every pull request.
 

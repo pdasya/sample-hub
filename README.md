@@ -101,10 +101,13 @@ It runs all checks of the two sections below and the production build of the web
 ```sh
 pnpm lint
 pnpm typecheck
+pnpm test
 pnpm format
 ```
 
 `pnpm lint` checks the code style with ESLint, kebab-case file names, the formatting of all files that Prettier supports, unused code with knip, and the import boundaries of the web app with ESLint and Steiger. Complex functions only give a warning. `pnpm format` fixes the formatting, `pnpm exec eslint --fix .` most of the code style.
+
+`pnpm test` runs the tests of the web app with Vitest. A test is in the file `<name>.test.tsx` next to the code it tests. To repeat the tests while you work: `pnpm --filter @sample-hub/web exec vitest`.
 
 ## API types
 
@@ -137,7 +140,7 @@ Each run creates a database and a role of its own and drops them at the end. It 
 Every pull request runs three jobs, defined in [`ci.yml`](.github/workflows/ci.yml):
 
 - **Python:** the steps of `pnpm check:py`, with the tests on PostgreSQL 18, and the migrations on an empty database
-- **TypeScript:** `pnpm lint`, `pnpm typecheck` and `pnpm build`
+- **TypeScript:** `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build`
 - **Containers:** builds and starts the whole stack, then asks the web app and `/api/ready`
 
 Actions are pinned to a commit, with the version in a comment.
