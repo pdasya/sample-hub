@@ -7,7 +7,9 @@ description: How Sample Hub writes PostgreSQL tables, SQLAlchemy models, queries
 
 `architecture` says what the data means and where the code goes. This skill says how the tables and queries are written. The names in the examples are invented, and the real tables come with their own tasks. Adapted from two guides, see `../THIRD_PARTY.md`.
 
-There is no database in the repository yet. Until the first table is merged, these are _proposed_ and may be changed by the task that builds them: the `async` session with the `psycopg` 3 driver, which Procrastinate uses too, and the `Base` class in [references/models.md](references/models.md). After that, follow the code.
+The session is asynchronous, with the `psycopg` 3 driver, see "Database access" in `docs/architecture.md`.
+
+There is no database in the repository yet. Until the first table is merged, the `Base` class in [references/models.md](references/models.md) is _proposed_ and may be changed by the task that builds it. After that, follow the code.
 
 | Task                                              | Read                                                 |
 | ------------------------------------------------- | ---------------------------------------------------- |
