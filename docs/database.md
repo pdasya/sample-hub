@@ -2,7 +2,9 @@
 
 What the tables mean and how they belong together. The columns with their types are in the models in [`shared/db`](../apps/api/src/sample_hub_api/shared/db), and the rules for writing tables are in the [database skill](../.claude/skills/database/SKILL.md).
 
-So far there are only the tables for accounts. The tables for series, samples, pieces, attempts, files and events come with their own tasks, see the [Roadmap](https://github.com/pdasya/sample-hub/issues/157).
+So far there are only the tables for accounts and the event log. The tables for series, samples, pieces, attempts and files come with their own tasks, see the [Roadmap](https://github.com/pdasya/sample-hub/issues/157).
+
+The API signs in as the role `sample_hub_api`, which owns no table and gets its rights table by table in the migrations.
 
 ## Accounts
 
@@ -32,3 +34,22 @@ One row is one signed-in browser. A session ends when its row is deleted or when
 
 - `token_hash` is the SHA-256 hash of the token that the browser gets. The token itself is not stored.
 - `expires_at` is the moment from which the session is no longer valid.
+
+## Event log
+
+```mermaid
+erDiagram
+    accounts |o--o{ events : "did"
+```
+
+The rules behind it are in ["Event log"](architecture.md#event-log). Nothing writes events yet, because no part of the application changes data so far.
+
+### `events`
+
+One row is one action of a person or of the application itself, saved together with the change. A bulk action is one row. The API can read and add rows, but not change or delete them.
+
+- `created_at` is the start of the transaction that made the change. The database sets it.
+- `actor_id` is the account that acted. Empty means that the application acted by itself. An account with events cannot be deleted.
+- `action` is the kind of object and what happened to it, such as `account.renamed`.
+- `changes` is a list with one entry for each changed object: its `kind`, its `id`, and the changed fields with their values in `old` and `new`. `old` is `null` for a created object, `new` for a deleted one. A changed password has both empty: that it changed is recorded, the value is not.
+- `sample_ids` lists every sample whose history shows the event, also when the changed object is a piece, an attempt or a shared synthesis. These are not foreign keys, so the event stays when a sample is deleted for good. It is empty if the action concerns no sample.

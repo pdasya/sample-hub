@@ -46,7 +46,6 @@ The service that the router calls commits once, at the end. A helper that anothe
 
 ```python
 # domains/samples/service.py
-from typing import Any
 from uuid import UUID
 
 from sqlalchemy import select, update
@@ -56,15 +55,11 @@ from sqlalchemy.orm import selectinload
 from sqlalchemy.orm.exc import StaleDataError
 
 from shared.db.attempts import Attempt, Sample
-from shared.db.events import Event
+from shared.events import Change, record_event
 
 
 class ConflictError(Exception):
     """The router turns it into 409."""
-
-
-def add_event(session: AsyncSession, actor_id: UUID, action: str, changes: dict[str, Any]) -> None:
-    session.add(Event(actor_id=actor_id, action=action, changes=changes))
 
 
 async def rename_sample(
@@ -75,8 +70,13 @@ async def rename_sample(
         raise ConflictError("The sample was changed by someone else")
     old = sample.label
     sample.label = label
-    add_event(
-        session, actor_id, "sample.renamed", {"sample_id": str(sample_id), "old": old, "new": label}
+    change = Change(kind="sample", id=sample_id, old={"label": old}, new={"label": label})
+    record_event(
+        session,
+        actor_id=actor_id,
+        action="sample.renamed",
+        changes=[change],
+        sample_ids=[sample_id],
     )
     try:
         await session.commit()
@@ -105,8 +105,20 @@ async def set_main_attempt(session: AsyncSession, actor_id: UUID, attempt_id: UU
         .returning(Attempt.id)
     )
     attempt.is_main = True
-    changes = {"old": str(previous) if previous else None, "new": str(attempt_id)}
-    add_event(session, actor_id, "attempt.main_changed", changes)
+    changes = [
+        Change(kind="attempt", id=attempt_id, old={"is_main": False}, new={"is_main": True})
+    ]
+    if previous:
+        changes.append(
+            Change(kind="attempt", id=previous, old={"is_main": True}, new={"is_main": False})
+        )
+    record_event(
+        session,
+        actor_id=actor_id,
+        action="attempt.main_changed",
+        changes=changes,
+        sample_ids=[attempt.sample_id],
+    )
     await session.commit()
 
 
@@ -116,7 +128,6 @@ async def load_samples(session: AsyncSession) -> list[Sample]:
     return list(await session.scalars(query))
 ```
 
-- `Event` stands for the event log of [issue #24](https://github.com/pdasya/sample-hub/issues/24). Use its helper once it exists.
 - **The router checks the right to do this before it calls the service,** through `shared/access/`.
 - **`flush()`** when a generated `id` is needed before the commit.
 - **Nothing slow between the first write and `commit()`:** no file store, email or calculation. Rows stay locked for that time. A file is stored before the transaction, a job is queued in it if the queue is in the same database, otherwise after the commit.

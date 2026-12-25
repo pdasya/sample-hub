@@ -9,7 +9,7 @@ description: How Sample Hub writes PostgreSQL tables, SQLAlchemy models, queries
 
 The session is asynchronous, with the `psycopg` 3 driver, see "Database access" in `docs/architecture.md`.
 
-The engine is in `shared/db/engine.py`, `Base` in `shared/db/base.py`, the first tables in `shared/db/accounts.py`, and the migrations in `apps/api/migrations`. A new module with tables is also imported in `shared/db/tables.py`. The dependency that gives a route its session does not exist yet; the one in [references/services.md](references/services.md) is _proposed_.
+The engine is in `shared/db/engine.py`, `Base` in `shared/db/base.py`, the first tables in `shared/db/accounts.py` and `shared/db/events.py`, and the migrations in `apps/api/migrations`. A new module with tables is also imported in `shared/db/tables.py`. The dependency that gives a route its session does not exist yet; the one in [references/services.md](references/services.md) is _proposed_.
 
 | Task                                              | Read                                                 |
 | ------------------------------------------------- | ---------------------------------------------------- |
@@ -39,8 +39,11 @@ The engine is in `shared/db/engine.py`, `Base` in `shared/db/base.py`, the first
 ## Events
 
 - The service writes the event, not a trigger: only the service knows who acted and which bulk action it was.
-- The events table is append-only. The role of the application has `INSERT` and `SELECT` on it, without `UPDATE` and `DELETE`, and does not own the table. Migrations run as another role.
+- `record_event()` in `shared/events.py` adds the event, and the service commits it together with the change. Read the old values before changing them. Never add an `Event` directly: the helper refuses secrets and a change whose old and new fields differ.
+- `sample_ids` names every sample whose history shows the event. For an attempt, a piece or a shared synthesis these are the samples it belongs to; for a crystal that moves, both samples.
+- The events table is append-only. The role of the application, `sample_hub_api`, may only read and add events, without their time and ID, and does not own the table. Migrations run as another role.
 - An event outlives what it describes. It keeps the ID of a sample as a plain value without a foreign key.
+- Setting or changing a secret is recorded with empty `old` and `new`.
 
 ## Queries
 

@@ -9,7 +9,7 @@ One application with a small core. The core owns samples, pieces, steps, files, 
 
 ## What exists today
 
-Only the skeleton: an API with one route, `/api/ready` (`domains/health`), a web app with navigation and routes (`apps/web/src/app`) but no screens yet, with the basic components (`shared/ui`) and the generated API types (`shared/api`), and no packages. PostgreSQL and the file store run in Docker Compose. The database has the tables for accounts, their passwords and sessions (`shared/db/accounts.py`), but no route uses them yet. `shared/auth` hashes passwords. The lifespan in `app/main.py` opens the database engine and the file store: `shared/db/engine.py` holds the engine, and `shared/files/store.py` is the only code that talks to the file store. A setting is a field in `app/settings.py`, and its local value goes to `compose.yaml` and `apps/api/local.env`. There is no sign-in, event log or module yet.
+Only the skeleton: an API with one route, `/api/ready` (`domains/health`), a web app with navigation and routes (`apps/web/src/app`) but no screens yet, with the basic components (`shared/ui`) and the generated API types (`shared/api`), and no packages. PostgreSQL and the file store run in Docker Compose. The database has the tables for accounts, their passwords and sessions (`shared/db/accounts.py`), but no route uses them yet. `shared/auth` hashes passwords. The event log is there too (`shared/db/events.py`), and `record_event()` in `shared/events.py` writes to it; no service does yet. The lifespan in `app/main.py` opens the database engine and the file store: `shared/db/engine.py` holds the engine, and `shared/files/store.py` is the only code that talks to the file store. A setting is a field in `app/settings.py`, and its local value goes to `compose.yaml` and `apps/api/local.env`. There is no sign-in or module yet.
 
 In the web app, `app/layout` holds the navigation and `app/routes/router.tsx` the routes. An address without its own page shows `pages/not-built`: the task that builds the screen replaces that element in the router. Addresses are in `PATHS` (`shared/config`). `PageHeading` also names the browser tab, so each page has exactly one.
 
@@ -101,7 +101,7 @@ One place on the server turns attempts into the status of a cell. The matrix, gr
 
 Sample Hub stores measurements, unlike seeband-web. The rules on access, events, original files and units are in `CLAUDE.md`. Where they are built:
 
-- **Every service that changes data** saves the change and its event in one transaction. A bulk action is one event with a list of samples.
+- **Every service that changes data** saves the change and its event in one transaction, with `record_event()` from `shared/events.py`. A bulk action is one event with a list of samples.
 - **File content goes to the file store,** behind the S3 interface, with its checksum in the database. Only the API's storage code talks to the store. A download goes through the same access check as the series.
 - **Values are stored in SI,** and converted for display, in one place. The original file keeps the source units, and the conversion is recorded.
 - **A result is added, never overwritten.** It keeps the module's version, its parameters and links to its inputs, so that an outdated one can be recognised.
