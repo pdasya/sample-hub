@@ -41,7 +41,8 @@ class SessionCookie:
 
     SameSite=Lax keeps it out of changing requests from other sites, but not from other subdomains
     of the same domain. Those cannot send JSON or DELETE here, because the API allows no other
-    origin. A POST with a form or without a body they could send.
+    origin. A POST with a form or without a body they could send, so a route
+    that acts for the signed-in person must not take one without checking the origin.
     """
 
     is_secure: bool

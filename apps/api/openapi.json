@@ -190,7 +190,7 @@
           "sign-up"
         ],
         "summary": "Send New Code",
-        "description": "Sends a new code, and the old one stops working.\n\nA sign-up is kept for a day. After that, or once its account exists: 404 with `not_found`. The\nlimit on emails is the one of signing up.",
+        "description": "Sends a new code, and the old one stops working.\n\nA sign-up is kept for a day. After that, or once it has created its account: 404 with\n`not_found`. The limit on emails is the one of signing up.",
         "operationId": "send_new_code",
         "parameters": [
           {
@@ -475,7 +475,7 @@
           "email": {
             "type": "string",
             "maxLength": 254,
-            "pattern": "^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$",
+            "pattern": "^[A-Za-z0-9!#$%&'*+/=^_`{|}~-]+(\\.[A-Za-z0-9!#$%&'*+/=^_`{|}~-]+)*@[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$",
             "title": "Email"
           },
           "password": {

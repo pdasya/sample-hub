@@ -65,3 +65,20 @@ async def test_code_that_was_replaced_during_the_check_is_refused(
     with pytest.raises(service.CodeExpiredError):
         await service.confirm_sign_up(session, sign_up_id, "000000", previous_token=None)
     assert await session.scalar(select(func.count()).select_from(SignUp)) == 1
+
+
+async def test_no_code_is_sent_for_a_sign_up_that_just_ended(
+    session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sign_up_id, _ = await service.start_sign_up(
+        session, "Invented Person", "person@example.com", "Invented-Password-1"
+    )
+
+    async def confirm_meanwhile(_: str) -> str:
+        await session.execute(delete(SignUp))
+        return "$argon2id$invented"
+
+    monkeypatch.setattr(service, "hash_in_thread", confirm_meanwhile)
+
+    with pytest.raises(service.SignUpNotFoundError):
+        await service.renew_code(session, sign_up_id)

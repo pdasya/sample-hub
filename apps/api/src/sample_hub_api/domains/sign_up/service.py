@@ -82,11 +82,15 @@ async def renew_code(session: AsyncSession, sign_up_id: UUID) -> Email:
     code = _new_code()
     code_hash = await hash_in_thread(code)
 
-    await session.execute(
+    # It can have been confirmed in the meantime.
+    renewed_id = await session.scalar(
         update(SignUp)
         .where(SignUp.id == sign_up_id)
         .values(code_hash=code_hash, code_attempts=0, code_expires_at=func.now() + CODE_LIFETIME)
+        .returning(SignUp.id)
     )
+    if renewed_id is None:
+        raise SignUpNotFoundError
     message = await _choose_email(session, email, code)
     await session.commit()
     return message
@@ -123,7 +127,7 @@ async def confirm_sign_up(
         raise CodeExpiredError
     account = await _create_account(session, sign_up)
     if account is None:
-        # Someone guessed the code that was not sent, because the address has an account. Not
+        # The address has an account: the code was guessed, or sent before the account existed. Not
         # committed, so the sign-up stays and the answers go on as for any wrong code.
         raise WrongCodeError
     if previous_token:

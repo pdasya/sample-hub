@@ -52,8 +52,8 @@ async def send_new_code(
 ) -> None:
     """Sends a new code, and the old one stops working.
 
-    A sign-up is kept for a day. After that, or once its account exists: 404 with `not_found`. The
-    limit on emails is the one of signing up.
+    A sign-up is kept for a day. After that, or once it has created its account: 404 with
+    `not_found`. The limit on emails is the one of signing up.
     """
     try:
         email = await service.renew_code(session, sign_up_id)

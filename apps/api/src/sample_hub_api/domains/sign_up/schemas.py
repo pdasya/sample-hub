@@ -21,9 +21,11 @@ from sample_hub_api.shared.schemas import PasswordText, ResponseModel
 PASSWORD_MIN_LENGTH = 10
 
 # Narrower than what the database accepts. Mail programs read "(x)a@b.org" and "<a@b.org>" as
-# a@b.org, so with such spellings one mailbox would get past the limit on emails.
+# a@b.org, and "=?utf-8?q?a?=@b.org" too, so with such spellings one mailbox would get past the
+# limit on emails.
 _ADDRESS_PATTERN = (
-    r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?"
+    r"^[A-Za-z0-9!#$%&'*+/=^_`{|}~-]+(\.[A-Za-z0-9!#$%&'*+/=^_`{|}~-]+)*"
+    r"@[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?"
     r"(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$"
 )
 

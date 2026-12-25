@@ -1,8 +1,8 @@
 """Configuration, read from environment variables that start with SAMPLE_HUB_."""
 
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import SecretStr
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -30,3 +30,9 @@ class Settings(BaseSettings):
     smtp_username: str | None = None
     smtp_password: SecretStr | None = None
     email_from: str
+
+    @model_validator(mode="after")
+    def _has_whole_smtp_login(self) -> Self:
+        if (self.smtp_username is None) != (self.smtp_password is None):
+            raise ValueError("Set both SAMPLE_HUB_SMTP_USERNAME and SAMPLE_HUB_SMTP_PASSWORD")
+        return self

@@ -92,8 +92,8 @@ export interface paths {
          * Send New Code
          * @description Sends a new code, and the old one stops working.
          *
-         *     A sign-up is kept for a day. After that, or once its account exists: 404 with `not_found`. The
-         *     limit on emails is the one of signing up.
+         *     A sign-up is kept for a day. After that, or once it has created its account: 404 with
+         *     `not_found`. The limit on emails is the one of signing up.
          */
         post: operations["send_new_code"];
         delete?: never;

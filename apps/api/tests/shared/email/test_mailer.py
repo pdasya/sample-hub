@@ -1,10 +1,12 @@
 import logging
 import smtplib
+import threading
 from email.message import EmailMessage
 from typing import Any
 
 import pytest
 
+from sample_hub_api.shared.email import mailer as mailer_module
 from sample_hub_api.shared.email.mailer import Email, open_mailer
 
 EMAIL = Email(to="person@example.com", subject="Invented subject", text="Invented text\n")
@@ -88,6 +90,32 @@ async def test_password_is_not_sent_without_encryption(server: type[FakeServer])
         mailer.send_soon(EMAIL)
 
     assert server.steps == ["connect", "close"]
+
+
+@pytest.mark.parametrize("to", ["=?utf-8?q?person?=@example.com", "(1)person@example.com"])
+async def test_address_that_means_another_mailbox_is_refused(
+    server: type[FakeServer], to: str
+) -> None:
+    async with open_mailer(**SETTINGS) as mailer:
+        mailer.send_soon(Email(to=to, subject="Invented subject", text="Invented text\n"))
+
+    assert server.messages == []
+
+
+async def test_closing_does_not_wait_for_a_hanging_server(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    released = threading.Event()
+    monkeypatch.setattr(smtplib, "SMTP", lambda *_, **__: released.wait(30))
+    monkeypatch.setattr(mailer_module, "_FINISH_TIMEOUT_S", 0.05)
+
+    try:
+        async with open_mailer(**SETTINGS) as mailer:
+            mailer.send_soon(EMAIL)
+    finally:
+        released.set()
+
+    assert "Emails given up at shutdown: 1" in caplog.text
 
 
 async def test_failure_is_logged_without_the_address(

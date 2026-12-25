@@ -16,6 +16,8 @@ from fastapi import Request
 _logger = logging.getLogger(__name__)
 
 _TIMEOUT_S = 10
+# Docker stops a container after 10 s, and the database is closed after the mailer.
+_FINISH_TIMEOUT_S = 5
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,20 +59,34 @@ class Mailer:
         task.add_done_callback(self._tasks.discard)
 
     async def finish(self) -> None:
-        await asyncio.gather(*self._tasks)
+        """Gives emails on their way a moment. The rest is lost, as `send_soon` says."""
+        if not self._tasks:
+            return
+        _, waiting = await asyncio.wait(self._tasks, timeout=_FINISH_TIMEOUT_S)
+        for task in waiting:
+            task.cancel()
+        if waiting:
+            _logger.error("Emails given up at shutdown: %d", len(waiting))
 
     async def _send_or_log(self, email: Email) -> None:
         try:
             async with self._free_connections:
                 await asyncio.to_thread(self._send, email)
         except Exception as error:
-            # Only the type: the text of an SMTP error can hold the address.
-            _logger.error("An email was not sent: %s", type(error).__name__)
+            # Not the text of an SMTP error, which can hold the address.
+            _logger.error(
+                "An email was not sent: %s, SMTP status %s",
+                type(error).__name__,
+                getattr(error, "smtp_code", None),
+            )
 
     def _send(self, email: Email) -> None:
         message = EmailMessage()
         message["From"] = self._sender
         message["To"] = email.to
+        # The library decodes some spellings and would then send to another mailbox.
+        if [address.addr_spec for address in message["To"].addresses] != [email.to]:
+            raise ValueError("Not a plain address")
         message["Subject"] = email.subject
         message["Date"] = formatdate()
         # Without a domain it would contain the name of the server.

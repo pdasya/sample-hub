@@ -292,6 +292,8 @@ async def test_signing_up_replaces_the_session_of_the_browser(
         {"email": "(1)person@example.com"},
         {"email": "<person@example.com>"},
         {"email": "a,person@example.com"},
+        {"email": "=?utf-8?q?person?=@example.com"},
+        {"email": "a..b@example.com"},
         {"email": "person@example.com,"},
         {"email": "pеrson@example.com"},  # a Cyrillic "е"
         {"email": f"{'x' * 243}@example.com"},
