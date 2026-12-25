@@ -24,6 +24,12 @@ export const SHARED_STRINGS = localized({
       },
     },
     failedChange: {
+      notSignedIn: {
+        title: "You are signed out",
+        explanation:
+          "Your change was not saved. Sign in in a new tab, then come back and make it again.",
+        signIn: "Sign in in a new tab",
+      },
       forbidden: {
         title: "You cannot change this",
         explanation:

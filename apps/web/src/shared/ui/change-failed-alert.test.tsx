@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { ApiError } from "../api";
+import { ApiError, ApiErrorCode } from "../api";
 import { SHARED_STRINGS } from "../config";
 import { ChangeFailedAlert } from "./change-failed-alert";
 
@@ -11,12 +11,13 @@ const SECRET = "INVENTED-01 has S = 200 µV/K";
 afterEach(cleanup);
 
 test.each([
-  ["forbidden", 403, STRINGS.forbidden],
-  ["edit_conflict", 409, STRINGS.editConflict],
-  ["not_found", 404, STRINGS.notFound],
-  ["validation_error", 422, STRINGS.invalid],
-  ["network_error", 0, STRINGS.lostConnection],
-  ["internal_error", 500, STRINGS.other],
+  [ApiErrorCode.NotSignedIn, 401, STRINGS.notSignedIn],
+  [ApiErrorCode.Forbidden, 403, STRINGS.forbidden],
+  [ApiErrorCode.EditConflict, 409, STRINGS.editConflict],
+  [ApiErrorCode.NotFound, 404, STRINGS.notFound],
+  [ApiErrorCode.ValidationError, 422, STRINGS.invalid],
+  [ApiErrorCode.NetworkError, 0, STRINGS.lostConnection],
+  [ApiErrorCode.InternalError, 500, STRINGS.other],
 ] as const)("%s has a text of its own", (code, status, texts) => {
   const error = new ApiError(status, { code, message: SECRET });
   render(<ChangeFailedAlert error={error} onReload={vi.fn()} />);
@@ -31,7 +32,9 @@ test("only an edit conflict offers to load the current version", () => {
   const reload = vi.fn();
   const { rerender } = render(
     <ChangeFailedAlert
-      error={new ApiError(409, { code: "edit_conflict", message: "" })}
+      error={
+        new ApiError(409, { code: ApiErrorCode.EditConflict, message: "" })
+      }
       onReload={reload}
     />,
   );

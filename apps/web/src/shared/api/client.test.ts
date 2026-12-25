@@ -7,6 +7,7 @@ import {
 import { afterEach, describe, expect, expectTypeOf, test, vi } from "vitest";
 
 import { createApi } from "./client";
+import { ApiErrorCode } from "./errors";
 import { createQueryClient } from "./query-client";
 
 interface InventedSample {
@@ -49,7 +50,7 @@ interface InventedPaths {
 const BASE_URL = "http://api.test";
 const SAMPLE: InventedSample = { id: "1", label: "INVENTED-01" };
 const CONFLICT = {
-  code: "edit_conflict",
+  code: ApiErrorCode.EditConflict,
   message: "The sample was changed by someone else",
   details: [],
 };
@@ -156,7 +157,7 @@ describe("a request", () => {
     await expect(rename()).rejects.toMatchObject({
       name: "ApiError",
       status: 409,
-      code: "edit_conflict",
+      code: ApiErrorCode.EditConflict,
     });
   });
 
@@ -170,7 +171,7 @@ describe("a request", () => {
 
     await expect(rename()).rejects.toMatchObject({
       status,
-      code: "unexpected_response",
+      code: ApiErrorCode.UnexpectedResponse,
     });
   });
 
@@ -183,7 +184,7 @@ describe("a request", () => {
 
     const error = await rename().catch((caught: unknown) => caught);
 
-    expect(error).toMatchObject({ status: 0, code: "network_error" });
+    expect(error).toMatchObject({ status: 0, code: ApiErrorCode.NetworkError });
     expect((error as Error).message).not.toContain("INVENTED-01");
   });
 
@@ -270,7 +271,7 @@ describe("without a connection", () => {
 
     await vi.waitFor(() => {
       expect(observer.getCurrentResult().error).toMatchObject({
-        code: "network_error",
+        code: ApiErrorCode.NetworkError,
       });
     });
     stop();
@@ -284,7 +285,7 @@ describe("without a connection", () => {
     const change = new MutationObserver(queryClient, { mutationFn: rename });
 
     await expect(change.mutate()).rejects.toMatchObject({
-      code: "network_error",
+      code: ApiErrorCode.NetworkError,
     });
     onlineManager.setOnline(true);
     await queryClient.resumePausedMutations();

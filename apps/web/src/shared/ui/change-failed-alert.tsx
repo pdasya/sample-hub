@@ -7,8 +7,8 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { ApiError } from "../api";
-import { SHARED_STRINGS } from "../config";
+import { ApiError, ApiErrorCode } from "../api";
+import { PATHS, SHARED_STRINGS } from "../config";
 import { Alert, AlertDescription, AlertTitle } from "./alert";
 import { Button } from "./button";
 
@@ -51,7 +51,22 @@ export const ChangeFailedAlert = ({
   onReload: () => void;
 }) => {
   switch (error instanceof ApiError ? error.code : undefined) {
-    case "forbidden":
+    case ApiErrorCode.NotSignedIn:
+      return (
+        <FailureAlert
+          icon={LockIcon}
+          variant="warning"
+          texts={STRINGS.notSignedIn}
+          action={
+            <Button asChild variant="outline" size="sm" className="mt-2">
+              <a href={PATHS.signIn} target="_blank" rel="noreferrer">
+                {STRINGS.notSignedIn.signIn}
+              </a>
+            </Button>
+          }
+        />
+      );
+    case ApiErrorCode.Forbidden:
       return (
         <FailureAlert
           icon={LockIcon}
@@ -59,7 +74,7 @@ export const ChangeFailedAlert = ({
           texts={STRINGS.forbidden}
         />
       );
-    case "edit_conflict":
+    case ApiErrorCode.EditConflict:
       return (
         <FailureAlert
           icon={UsersIcon}
@@ -79,7 +94,7 @@ export const ChangeFailedAlert = ({
           }
         />
       );
-    case "not_found":
+    case ApiErrorCode.NotFound:
       return (
         <FailureAlert
           icon={LockIcon}
@@ -87,7 +102,7 @@ export const ChangeFailedAlert = ({
           texts={STRINGS.notFound}
         />
       );
-    case "validation_error":
+    case ApiErrorCode.ValidationError:
       return (
         <FailureAlert
           icon={CircleAlertIcon}
@@ -95,7 +110,7 @@ export const ChangeFailedAlert = ({
           texts={STRINGS.invalid}
         />
       );
-    case "network_error":
+    case ApiErrorCode.NetworkError:
       return (
         <FailureAlert
           icon={WifiOffIcon}

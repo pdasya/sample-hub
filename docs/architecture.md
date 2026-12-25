@@ -27,7 +27,7 @@ Sample Hub is one application with a small core. Analysis tools such as SeeBand,
 | Database                    | PostgreSQL 18, with SQLAlchemy and Alembic                                 |
 | Files                       | Behind an S3-compatible interface, so that the host can change             |
 | Job queue                   | Procrastinate, which keeps it in PostgreSQL, once a stored queue is needed |
-| Sign-in                     | Email and password, by invitation. University sign-in can be added later   |
+| Sign-in                     | Email and password. University sign-in can be added later                  |
 | Repository                  | Public, separate from seeband-web                                          |
 | Hosting                     | Cloud, provider not chosen. Docker Compose on a local machine until then   |
 
@@ -38,6 +38,8 @@ No real data is uploaded until the university's rules on keeping it in the cloud
 - **One error format.** Every error of the API has a `code`, a `message` for developers and `details` about a wrong request. The web app chooses its text by the code and never shows the message, because a message can hold data. A validation error leaves out the submitted value, but its message can still quote a part of the request to the person who sent it. The only exception is `/api/ready`, whose 503 says what is down.
 - **A code, not only a status.** A 409 can mean that someone else changed the record or that a name is taken, and these need different texts.
 - **Queries are repeated once,** and only if the connection was lost or the server is unavailable for a moment.
+- **A session that ends while a screen is open** leads to the sign-in screen as soon as something is loaded, and back to the same address afterwards. A change that is refused for this reason stays on its screen, and the person signs in in another tab. Coming back without having signed in still opens the sign-in screen, and unsaved input is lost. No screen has such input yet; the first one that does has to solve this.
+- **When a person signs out or another one signs in, everything the web app has loaded is dropped,** also if it happened in another tab, because the next person may have other rights.
 - **A change is never repeated by itself,** also not when the connection comes back: it may have been saved although the answer was lost. The person is told to check.
 
 ### Database access
@@ -50,6 +52,7 @@ Decided on 2026-12-25: the API uses SQLAlchemy asynchronously (`AsyncSession`), 
 
 ### Accounts and sign-in
 
+- **Anyone can sign up, but an account alone opens no shared data.** A person joins a workspace only by invitation. Not built yet: signing up ([#193](https://github.com/pdasya/sample-hub/issues/193), [#194](https://github.com/pdasya/sample-hub/issues/194)) and invitations ([#30](https://github.com/pdasya/sample-hub/issues/30)).
 - **The account is separate from the way of signing in.** `accounts` holds the person's name and email address, and `account_passwords` the hash of the password. Another way, such as a university sign-in, is one more table that points at the account, so no account has to be moved or changed.
 - **An email address is unique regardless of letter case**, through a unique index on `lower(email)`. It is stored as typed, and only visible ASCII characters are accepted, so that invisible characters or lookalikes from other alphabets cannot make a second address that looks the same.
 - **Passwords:** Argon2id from `argon2-cffi`, with 64 MiB of memory (the second recommended option of RFC 9106). The API and the database refuse a value that does not start like an Argon2id hash, `$argon2id$`.
