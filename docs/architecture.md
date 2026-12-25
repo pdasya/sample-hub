@@ -51,7 +51,7 @@ Not now: a module registry, an SDK, microservices. The module contract will be d
 | Files                       | Behind an S3-compatible interface, so that the host can change             |
 | Job queue                   | Procrastinate, which keeps it in PostgreSQL, once a stored queue is needed |
 | Sign-in                     | Email and password, by invitation. University sign-in can be added later   |
-| Repository                  | Private, separate from seeband-web                                         |
+| Repository                  | Public, separate from seeband-web                                          |
 | Hosting                     | Cloud, provider not chosen. Docker Compose on a local machine until then   |
 
 No real data is uploaded until the university's rules on keeping it in the cloud are known.
