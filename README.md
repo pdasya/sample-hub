@@ -85,7 +85,7 @@ pnpm dev:api
 pnpm dev:web
 ```
 
-The API then uses port 8000 and reads its settings from `apps/api/local.env`.
+The API then uses port 8000 and reads its settings from `apps/api/local.env`. It signs in to the database as `sample_hub_api`, which cannot change the tables. Run `pnpm db:migrate` again if the database refuses its password: that sets it anew. Migrations sign in as the owner of the tables, with the address in `apps/api/local-migrate.env`.
 
 ## Check everything
 
@@ -127,13 +127,13 @@ pnpm check:py
 
 It runs the linter, the formatter, the import boundaries (import-linter), strict types and the tests of the Python code. `uv run ruff check --fix .` and `uv run ruff format .` correct what can be corrected automatically.
 
-The tests need a PostgreSQL 18 server and a role that may create databases. By default they look for user, password and database `sample_hub` on `localhost:5432`, which `docker compose up --wait db` starts. For another server, set `TEST_DATABASE_URL`:
+The tests need a PostgreSQL 18 server and a superuser, because they create databases and roles. By default they look for user, password and database `sample_hub` on `localhost:5432`, which `docker compose up --wait db` starts. For another server, set `TEST_DATABASE_URL`:
 
 ```sh
 TEST_DATABASE_URL=postgresql+psycopg://user:password@localhost:5433/postgres pnpm check:py
 ```
 
-Each run creates a database of its own and drops it at the end. It changes no other database.
+Each run creates a database and a role of its own and drops them at the end. It changes no other database. Only the role `sample_hub_api`, which the migrations create, stays on the server.
 
 ## Checks on GitHub
 

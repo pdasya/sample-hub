@@ -1,7 +1,8 @@
 """Fixtures for tests on a real PostgreSQL.
 
-`TEST_DATABASE_URL` names the server. Each run creates its own database there and drops it at the
-end, so the database named in the setting is only connected to, never changed.
+`TEST_DATABASE_URL` names the server. Each run creates its own database and its own role there and
+drops them at the end, so the database named in the setting is only connected to, never changed.
+What stays on the server is the role `sample_hub_api`, which the migrations create.
 """
 
 import os
@@ -52,8 +53,11 @@ def alembic_config(database_url: URL) -> Config:
 
 
 @pytest.fixture(scope="session")
-def database_url() -> Iterator[URL]:
-    """A database that only this run uses, with the tables that the migrations create."""
+def owner_url() -> Iterator[URL]:
+    """A database that only this run uses, with the tables that the migrations create.
+
+    This address signs in as the owner of the tables, whom no grant limits.
+    """
     server_url = make_url(os.environ.get("TEST_DATABASE_URL") or DEFAULT_SERVER_URL)
     name = f"sample_hub_test_{uuid4().hex}"
     with _connect(server_url) as server:
@@ -68,6 +72,27 @@ def database_url() -> Iterator[URL]:
         finally:
             # FORCE also closes connections that a failed test left open.
             server.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name)))
+
+
+@pytest.fixture(scope="session")
+def database_url(owner_url: URL) -> Iterator[URL]:
+    """The same database with the rights of the API.
+
+    A role of its own, because a password for `sample_hub_api` would replace the one that the local
+    API signs in with.
+    """
+    name, password = f"sample_hub_test_{uuid4().hex}", uuid4().hex
+    role = sql.Identifier(name)
+    with _connect(owner_url) as owner:
+        owner.execute(
+            sql.SQL("CREATE ROLE {} LOGIN PASSWORD {} IN ROLE sample_hub_api").format(
+                role, password
+            )
+        )
+        try:
+            yield owner_url.set(username=name, password=password)
+        finally:
+            owner.execute(sql.SQL("DROP ROLE {}").format(role))
 
 
 @pytest.fixture

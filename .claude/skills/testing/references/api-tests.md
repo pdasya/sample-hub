@@ -8,12 +8,13 @@ They are in `apps/api/tests/conftest.py`:
 
 | Fixture        | Gives                                                                                      |
 | -------------- | ------------------------------------------------------------------------------------------ |
-| `database_url` | A database with the tables of the migrations, created for this run and dropped after it    |
+| `owner_url`    | A database with the tables of the migrations, created for this run and dropped after it    |
+| `database_url` | The same database, signed in with the rights of the API                                    |
 | `session`      | An `AsyncSession` in a transaction that is rolled back, also after `commit()` in a service |
 | `app`          | A new application                                                                          |
 | `client`       | An `httpx2.AsyncClient` that calls `app` without a network                                 |
 
-- `TEST_DATABASE_URL` names a PostgreSQL 18 server and a role that may create databases. The database named in it is never changed, so it can be the server of `pnpm dev:api`.
+- `TEST_DATABASE_URL` names a PostgreSQL 18 server and a superuser. The database named in it is never changed, so it can be the server of `pnpm dev:api`.
 - The task that adds the session dependency overrides it in `client` with `session`:
 
 ```python
@@ -59,7 +60,6 @@ async def make_attempt(session: AsyncSession, sample: Sample, **values: Any) -> 
 # tests/domains/samples/test_service.py
 from collections.abc import Iterator
 from contextlib import contextmanager
-from uuid import uuid4
 
 import pytest
 from sqlalchemy import event, select
@@ -68,26 +68,29 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from domains.samples import service
 from shared.db.events import Event
-from tests.factories import make_attempt, make_sample
+from tests.factories import make_account, make_attempt, make_sample
 
 
 async def test_rename_writes_one_event(session: AsyncSession) -> None:
-    sample, actor_id = await make_sample(session, label="INVENTED-A"), uuid4()
+    sample = await make_sample(session, label="INVENTED-A")
+    actor_id = (await make_account(session)).id
 
     await service.rename_sample(session, actor_id, sample.id, "INVENTED-B", sample.version)
 
     events = (await session.scalars(select(Event))).all()
     assert [(e.actor_id, e.action) for e in events] == [(actor_id, "sample.renamed")]
-    assert (events[0].changes["old"], events[0].changes["new"]) == ("INVENTED-A", "INVENTED-B")
+    (change,) = events[0].changes
+    assert (change["old"], change["new"]) == ({"label": "INVENTED-A"}, {"label": "INVENTED-B"})
 
 
 async def test_rename_to_a_taken_label_changes_nothing(session: AsyncSession) -> None:
     await make_sample(session, label="INVENTED-A")
     sample = await make_sample(session, label="INVENTED-B")
+    actor_id = (await make_account(session)).id
     await session.commit()  # ends the savepoint, so that the rollback in the service keeps the rows
 
     with pytest.raises(service.ConflictError):
-        await service.rename_sample(session, uuid4(), sample.id, "INVENTED-A", sample.version)
+        await service.rename_sample(session, actor_id, sample.id, "INVENTED-A", sample.version)
 
     await session.refresh(sample)
     assert sample.label == "INVENTED-B"

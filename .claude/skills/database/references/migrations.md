@@ -3,14 +3,14 @@
 A table and its migration come in the same pull request.
 
 ```sh
-export SAMPLE_HUB_DATABASE_URL=postgresql+psycopg://sample_hub:sample_hub@localhost:5432/sample_hub
+export SAMPLE_HUB_MIGRATION_DATABASE_URL=postgresql+psycopg://sample_hub:sample_hub@localhost:5432/sample_hub
 uv run alembic -c apps/api/alembic.ini upgrade head
 uv run alembic -c apps/api/alembic.ini revision --autogenerate -m "Add attempts"
 uv run alembic -c apps/api/alembic.ini upgrade head
 uv run alembic -c apps/api/alembic.ini check
 ```
 
-Autogenerate compares the models with the database, so the database is brought up to date first. `pnpm db:migrate` is the same `upgrade head` with the local address.
+Autogenerate compares the models with the database, so the database is brought up to date first. `pnpm db:migrate` is the same `upgrade head` with the local address. It then also gives the role of the API its password, without which the API cannot sign in to a new database.
 
 ## Read what autogenerate wrote
 
@@ -26,6 +26,7 @@ It compares names and types and does not know what you meant:
 - **A migration on `main` is never edited.** The correction is a new migration.
 - **No model imports in a migration.** Models change, the migration must not. Use `op.execute()` or `sa.table()` with the columns it needs.
 - **`downgrade()` works or raises** with the reason why the step cannot be undone. It never silently drops measured data.
+- **A new table needs a grant,** or the API cannot read it: `op.execute("GRANT SELECT, INSERT, UPDATE, DELETE ON samples TO sample_hub_api")`. Leave out what the API must never do. The tests run with the rights of the API, so a missing grant fails there. `downgrade()` needs a `REVOKE` only for tables it does not drop.
 - **Two heads** after merging `main`: change `down_revision` of the migration that is not merged yet. No merge revisions.
 - **Migrations run as their own step** before the new version starts, as the role that owns the tables. Never when the application starts.
 - **Reference rows** that the application cannot work without, such as the built-in quantities and units, are inserted by a migration.
