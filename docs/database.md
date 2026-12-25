@@ -51,5 +51,5 @@ One row is one action of a person or of the application itself, saved together w
 - `created_at` is the start of the transaction that made the change. The database sets it.
 - `actor_id` is the account that acted. Empty means that the application acted by itself. An account with events cannot be deleted.
 - `action` is the kind of object and what happened to it, such as `account.renamed`.
-- `changes` is a list with one entry for each changed object: its `kind`, its `id`, and the changed fields with their values in `old` and `new`. `old` is `null` for a created object, `new` for a deleted one. A changed password has both empty: that it changed is recorded, the value is not.
+- `changes` is a list with one entry for each changed object: its `kind`, its `id`, and the changed fields with their values in `old` and `new`. `old` is `null` for a created object, `new` for a deleted one. A changed password has both empty: that it changed is recorded, the value is not. A number that is not finite is the text `NaN`, `Infinity` or `-Infinity`, because JSON has no such numbers.
 - `sample_ids` lists every sample whose history shows the event, also when the changed object is a piece, an attempt or a shared synthesis. These are not foreign keys, so the event stays when a sample is deleted for good. It is empty if the action concerns no sample.

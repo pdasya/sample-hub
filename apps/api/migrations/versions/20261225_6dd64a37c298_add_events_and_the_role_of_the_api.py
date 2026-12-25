@@ -27,11 +27,15 @@ END
 $$
 """
 
-# Grants do not limit a superuser, the owner of the table or a member of the owner's role.
+# Grants do not limit a superuser, the owner of the table or a member of the owner's role. Such a
+# member can switch to that role even if it does not inherit its rights.
 CHECK_API_ROLE = """
 DO $$
 BEGIN
-    IF has_table_privilege('sample_hub_api', 'events', 'UPDATE, DELETE, TRUNCATE') THEN
+    IF has_table_privilege('sample_hub_api', 'events', 'DELETE, TRUNCATE')
+        OR has_any_column_privilege('sample_hub_api', 'events', 'UPDATE')
+        OR pg_has_role('sample_hub_api', current_user, 'MEMBER')
+    THEN
         RAISE EXCEPTION 'The role sample_hub_api could change or delete events'
             USING HINT = 'It must not be a superuser or a member of the role that runs migrations.';
     END IF;

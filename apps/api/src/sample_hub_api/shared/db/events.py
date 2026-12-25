@@ -13,13 +13,15 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from sample_hub_api.shared.db.base import Base
 
+ACTION_PATTERN = "^[a-z_]+[.][a-z_]+$"
+
 
 class Event(Base):
     """One action, however many samples it changed. `shared/events.py` writes it."""
 
     __tablename__ = "events"
     __table_args__ = (
-        CheckConstraint("action ~ '^[a-z_]+[.][a-z_]+$'", name="action"),
+        CheckConstraint(f"action ~ '{ACTION_PATTERN}'", name="action"),
         CheckConstraint("jsonb_typeof(changes) = 'array' AND changes <> '[]'", name="changes"),
         CheckConstraint("array_position(sample_ids, NULL) IS NULL", name="sample_ids"),
         Index(None, "actor_id"),

@@ -108,6 +108,8 @@ async def test_values_come_back_as_they_were(session: AsyncSession) -> None:
         "temperature_k": 0.1 + 0.2,
         "piece_id": piece_id,
         "finished_at": datetime(2026, 1, 2, 3, 4, tzinfo=UTC),
+        "seebeck_v_per_k": float("nan"),
+        "file_sha256": b"\xff\x00",
     }
 
     record_event(
@@ -126,12 +128,22 @@ async def test_values_come_back_as_they_were(session: AsyncSession) -> None:
         "temperature_k": 0.30000000000000004,
         "piece_id": str(piece_id),
         "finished_at": "2026-01-02T03:04:00Z",
+        "seebeck_v_per_k": "NaN",
+        "file_sha256": "ff00",
     }
 
 
-def test_secret_is_refused_without_quoting_it() -> None:
+@pytest.mark.parametrize(
+    "new",
+    [
+        {"password_hash": "invented-secret"},
+        {"Password_Hash": "invented-secret"},
+        {"sign_in": [{"password_hash": "invented-secret"}]},
+    ],
+)
+def test_secret_is_refused_without_quoting_it(new: dict[str, object]) -> None:
     with pytest.raises(ValueError, match="password_hash") as error:
-        Change(kind="account", id=uuid4(), old=None, new={"password_hash": "invented-secret"})
+        Change(kind="account", id=uuid4(), old=None, new=new)
 
     assert "invented-secret" not in str(error.value)
 
@@ -144,3 +156,19 @@ def test_change_needs_comparable_states(
 ) -> None:
     with pytest.raises(ValueError):
         Change(kind="account", id=uuid4(), old=old, new=new)
+
+
+@pytest.mark.parametrize(
+    ("action", "changes"),
+    [
+        ("Renamed the account", [Change(kind="account", id=uuid4(), old=None, new={})]),
+        ("account.renamed", []),
+    ],
+)
+async def test_malformed_event_is_refused_before_it_is_sent(
+    session: AsyncSession, action: str, changes: list[Change]
+) -> None:
+    with pytest.raises(ValueError):
+        record_event(session, actor_id=None, action=action, changes=changes)
+
+    assert not session.new

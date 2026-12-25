@@ -6,6 +6,7 @@ set a new password.
 """
 
 import os
+from typing import Any
 
 import psycopg
 from psycopg import sql
@@ -18,8 +19,13 @@ def set_api_password(api_url: str, migration_url: str) -> None:
     api = make_url(api_url)
     if api.username != API_ROLE or not api.password:
         raise SystemExit(f"SAMPLE_HUB_DATABASE_URL must name the role {API_ROLE} and its password")
-    dsn = make_url(migration_url).set(drivername="postgresql")
-    with psycopg.connect(dsn.render_as_string(hide_password=False)) as connection:
+    owner = make_url(migration_url)
+    # Not as one address: libpq quotes the password in its error if the address is malformed.
+    arguments: dict[str, Any] = {
+        **owner.translate_connect_args(username="user", database="dbname"),
+        **owner.query,
+    }
+    with psycopg.connect(**arguments) as connection:
         # Hashed here, because the server may write the statement to its log.
         password_hash = connection.pgconn.encrypt_password(
             api.password.encode(), API_ROLE.encode(), b"scram-sha-256"
