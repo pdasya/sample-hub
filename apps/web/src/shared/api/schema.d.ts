@@ -221,8 +221,8 @@ export interface components {
         };
         /**
          * SignUpRequest
-         * @description The password has at least 10 characters, with a digit, an upper-case and a lower-case letter,
-         *     and is not the email address. Otherwise `details` has the code `weak_password`.
+         * @description The password has at least 15 characters of any kind and is not the email address. Otherwise
+         *     `details` has the code `weak_password`.
          */
         SignUpRequest: {
             /** Name */

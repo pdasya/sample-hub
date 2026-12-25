@@ -318,16 +318,7 @@ async def test_malformed_sign_up_is_refused(
     assert await number_of(session, SignUp) == 0
 
 
-@pytest.mark.parametrize(
-    "password",
-    [
-        "Invented1",
-        "Invented-Password",
-        "invented-password-1",
-        "INVENTED-PASSWORD-1",
-        "Person1@Example.com",
-    ],
-)
+@pytest.mark.parametrize("password", ["Fourteen-Chars", "Person1@Example.com"])
 async def test_weak_password_is_named_as_the_problem(start: StartSignUp, password: str) -> None:
     response = await start("person1@example.com", password=password)
 
@@ -336,8 +327,9 @@ async def test_weak_password_is_named_as_the_problem(start: StartSignUp, passwor
     assert password not in response.text
 
 
-async def test_password_may_use_another_alphabet(start: StartSignUp) -> None:
-    assert (await start(password="Пример-пароля-1")).status_code == 202
+@pytest.mark.parametrize("password", ["fifteen letters", "пример пароля и"])
+async def test_password_needs_no_kinds_of_characters(start: StartSignUp, password: str) -> None:
+    assert (await start(password=password)).status_code == 202
 
 
 @pytest.mark.parametrize("code", ["", "12345", "1234567", "12345a", "١٢٣٤٥٦"])

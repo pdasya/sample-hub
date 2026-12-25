@@ -18,7 +18,7 @@ from pydantic_core import PydanticCustomError
 from sample_hub_api.shared.db.accounts import EMAIL_MAX_LENGTH, NAME_MAX_LENGTH
 from sample_hub_api.shared.schemas import PasswordText, ResponseModel
 
-PASSWORD_MIN_LENGTH = 10
+PASSWORD_MIN_LENGTH = 15
 
 # Narrower than what the database accepts. Mail programs read "(x)a@b.org" and "<a@b.org>" as
 # a@b.org, and "=?utf-8?q?a?=@b.org" too, so with such spellings one mailbox would get past the
@@ -38,8 +38,8 @@ def _check_name(name: str) -> str:
 
 
 class SignUpRequest(BaseModel):
-    """The password has at least 10 characters, with a digit, an upper-case and a lower-case letter,
-    and is not the email address. Otherwise `details` has the code `weak_password`.
+    """The password has at least 15 characters of any kind and is not the email address. Otherwise
+    `details` has the code `weak_password`.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -62,13 +62,8 @@ class SignUpRequest(BaseModel):
     def _is_strong(cls, password: SecretStr, info: ValidationInfo) -> SecretStr:
         text = password.get_secret_value()
         email = info.data.get("email")
-        if (
-            len(text) < PASSWORD_MIN_LENGTH
-            or not any(character.isdigit() for character in text)
-            or not any(character.isupper() for character in text)
-            or not any(character.islower() for character in text)
-            or (email is not None and text.lower() == email.lower())
-        ):
+        is_email = email is not None and text.lower() == email.lower()
+        if len(text) < PASSWORD_MIN_LENGTH or is_email:
             raise PydanticCustomError("weak_password", "The password does not follow the rules")
         return password
 
