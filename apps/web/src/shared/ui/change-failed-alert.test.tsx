@@ -11,6 +11,7 @@ const SECRET = "INVENTED-01 has S = 200 µV/K";
 afterEach(cleanup);
 
 test.each([
+  ["not_signed_in", 401, STRINGS.notSignedIn],
   ["forbidden", 403, STRINGS.forbidden],
   ["edit_conflict", 409, STRINGS.editConflict],
   ["not_found", 404, STRINGS.notFound],

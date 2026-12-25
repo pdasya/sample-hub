@@ -1,0 +1,309 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { RouterProvider } from "react-router/dom";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+import { SIGN_IN_STRINGS } from "@/pages/sign-in/config/strings";
+import { createQueryClient, type Schema } from "@/shared/api";
+import { PATHS, SHARED_STRINGS } from "@/shared/config";
+
+import { APP_STRINGS } from "../config/strings";
+import { router } from "./router";
+
+// Node's Request, unlike the browser's, does not know the address of the page. The API client takes
+// it over when it is created, so this comes before the imports.
+vi.hoisted(() => {
+  const NodeRequest = globalThis.Request;
+  globalThis.Request = new Proxy(NodeRequest, {
+    construct: (_, [url, init]: [string, RequestInit?]) =>
+      new NodeRequest(new URL(url, "http://hub.test"), init),
+  });
+});
+
+const PERSON: Schema<"CurrentAccount"> = {
+  id: "00000000-0000-0000-0000-000000000001",
+  name: "Invented Person",
+  email: "person@example.com",
+};
+const PASSWORD = "invented-password";
+
+const refusal = (status: number, code: string) =>
+  Response.json({ code, message: "for developers", details: [] }, { status });
+
+/** Stands in for the API. `signInAnswer` replaces its answer to the next attempts to sign in. */
+const server = {
+  isSignedIn: false,
+  isReachable: true,
+  signInAnswer: undefined as (() => Response) | undefined,
+  received: [] as unknown[],
+};
+
+const answer = async (request: Request): Promise<Response> => {
+  if (!server.isReachable) {
+    throw new TypeError("Failed to fetch");
+  }
+
+  if (request.method === "POST") {
+    server.received.push(await request.json());
+
+    if (server.signInAnswer !== undefined) {
+      return server.signInAnswer();
+    }
+    server.isSignedIn = true;
+  }
+
+  if (request.method === "DELETE") {
+    server.isSignedIn = false;
+
+    return new Response(null, { status: 204 });
+  }
+
+  return server.isSignedIn
+    ? Response.json(PERSON)
+    : refusal(401, "not_signed_in");
+};
+
+beforeEach(() => {
+  Object.assign(server, {
+    isSignedIn: false,
+    isReachable: true,
+    signInAnswer: undefined,
+    received: [],
+  });
+  vi.stubGlobal("fetch", answer);
+  vi.stubGlobal("matchMedia", () => new EventTarget());
+  vi.stubGlobal("scrollTo", vi.fn());
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const open = async (address: string, state?: unknown) => {
+  await router.navigate(address, { state });
+  const queryClient = createQueryClient();
+  render(
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+
+  return queryClient;
+};
+
+const emailField = () =>
+  screen.findByLabelText<HTMLInputElement>(SIGN_IN_STRINGS.email);
+const passwordField = () =>
+  screen.getByLabelText<HTMLInputElement>(SIGN_IN_STRINGS.password);
+const submit = () => {
+  fireEvent.click(screen.getByRole("button", { name: SIGN_IN_STRINGS.submit }));
+};
+
+const signIn = async (email = PERSON.email, password = PASSWORD) => {
+  fireEvent.change(await emailField(), { target: { value: email } });
+  fireEvent.change(passwordField(), { target: { value: password } });
+  submit();
+};
+
+const currentAddress = () => {
+  const { pathname, search, hash } = router.state.location;
+
+  return `${pathname}${search}${hash}`;
+};
+
+test("after signing in, the page that sent the person to sign in opens", async () => {
+  await open("/samples?search=INVENTED-01#row");
+  await signIn(` ${PERSON.email} `);
+
+  expect(
+    await screen.findByRole("heading", { name: APP_STRINGS.screens.samples }),
+  ).toBeTruthy();
+  expect(currentAddress()).toBe("/samples?search=INVENTED-01#row");
+  expect(server.received).toEqual([
+    { email: PERSON.email, password: PASSWORD },
+  ]);
+});
+
+test("the sign-in screen opened directly leads to Home", async () => {
+  await open(PATHS.signIn);
+  await signIn();
+
+  await waitFor(() => {
+    expect(currentAddress()).toBe(PATHS.home);
+  });
+});
+
+test("an address of another site is not opened after signing in", async () => {
+  server.isSignedIn = true;
+  await open(PATHS.signIn, { returnPath: "//example.com" });
+
+  await waitFor(() => {
+    expect(currentAddress()).toBe(PATHS.home);
+  });
+});
+
+test("password managers recognise the fields", async () => {
+  await open(PATHS.signIn);
+
+  const email = await emailField();
+  expect([email.type, email.name, email.autocomplete]).toEqual([
+    "email",
+    "email",
+    "username",
+  ]);
+  const password = passwordField();
+  expect([password.type, password.name, password.autocomplete]).toEqual([
+    "password",
+    "password",
+    "current-password",
+  ]);
+  expect(email.form).toBe(password.form);
+});
+
+test.each([
+  ["wrong_credentials", 401, SIGN_IN_STRINGS.failed.wrongCredentials],
+  ["too_many_attempts", 429, SIGN_IN_STRINGS.failed.tooManyAttempts],
+  ["internal_error", 500, SIGN_IN_STRINGS.failed.other],
+])("%s is explained and the email stays", async (code, status, texts) => {
+  server.signInAnswer = () => refusal(status, code);
+  await open(PATHS.signIn);
+  await signIn();
+
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain(texts.title);
+  expect(alert.textContent).toContain(texts.explanation);
+  expect((await emailField()).value).toBe(PERSON.email);
+});
+
+test("after a wrong password the next one can be typed straight away", async () => {
+  server.signInAnswer = () => refusal(401, "wrong_credentials");
+  await open(PATHS.signIn);
+  await signIn();
+  await screen.findByRole("alert");
+
+  const password = passwordField();
+  expect(document.activeElement).toBe(password);
+  expect([password.selectionStart, password.selectionEnd]).toEqual([
+    0,
+    PASSWORD.length,
+  ]);
+});
+
+test("a lost connection is explained", async () => {
+  await open(PATHS.signIn);
+  await emailField();
+  server.isReachable = false;
+  await signIn();
+
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    SIGN_IN_STRINGS.failed.lostConnection.title,
+  );
+});
+
+test("a wrong address or an empty password is not sent", async () => {
+  await open(PATHS.signIn);
+  await signIn("person", "");
+
+  const email = await emailField();
+  expect(document.activeElement).toBe(email);
+  expect(email.getAttribute("aria-invalid")).toBe("true");
+  expect(screen.getByText(SIGN_IN_STRINGS.emailInvalid)).toBeTruthy();
+  expect(screen.getByText(SIGN_IN_STRINGS.passwordMissing)).toBeTruthy();
+  expect(server.received).toEqual([]);
+});
+
+test("what was typed survives a later check of the session", async () => {
+  const queryClient = await open(PATHS.signIn);
+  fireEvent.change(await emailField(), { target: { value: PERSON.email } });
+
+  await queryClient.invalidateQueries();
+
+  expect((await emailField()).value).toBe(PERSON.email);
+});
+
+test("signing in keeps nothing that was loaded before", async () => {
+  const queryClient = await open("/series");
+  await emailField();
+  queryClient.setQueryData(["/api/samples"], ["INVENTED-01"]);
+  await signIn();
+  await screen.findByRole("heading", { name: APP_STRINGS.screens.series });
+
+  expect(queryClient.getQueryData(["/api/samples"])).toBeUndefined();
+});
+
+test("a session that has ended leads to signing in and back", async () => {
+  server.isSignedIn = true;
+  const queryClient = await open("/series");
+  await screen.findByRole("heading", { name: APP_STRINGS.screens.series });
+
+  server.isSignedIn = false;
+  await queryClient.invalidateQueries();
+  await signIn();
+
+  await waitFor(() => {
+    expect(currentAddress()).toBe("/series");
+  });
+});
+
+test("without a connection the open screen stays", async () => {
+  server.isSignedIn = true;
+  const queryClient = await open("/series");
+  const heading = { name: APP_STRINGS.screens.series };
+  await screen.findByRole("heading", heading);
+
+  server.isReachable = false;
+  await queryClient.invalidateQueries();
+  expect(screen.getByRole("heading", heading)).toBeTruthy();
+});
+
+test("a server that cannot be reached at the start can be tried again", async () => {
+  server.isSignedIn = true;
+  server.isReachable = false;
+  await open("/series");
+  // The query is repeated once by itself, after a second.
+  const retry = await screen.findByRole(
+    "button",
+    { name: SHARED_STRINGS.states.error.retry },
+    { timeout: 4000 },
+  );
+
+  server.isReachable = true;
+  fireEvent.click(retry);
+
+  expect(
+    await screen.findByRole("heading", { name: APP_STRINGS.screens.series }),
+  ).toBeTruthy();
+});
+
+test("signing out forgets what was loaded and asks to sign in", async () => {
+  server.isSignedIn = true;
+  const queryClient = await open("/series");
+  await screen.findByText(PERSON.name);
+  queryClient.setQueryData(["/api/samples"], ["INVENTED-01"]);
+
+  fireEvent.click(screen.getByRole("button", { name: APP_STRINGS.signOut }));
+
+  await emailField();
+  expect(currentAddress()).toBe(PATHS.signIn);
+  expect(queryClient.getQueryData(["/api/samples"])).toBeUndefined();
+});
+
+test("a failed sign-out says so", async () => {
+  server.isSignedIn = true;
+  await open("/series");
+  await screen.findByText(PERSON.name);
+  server.isReachable = false;
+
+  fireEvent.click(screen.getByRole("button", { name: APP_STRINGS.signOut }));
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    APP_STRINGS.signOutFailed,
+  );
+});

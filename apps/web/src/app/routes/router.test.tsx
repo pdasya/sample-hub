@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { RouterProvider } from "react-router/dom";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -19,6 +20,12 @@ vi.mock("@/pages/not-built", () => ({
     return <h1>{title}</h1>;
   },
 }));
+
+vi.mock("./signed-in-only", () => ({
+  SignedInOnly: ({ children }: { children: ReactNode }) => children,
+}));
+
+vi.mock("../layout/signed-in-person", () => ({ SignedInPerson: () => null }));
 
 vi.mock("../layout/home-link", () => ({
   HomeLink: () => {

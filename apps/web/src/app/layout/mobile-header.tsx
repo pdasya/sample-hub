@@ -14,6 +14,7 @@ import {
 import { APP_STRINGS } from "../config/strings";
 import { HomeLink } from "./home-link";
 import { NavigationLinks } from "./navigation-links";
+import { SignedInPerson } from "./signed-in-person";
 
 /** The width at which the `lg:` classes show the sidebar. */
 const WIDE_LAYOUT = "(min-width: 64rem)";
@@ -76,6 +77,7 @@ export const MobileHeader = ({ focusPage }: { focusPage: () => void }) => {
           </SheetHeader>
           <div className="flex flex-col gap-5 px-3 pb-4">
             <NavigationLinks />
+            <SignedInPerson />
           </div>
         </SheetContent>
       </Sheet>

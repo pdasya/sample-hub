@@ -5,6 +5,7 @@ import { APP_STRINGS } from "../config/strings";
 import { HomeLink } from "./home-link";
 import { MobileHeader } from "./mobile-header";
 import { NavigationLinks } from "./navigation-links";
+import { SignedInPerson } from "./signed-in-person";
 
 const CONTENT_ID = "content";
 
@@ -39,6 +40,7 @@ export const AppLayout = () => {
       <div className="sticky top-0 hidden h-dvh w-58 flex-none flex-col gap-5 overflow-y-auto border-r bg-background px-3 py-4 lg:flex print:hidden">
         <HomeLink />
         <NavigationLinks />
+        <SignedInPerson />
       </div>
       <main
         ref={content}

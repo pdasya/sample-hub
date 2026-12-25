@@ -8,7 +8,7 @@ import {
 import type { ReactNode } from "react";
 
 import { ApiError } from "../api";
-import { SHARED_STRINGS } from "../config";
+import { PATHS, SHARED_STRINGS } from "../config";
 import { Alert, AlertDescription, AlertTitle } from "./alert";
 import { Button } from "./button";
 
@@ -51,6 +51,21 @@ export const ChangeFailedAlert = ({
   onReload: () => void;
 }) => {
   switch (error instanceof ApiError ? error.code : undefined) {
+    case "not_signed_in":
+      return (
+        <FailureAlert
+          icon={LockIcon}
+          variant="warning"
+          texts={STRINGS.notSignedIn}
+          action={
+            <Button asChild variant="outline" size="sm" className="mt-2">
+              <a href={PATHS.signIn} target="_blank" rel="noreferrer">
+                {STRINGS.notSignedIn.signIn}
+              </a>
+            </Button>
+          }
+        />
+      );
     case "forbidden":
       return (
         <FailureAlert

@@ -1,6 +1,7 @@
-import { QueryClient } from "@tanstack/react-query";
+import { QueryCache, QueryClient } from "@tanstack/react-query";
 
 import { ApiError } from "./errors";
+import { isSessionKey, sessionQuery } from "./session";
 
 const MAX_RETRIES = 1;
 
@@ -13,8 +14,23 @@ const canRetry = (failures: number, error: unknown): boolean =>
   error instanceof ApiError &&
   (error.code === "network_error" || PASSING_STATUSES.has(error.status));
 
-export const createQueryClient = (): QueryClient =>
-  new QueryClient({
+export const createQueryClient = (): QueryClient => {
+  const queryClient = new QueryClient({
+    queryCache: new QueryCache({
+      // Asks again who is signed in, which leads to the sign-in screen. A refused change does not:
+      // that would throw away what the person typed.
+      onError: (error, { queryKey }) => {
+        if (
+          error instanceof ApiError &&
+          error.code === "not_signed_in" &&
+          !isSessionKey(queryKey)
+        ) {
+          void queryClient.invalidateQueries({
+            queryKey: sessionQuery.queryKey,
+          });
+        }
+      },
+    }),
     defaultOptions: {
       queries: {
         retry: canRetry,
@@ -30,3 +46,6 @@ export const createQueryClient = (): QueryClient =>
       },
     },
   });
+
+  return queryClient;
+};
