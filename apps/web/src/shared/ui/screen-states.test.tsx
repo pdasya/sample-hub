@@ -8,7 +8,7 @@ import {
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import { ApiError } from "../api";
+import { ApiError, ApiErrorCode } from "../api";
 import { PATHS, SHARED_STRINGS } from "../config";
 import {
   EmptyState,
@@ -110,9 +110,9 @@ describe("data that did not load", () => {
   const SECRET = "INVENTED-01 has S = 200 µV/K";
 
   test.each([
-    ["not_found", 404, STRINGS.noAccess],
-    ["network_error", 0, STRINGS.lostConnection],
-    ["internal_error", 500, STRINGS.error],
+    [ApiErrorCode.NotFound, 404, STRINGS.noAccess],
+    [ApiErrorCode.NetworkError, 0, STRINGS.lostConnection],
+    [ApiErrorCode.InternalError, 500, STRINGS.error],
   ] as const)("%s has a state of its own", (code, status, texts) => {
     render(
       <MemoryRouter>
@@ -132,7 +132,9 @@ describe("data that did not load", () => {
     const retry = vi.fn();
     render(
       <LoadFailedState
-        error={new ApiError(0, { code: "network_error", message: "" })}
+        error={
+          new ApiError(0, { code: ApiErrorCode.NetworkError, message: "" })
+        }
         onRetry={retry}
       />,
     );

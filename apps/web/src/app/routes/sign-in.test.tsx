@@ -10,7 +10,12 @@ import { RouterProvider } from "react-router/dom";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { SIGN_IN_STRINGS } from "@/pages/sign-in/config/strings";
-import { ApiError, createQueryClient, type Schema } from "@/shared/api";
+import {
+  ApiError,
+  ApiErrorCode,
+  createQueryClient,
+  type Schema,
+} from "@/shared/api";
 import { PATHS, SHARED_STRINGS } from "@/shared/config";
 
 import { APP_STRINGS } from "../config/strings";
@@ -33,7 +38,7 @@ const PERSON: Schema<"CurrentAccount"> = {
 };
 const PASSWORD = "invented-password";
 
-const refusal = (status: number, code: string) =>
+const refusal = (status: number, code: ApiErrorCode) =>
   Response.json({ code, message: "for developers", details: [] }, { status });
 
 /** Stands in for the API. `signInAnswer` replaces its answer to the next attempts to sign in. */
@@ -67,7 +72,7 @@ const answer = async (request: Request): Promise<Response> => {
 
   return server.isSignedIn
     ? Response.json(server.account)
-    : refusal(401, "not_signed_in");
+    : refusal(401, ApiErrorCode.NotSignedIn);
 };
 
 beforeEach(() => {
@@ -170,9 +175,9 @@ test("password managers recognise the fields", async () => {
 });
 
 test.each([
-  ["wrong_credentials", 401, SIGN_IN_STRINGS.failed.wrongCredentials],
-  ["too_many_attempts", 429, SIGN_IN_STRINGS.failed.tooManyAttempts],
-  ["internal_error", 500, SIGN_IN_STRINGS.failed.other],
+  [ApiErrorCode.WrongCredentials, 401, SIGN_IN_STRINGS.failed.wrongCredentials],
+  [ApiErrorCode.TooManyAttempts, 429, SIGN_IN_STRINGS.failed.tooManyAttempts],
+  [ApiErrorCode.InternalError, 500, SIGN_IN_STRINGS.failed.other],
 ])("%s is explained and the email stays", async (code, status, texts) => {
   server.signInAnswer = () => refusal(status, code);
   await open(PATHS.signIn);
@@ -185,7 +190,7 @@ test.each([
 });
 
 test("after a wrong password the next one can be typed straight away", async () => {
-  server.signInAnswer = () => refusal(401, "wrong_credentials");
+  server.signInAnswer = () => refusal(401, ApiErrorCode.WrongCredentials);
   await open(PATHS.signIn);
   await signIn();
   await screen.findByRole("alert");
@@ -287,7 +292,7 @@ test("a session that has ended leads to signing in and back", async () => {
       queryKey: ["/api/samples"],
       queryFn: () =>
         Promise.reject(
-          new ApiError(401, { code: "not_signed_in", message: "" }),
+          new ApiError(401, { code: ApiErrorCode.NotSignedIn, message: "" }),
         ),
     })
     .catch(() => undefined);

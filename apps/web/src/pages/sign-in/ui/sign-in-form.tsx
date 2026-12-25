@@ -2,7 +2,13 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CircleAlertIcon } from "lucide-react";
 import { type SubmitEvent, useEffect, useRef, useState } from "react";
 
-import { ApiError, apiRequest, type Schema, startSession } from "@/shared/api";
+import {
+  ApiError,
+  ApiErrorCode,
+  apiRequest,
+  type Schema,
+  startSession,
+} from "@/shared/api";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert";
 import { Button } from "@/shared/ui/button";
 
@@ -16,11 +22,11 @@ const EMAIL_PATTERN = /^(?=.{3,254}$)[!-?A-~]+@[!-?A-~]+$/;
 
 const failureTexts = (error: Error) => {
   switch (error instanceof ApiError ? error.code : undefined) {
-    case "wrong_credentials":
+    case ApiErrorCode.WrongCredentials:
       return FAILED.wrongCredentials;
-    case "too_many_attempts":
+    case ApiErrorCode.TooManyAttempts:
       return FAILED.tooManyAttempts;
-    case "network_error":
+    case ApiErrorCode.NetworkError:
       return FAILED.lostConnection;
     default:
       return FAILED.other;
@@ -57,7 +63,10 @@ export const SignInForm = () => {
       apiRequest("post", "/api/session", { body }),
     onSuccess: (account) => startSession(queryClient, account),
     onError: (error) => {
-      if (error instanceof ApiError && error.code === "wrong_credentials") {
+      if (
+        error instanceof ApiError &&
+        error.code === ApiErrorCode.WrongCredentials
+      ) {
         password.current?.focus();
         password.current?.select();
       }

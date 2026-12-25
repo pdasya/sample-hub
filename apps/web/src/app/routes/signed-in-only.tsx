@@ -3,7 +3,7 @@ import { Fragment, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router";
 
 import { returnState } from "@/pages/sign-in";
-import { ApiError, sessionQuery } from "@/shared/api";
+import { ApiError, ApiErrorCode, sessionQuery } from "@/shared/api";
 import { PATHS } from "@/shared/config";
 import { LoadFailedState, LoadingState } from "@/shared/ui/screen-states";
 
@@ -15,7 +15,7 @@ export const SignedInOnly = ({ children }: { children: ReactNode }) => {
   const location = useLocation();
   const { data, error, refetch } = useQuery(sessionQuery);
 
-  if (error instanceof ApiError && error.code === "not_signed_in") {
+  if (error instanceof ApiError && error.code === ApiErrorCode.NotSignedIn) {
     return <Navigate to={PATHS.signIn} state={returnState(location)} replace />;
   }
 

@@ -91,7 +91,7 @@ Linters enforce most of the style, and the formatting can be fixed automatically
 
 - **Rules no linter checks:** units, visible strings and comments are covered in [`CLAUDE.md`](CLAUDE.md#code-rules-linters-cannot-check), access, events and original files in ["Data and access"](CLAUDE.md#data-and-access).
 - **Where code goes:** the [architecture skill](.claude/skills/architecture/SKILL.md) says where a table, route, screen or module belongs and what may import what. Read [`docs/architecture.md`](docs/architecture.md) before adding a dependency.
-- **TypeScript:** arrow functions, and factory functions instead of classes, except for errors. Braces around every block, and a blank line before each `return` and `if`.
+- **TypeScript:** arrow functions, and factory functions instead of classes, except for errors. Braces around every block, and a blank line before each `return` and `if`. Compare a value from a fixed set, such as an error code, with a member of an `enum`, not with a string: `error.code === ApiErrorCode.WrongCredentials`. String literals of a library stay as they are.
 - **Python:** strict types, no `print`, lines of up to 100 characters.
 - **File names:** kebab-case in `apps/web` and for TypeScript in `packages`, such as `sample-card.tsx`. Python modules use snake_case.
 - **Complexity:** long or deeply nested functions give a warning and do not fail the checks. Split such a function along its own steps when you change it.

@@ -3,7 +3,21 @@ import type { components } from "./schema";
 type ErrorBody = components["schemas"]["ErrorResponse"];
 
 /** The codes of the API, and two for answers that did not come from it. */
-type ApiErrorCode = ErrorBody["code"] | "network_error" | "unexpected_response";
+export enum ApiErrorCode {
+  NotSignedIn = "not_signed_in",
+  WrongCredentials = "wrong_credentials",
+  TooManyAttempts = "too_many_attempts",
+  Forbidden = "forbidden",
+  NotFound = "not_found",
+  EditConflict = "edit_conflict",
+  ValidationError = "validation_error",
+  HttpError = "http_error",
+  InternalError = "internal_error",
+  NetworkError = "network_error",
+  UnexpectedResponse = "unexpected_response",
+}
+
+const API_ERROR_CODES = new Set<unknown>(Object.values(ApiErrorCode));
 
 /**
  * Every failed request ends as this error. Choose the text by `code`: `message` is English for
@@ -32,24 +46,24 @@ interface ApiErrorFields {
 
 export const networkError = () =>
   new ApiError(0, {
-    code: "network_error",
+    code: ApiErrorCode.NetworkError,
     message: "The server could not be reached",
   });
 
 export const unexpectedResponse = (status: number) =>
   new ApiError(status, {
-    code: "unexpected_response",
+    code: ApiErrorCode.UnexpectedResponse,
     message: "The response is not in the API's format",
   });
 
-const isErrorBody = (body: unknown): body is ErrorBody => {
+const isErrorBody = (body: unknown): body is ApiErrorFields => {
   if (typeof body !== "object" || body === null) {
     return false;
   }
-  const { code, message, details } = body as Partial<ErrorBody>;
+  const { code, message, details } = body as Partial<ApiErrorFields>;
 
   return (
-    typeof code === "string" &&
+    API_ERROR_CODES.has(code) &&
     typeof message === "string" &&
     Array.isArray(details)
   );

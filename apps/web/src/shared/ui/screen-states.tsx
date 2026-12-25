@@ -9,7 +9,7 @@ import {
 import { type ReactNode, useEffect, useState } from "react";
 import { Link } from "react-router";
 
-import { ApiError } from "../api";
+import { ApiError, ApiErrorCode } from "../api";
 import { PATHS, SHARED_STRINGS } from "../config";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
@@ -182,11 +182,11 @@ export const LoadFailedState = ({
 }) => {
   const code = error instanceof ApiError ? error.code : undefined;
 
-  if (code === "not_found") {
+  if (code === ApiErrorCode.NotFound) {
     return <NoAccessState />;
   }
 
-  if (code === "network_error") {
+  if (code === ApiErrorCode.NetworkError) {
     return (
       <FailedState
         icon={WifiOffIcon}
