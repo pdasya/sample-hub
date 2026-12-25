@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push replaces the run of a pull request; every commit on main keeps its own.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+# The ruleset of main requires the jobs by name: renaming one means changing the ruleset too.
+jobs:
+  python:
+    name: Python
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Ruff lint
+        run: uv run ruff check .
+      - name: Ruff format
+        run: uv run ruff format --check .
+      - name: Import boundaries
+        run: uv run lint-imports
+      - name: Complexity report (warns only)
+        run: uv run ruff check --select C901,PLR0912,PLR0915 --exit-zero apps/api/src
+      - name: Mypy
+        run: uv run mypy
+      - name: PostgreSQL
+        run: docker compose up --wait --wait-timeout 120 db
+      - name: Tests
+        run: uv run pytest
+
+  typescript:
+    name: TypeScript
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Lint, formatting, unused code and import boundaries
+        run: pnpm lint
+      - name: Type check
+        run: pnpm typecheck
+      - name: Production build
+        run: pnpm build
+
+  containers:
+    name: Containers
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and start the stack
+        run: docker compose up --build --wait --wait-timeout 180
+      - name: The web app and the API answer
+        run: |
+          curl --fail --silent --show-error http://localhost:5173/ | grep '<div id="root">'
+          curl --fail --silent --show-error http://localhost:5173/api/ready
+      - name: Logs
+        if: ${{ !cancelled() }}
+        run: docker compose logs --no-color
