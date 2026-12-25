@@ -1,0 +1,18 @@
+[project]
+name = "sample-hub"
+version = "0.0.0"
+description = "Workspace root for Sample Hub"
+requires-python = ">=3.13"
+dependencies = []
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["apps/api"]
+
+[tool.uv.sources]
+sample-hub-api = { workspace = true }
+
+[dependency-groups]
+dev = ["sample-hub-api"]
