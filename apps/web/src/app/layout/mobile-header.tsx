@@ -2,14 +2,14 @@ import { MenuIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 
-import { Button } from "@/shared/ui/button";
+import { Button } from "@shared/ui/button";
 import {
   Sheet,
   SheetContent,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
-} from "@/shared/ui/sheet";
+} from "@shared/ui/sheet";
 
 import { APP_STRINGS } from "../config/strings";
 import { HomeLink } from "./home-link";

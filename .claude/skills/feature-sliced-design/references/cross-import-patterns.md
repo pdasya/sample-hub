@@ -82,7 +82,7 @@ entities/
 export { getUserDisplayName } from "../model/user";
 
 // entities/order/model/order-summary.ts
-import { getUserDisplayName } from "@/entities/user/@x/order";
+import { getUserDisplayName } from "@entities/user/@x/order";
 ```
 
 ### Rules when using @x
@@ -147,7 +147,7 @@ entities/
 features/
   add-to-cart/
     ui/add-to-cart-button.tsx
-    model/add-to-cart.ts  ← imports canPurchase from @/entities/product
+    model/add-to-cart.ts  ← imports canPurchase from @entities/product
     index.ts
   buy-now/
     ui/buy-now-button.tsx
@@ -182,8 +182,8 @@ export { FollowButton } from "./ui/follow-button";
 export { ReportUserButton } from "./ui/report-user-button";
 
 // pages/profile/ui/profile-page.tsx
-import { FollowButton } from "@/features/follow-user";
-import { ReportUserButton } from "@/features/report-user";
+import { FollowButton } from "@features/follow-user";
+import { ReportUserButton } from "@features/report-user";
 
 export const ProfilePage = ({ userId }) => (
   <div>
@@ -222,8 +222,8 @@ export const WishlistItems = ({ items, renderAddToCart }: WishlistItemsProps) =>
 );
 
 // pages/wishlist/ui/wishlist-page.tsx
-import { WishlistItems } from "@/features/manage-wishlist";
-import { AddToCartButton } from "@/features/add-to-cart";
+import { WishlistItems } from "@features/manage-wishlist";
+import { AddToCartButton } from "@features/add-to-cart";
 
 export const WishlistPage = () => (
   <WishlistItems

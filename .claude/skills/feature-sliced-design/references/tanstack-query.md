@@ -170,7 +170,7 @@ export const useUpdatePostTitle = () =>
 
 // src/app/ui/save-indicator.tsx   (app-wide; page-local if one page)
 import { useMutationState } from "@tanstack/react-query";
-import { POST_MUTATIONS } from "@/shared/api/post";
+import { POST_MUTATIONS } from "@shared/api/post";
 
 export const SaveIndicator = () => {
   const isPending = useMutationState({
@@ -210,6 +210,6 @@ global toast notifications instead of repeating error handling on every hook.
 
 The official guide notes that OpenAPI/Swagger generators are less flexible
 than the hand-written factory above. Whichever you pick, generated clients
-are transport code: keep them in `@/shared/api/`, or in a separate
+are transport code: keep them in `@shared/api/`, or in a separate
 generated package. Do not move generated endpoints into entities because
 they happen to name business resources.

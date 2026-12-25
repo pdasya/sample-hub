@@ -1,8 +1,8 @@
 import { Link } from "react-router";
 
-import { PATHS, SHARED_STRINGS } from "@/shared/config";
-import { Button } from "@/shared/ui/button";
-import { PageHeading } from "@/shared/ui/layout";
+import { PATHS, SHARED_STRINGS } from "@shared/config";
+import { Button } from "@shared/ui/button";
+import { PageHeading } from "@shared/ui/layout";
 
 import { NOT_FOUND_STRINGS } from "../config/strings";
 

@@ -2,11 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { CheckIcon } from "lucide-react";
 import { Link, Navigate, useLocation } from "react-router";
 
-import { sessionQuery } from "@/shared/api";
-import { PATHS, SHARED_STRINGS } from "@/shared/config";
-import { AppLogo } from "@/shared/ui/app-logo";
-import { PageHeading } from "@/shared/ui/layout";
-import { LoadingState } from "@/shared/ui/screen-states";
+import { sessionQuery } from "@shared/api";
+import { PATHS, SHARED_STRINGS } from "@shared/config";
+import { AppLogo } from "@shared/ui/app-logo";
+import { PageHeading } from "@shared/ui/layout";
+import { LoadingState } from "@shared/ui/screen-states";
 
 import { SIGN_IN_STRINGS } from "../config/strings";
 import { readReturnPath } from "../model/return-path";

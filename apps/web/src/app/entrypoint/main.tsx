@@ -1,7 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
-import { LANGUAGE } from "@/shared/config";
+import { LANGUAGE } from "@shared/config";
 
 import { App } from "../app";
 

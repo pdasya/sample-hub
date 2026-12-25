@@ -1,4 +1,4 @@
-import { localized } from "@/shared/config";
+import { localized } from "@shared/config";
 
 export const APP_STRINGS = localized({
   en: {

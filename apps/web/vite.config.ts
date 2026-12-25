@@ -10,7 +10,13 @@ const apiTarget = process.env.SAMPLE_HUB_API_TARGET ?? "http://127.0.0.1:8000";
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: {
-    alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+    alias: [
+      {
+        // The layers, as in `paths` of tsconfig.json.
+        find: /^@(app|pages|widgets|features|entities|shared)\//,
+        replacement: `${fileURLToPath(new URL("./src", import.meta.url))}/$1/`,
+      },
+    ],
   },
   server: {
     proxy: { "/api": apiTarget },

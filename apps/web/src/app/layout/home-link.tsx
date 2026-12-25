@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 
-import { PATHS, SHARED_STRINGS } from "@/shared/config";
-import { AppLogo } from "@/shared/ui/app-logo";
+import { PATHS, SHARED_STRINGS } from "@shared/config";
+import { AppLogo } from "@shared/ui/app-logo";
 
 /** The logo and the name. */
 export const HomeLink = () => (

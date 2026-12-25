@@ -6,6 +6,9 @@ import reactHooks from "eslint-plugin-react-hooks";
 import simpleImportSort from "eslint-plugin-simple-import-sort";
 import tseslint from "typescript-eslint";
 
+// The aliases of the web app, which would otherwise sort among the scopes of npm.
+const LAYER_ALIASES = "@(app|pages|widgets|features|entities|shared)/";
+
 // Stateful helpers are factories; only errors are classes, as `instanceof` needs them.
 const NO_CLASSES = {
   selector:
@@ -71,8 +74,8 @@ export default defineConfig(
         {
           groups: [
             ["^node:"],
-            ["^@?\\w"],
-            ["^@/"],
+            [`^(?!${LAYER_ALIASES})@?\\w`],
+            [`^${LAYER_ALIASES}`],
             ["^\\."],
             // CSS last, in its written order, as the cascade depends on it.
             ["^\\u0000"],

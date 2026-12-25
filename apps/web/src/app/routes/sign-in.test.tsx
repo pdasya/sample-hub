@@ -10,15 +10,15 @@ import {
 import { RouterProvider } from "react-router/dom";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { SIGN_IN_STRINGS } from "@/pages/sign-in/config/strings";
+import { SIGN_IN_STRINGS } from "@pages/sign-in/config/strings";
 import {
   ApiError,
   ApiErrorCode,
   createQueryClient,
   type Schema,
   sessionQuery,
-} from "@/shared/api";
-import { PATHS, SHARED_STRINGS } from "@/shared/config";
+} from "@shared/api";
+import { PATHS, SHARED_STRINGS } from "@shared/config";
 
 import { APP_STRINGS } from "../config/strings";
 import { router } from "./router";

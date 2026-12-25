@@ -1,6 +1,6 @@
 import { type ComponentProps, useId } from "react";
 
-import { Input } from "@/shared/ui/input";
+import { Input } from "@shared/ui/input";
 
 /** An input with its label and, if it was filled in wrongly, what to correct. */
 export const Field = ({

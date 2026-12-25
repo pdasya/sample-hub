@@ -2,9 +2,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LogOutIcon } from "lucide-react";
 import { useNavigate } from "react-router";
 
-import { apiRequest, sessionQuery } from "@/shared/api";
-import { PATHS } from "@/shared/config";
-import { Button } from "@/shared/ui/button";
+import { apiRequest, sessionQuery } from "@shared/api";
+import { PATHS } from "@shared/config";
+import { Button } from "@shared/ui/button";
 
 import { APP_STRINGS } from "../config/strings";
 

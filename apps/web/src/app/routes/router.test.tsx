@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { RouterProvider } from "react-router/dom";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { SHARED_STRINGS } from "@/shared/config";
+import { SHARED_STRINGS } from "@shared/config";
 
 import { APP_STRINGS } from "../config/strings";
 import { router } from "./router";
@@ -11,7 +11,7 @@ import { router } from "./router";
 const SECRET = "INVENTED-01 has S = 200 µV/K";
 const failing = vi.hoisted(() => ({ layout: false }));
 
-vi.mock("@/pages/not-built", () => ({
+vi.mock("@pages/not-built", () => ({
   NotBuiltPage: ({ title }: { title: string }) => {
     if (title === APP_STRINGS.screens.home) {
       throw new Error(SECRET);

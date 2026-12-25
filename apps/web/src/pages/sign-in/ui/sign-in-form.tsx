@@ -8,9 +8,9 @@ import {
   apiRequest,
   type Schema,
   startSession,
-} from "@/shared/api";
-import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert";
-import { Button } from "@/shared/ui/button";
+} from "@shared/api";
+import { Alert, AlertDescription, AlertTitle } from "@shared/ui/alert";
+import { Button } from "@shared/ui/button";
 
 import { SIGN_IN_STRINGS } from "../config/strings";
 import { Field } from "./field";

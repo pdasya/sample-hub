@@ -1,4 +1,4 @@
-import { localized } from "@/shared/config";
+import { localized } from "@shared/config";
 
 export const NOT_FOUND_STRINGS = localized({
   en: {
