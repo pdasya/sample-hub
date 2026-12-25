@@ -16,7 +16,7 @@ metadata:
 This copy is cut down: rules for Next.js, server rendering and SWR, and rules that contradict this project, are removed, see `../THIRD_PARTY.md`. If something still disagrees, these rules and the `architecture` skill win.
 
 - **Slices are imported through their `index.ts`.** Do not bypass it to avoid a barrel file. A large screen or library is split off with `React.lazy(() => import(...))` and `<Suspense>`.
-- **Server data goes through TanStack Query** ([issue #23](https://github.com/pdasya/sample-hub/issues/23)), which already removes repeated requests. No `fetch` in an effect and no SWR.
+- **Server data goes through TanStack Query**, with `apiQuery` from `@/shared/api`. It already removes repeated requests. No `fetch` in an effect and no SWR.
 - **No dependency for an optimisation.** `async-dependencies` shows `better-all` first; use its variant without extra packages.
 - **Clear code first.** `rerender-*` rules that prevent bugs always apply: derived state, functional updates, no components inside components. Apply memoisation, `js-*` and `rendering-*` where a profile shows a slow screen, for example the matrix with hundreds of samples.
 - **Browser storage holds only interface preferences**, never tokens, measurements or sample lists.

@@ -4,10 +4,12 @@ import {
   LoaderCircleIcon,
   LockIcon,
   type LucideIcon,
+  WifiOffIcon,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Link } from "react-router";
 
+import { ApiError } from "../api";
 import { PATHS, SHARED_STRINGS } from "../config";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
@@ -114,20 +116,20 @@ const reloadPage = () => {
   window.location.reload();
 };
 
-/**
- * Takes no error and no text on purpose: a message of the server or of the browser can hold data.
- * Without `onRetry` it loads the whole page again.
- */
-export const ErrorState = ({
+const FailedState = ({
+  icon,
+  texts,
   onRetry = reloadPage,
 }: {
-  onRetry?: () => void;
+  icon: LucideIcon;
+  texts: { title: string; explanation: string };
+  onRetry?: (() => void) | undefined;
 }) => (
   <StateFrame
     role="alert"
-    icon={CircleAlertIcon}
-    title={STRINGS.error.title}
-    explanation={STRINGS.error.explanation}
+    icon={icon}
+    title={texts.title}
+    explanation={texts.explanation}
     action={
       <Button
         variant="outline"
@@ -142,9 +144,17 @@ export const ErrorState = ({
 );
 
 /**
+ * Takes no error and no text on purpose: a message of the server or of the browser can hold data.
+ * Without `onRetry` it loads the whole page again.
+ */
+export const ErrorState = ({ onRetry }: { onRetry?: () => void }) => (
+  <FailedState icon={CircleAlertIcon} texts={STRINGS.error} onRetry={onRetry} />
+);
+
+/**
  * For the API's 404: it does not tell a hidden record from a missing one, so the text must not say
- * that the record exists. A 403 is a refused change of a visible record: the screen stays and says
- * so next to the action.
+ * that the record exists. A 403 is a refused change of a visible record: the screen stays and shows
+ * `ChangeFailedAlert` next to the action.
  */
 export const NoAccessState = () => (
   <StateFrame
@@ -158,3 +168,33 @@ export const NoAccessState = () => (
     }
   />
 );
+
+/**
+ * For a query with `isLoadingError`. With `isError` alone, a failed refresh would replace data that
+ * is already shown. The error only chooses the state, its text is not shown.
+ */
+export const LoadFailedState = ({
+  error,
+  onRetry,
+}: {
+  error: Error;
+  onRetry: () => void;
+}) => {
+  const code = error instanceof ApiError ? error.code : undefined;
+
+  if (code === "not_found") {
+    return <NoAccessState />;
+  }
+
+  if (code === "network_error") {
+    return (
+      <FailedState
+        icon={WifiOffIcon}
+        texts={STRINGS.lostConnection}
+        onRetry={onRetry}
+      />
+    );
+  }
+
+  return <ErrorState onRetry={onRetry} />;
+};

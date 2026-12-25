@@ -89,7 +89,7 @@ async def test_rename_to_a_taken_label_changes_nothing(session: AsyncSession) ->
     actor_id = (await make_account(session)).id
     await session.commit()  # ends the savepoint, so that the rollback in the service keeps the rows
 
-    with pytest.raises(service.ConflictError):
+    with pytest.raises(service.EditConflictError):
         await service.rename_sample(session, actor_id, sample.id, "INVENTED-A", sample.version)
 
     await session.refresh(sample)

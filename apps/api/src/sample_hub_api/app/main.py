@@ -9,6 +9,7 @@ from fastapi.routing import APIRoute
 from sample_hub_api.app.settings import Settings
 from sample_hub_api.domains.health.router import router as health_router
 from sample_hub_api.shared.db.engine import open_engine
+from sample_hub_api.shared.errors import ERROR_RESPONSES, add_error_handlers
 from sample_hub_api.shared.files.store import open_file_store
 
 OPENAPI_PATH = "/api/openapi.json"
@@ -48,6 +49,8 @@ def create_app() -> FastAPI:
         redoc_url=None,
         lifespan=lifespan,
         generate_unique_id_function=_name_operation,
+        responses=ERROR_RESPONSES,
     )
+    add_error_handlers(app)
     app.include_router(health_router, prefix="/api")
     return app

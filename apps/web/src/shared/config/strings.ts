@@ -13,10 +13,46 @@ export const SHARED_STRINGS = localized({
           "Try again. If it keeps happening, tell the person who runs Sample Hub what you were doing.",
         retry: "Try again",
       },
+      lostConnection: {
+        title: "No connection to Sample Hub",
+        explanation: "Check your internet connection, then try again.",
+      },
       noAccess: {
         title: "You cannot open this",
         explanation:
           "It does not exist, or you have no access to it. If someone sent you the link, ask them to check the link and your access.",
+      },
+    },
+    failedChange: {
+      forbidden: {
+        title: "You cannot change this",
+        explanation:
+          "Nothing was changed. You have access to see it, but not to edit it.",
+      },
+      editConflict: {
+        title: "Someone else changed this in the meantime",
+        explanation:
+          "Your change was not saved, so that theirs is not lost. Load the current version, then make your change again.",
+        reload: "Load current version",
+      },
+      notFound: {
+        title: "This is no longer available",
+        explanation:
+          "Your change was not saved. It was deleted, or you no longer have access to it.",
+      },
+      invalid: {
+        title: "Some values cannot be saved",
+        explanation: "Your change was not saved. Check what you entered.",
+      },
+      lostConnection: {
+        title: "The connection was lost",
+        explanation:
+          "Your change may or may not have been saved. When you are online again, check before you repeat it.",
+      },
+      other: {
+        title: "Something went wrong",
+        explanation:
+          "Your change may not have been saved. Check before you repeat it.",
       },
     },
   },

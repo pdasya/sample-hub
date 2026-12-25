@@ -36,7 +36,8 @@ This copy is adapted: advice that contradicts this project is removed, see `../T
 - **File names are kebab-case**, also for components: `sample-card.tsx` exports `SampleCard`.
 - **Visible strings** go to `config/strings.ts` of the slice, or to `shared/config` when several slices share them, wrapped in `localized()`.
 - **`pnpm lint` checks the boundaries** with Steiger (`apps/web/steiger.config.ts`). Import another slice as `@/entities/sample`, and files of the same slice by a relative path.
-- **Check that a tool or library is installed before using it.** The API client and TanStack Query come with [issue #23](https://github.com/pdasya/sample-hub/issues/23).
+- **Check that a tool or library is installed before using it.**
+- **Requests go through `apiQuery` and `apiRequest`** of `@/shared/api`. Where an example calls `apiClient` or builds a query key by hand, use them instead. The query client exists (`createQueryClient`). Never show `error.message`, as an example does: errors are shown by `LoadFailedState` and `ChangeFailedAlert`.
 
 ## 1. Core philosophy & layer overview
 
