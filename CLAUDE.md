@@ -33,7 +33,8 @@ All except `architecture` are third-party or adapted from third-party guides, se
 ## Agents
 
 - `code-reviewer`, `python-reviewer`, `fastapi-reviewer`, `typescript-reviewer`, `react-reviewer`, `security-reviewer`: reviewers in `.claude/agents` that only read and report. Run them when asked, and only those that match the changed files.
-- They are adapted from a third party, see `.claude/THIRD_PARTY.md`.
+- `data-reviewer`: the same kind of reviewer for migrations, access rights, the event log and original files.
+- All except `data-reviewer` are adapted from a third party, see `.claude/THIRD_PARTY.md`.
 
 ## Branches and pull requests
 
