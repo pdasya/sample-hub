@@ -1,0 +1,37 @@
+# Sample Hub
+
+Tracks series of samples from weighing and synthesis to measurement: what is done, what is not, and which files and results belong to each sample. `docs/architecture.md` holds the architecture and the stack. Read it before adding a dependency, a module or a new kind of data.
+
+## Commands
+
+- First setup: see `README.md`
+- Run: `pnpm dev:api` and `pnpm dev:web`, each in its own terminal
+- TypeScript types: `pnpm typecheck`
+- Production build of the web app: `pnpm build`
+
+There is no linter, test or CI yet. The pull request that adds a command, a skill or an agent also adds it to this file, and removes any rule here that a linter now checks.
+
+## Branches and pull requests
+
+- Work only in a branch. Never commit or push to `main`, and never merge a pull request or turn on auto-merge: the maintainer reviews it and decides. Permission to implement is not permission to merge.
+- Every issue title starts with a task code. `[F1] Set up monorepo skeleton` gives the branch `F-1-monorepo-skeleton` and a pull request title that starts with `[F1]`. Do not use `claude/...` names.
+- One task per pull request, with `Closes #<issue number>` in the description.
+- Commits, issues, pull requests, code and documentation are in English.
+
+## The repository is public
+
+- Never add real data: no measurements, sample lists, instrument files or tracking tables, not even as a test fixture or a screenshot. Use invented samples and values, and say that they are invented.
+- The same holds for commits, issues and pull requests. Also leave out personal details, unpublished work and links that only insiders can open.
+
+## Data and access
+
+- The API checks access on every request, for reading as well as for changing. Hiding a button in the web app is not a check.
+- Every change of data writes an event in the same database transaction: who, when, what, the old value and the new one.
+- An uploaded original file never changes and is never overwritten. A correction is a new file, and anything calculated from a file is stored separately.
+- Preserve source values and units. Record conversions and exclusions, and never alter a measurement silently.
+
+## Code rules linters cannot check
+
+- Make units explicit: in the name when the unit is fixed, for example `temperature_k`, or stored next to the value when the quantity is data.
+- Keep every visible string of the web app in the strings of the slice that shows it (`config/strings.ts`), or in `shared/config` when several slices share it; never inline.
+- Write a comment only for what the code cannot say: units, formulas and their sources, a non-obvious why, privacy and safety invariants. No restated names, history or task codes. Docstrings that become OpenAPI descriptions stay.
