@@ -36,11 +36,20 @@ def test_existing_accounts_get_a_personal_workspace(emails: list[str]) -> None:
 
         with psycopg.connect(_dsn(url)) as connection:
             owners = [email for (email,) in connection.execute(OWNERS)]
-            events = connection.execute(
-                "SELECT actor_id, action, jsonb_array_length(changes) FROM events"
+            expected = connection.execute(
+                "SELECT id::text, personal_account_id::text FROM workspaces ORDER BY id"
             ).fetchall()
+            events = connection.execute("SELECT actor_id, action, changes FROM events").fetchall()
     assert owners == emails
-    assert events == ([(None, "workspace.created", len(emails))] if emails else [])
+    if not emails:
+        assert events == []
+        return
+    ((actor_id, action, changes),) = events
+    assert (actor_id, action) == (None, "workspace.created")
+    assert sorted(changes, key=lambda change: change["id"]) == [
+        {"kind": "workspace", "id": id_, "old": None, "new": {"personal_account_id": account_id}}
+        for id_, account_id in expected
+    ]
 
 
 def test_local_account_has_a_personal_workspace_and_can_be_added_twice() -> None:
