@@ -15,7 +15,7 @@
 ## Changes to `shadcn`
 
 - `shadcn@latest` is pinned to `4.23.0` in every file, because the skill runs a command each time it loads. This is the version of seeband-web, where the first components come from.
-- That command uses `pnpm dlx` and points at `apps/web`.
+- That command uses `pnpm dlx`, points at `apps/web`, and does not stop the skill from loading when it fails.
 - `allowed-tools` holds only commands that read.
 - The "Sample Hub rules" section is added.
 

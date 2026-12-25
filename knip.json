@@ -1,5 +1,10 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignore": [".claude/**"],
-  "ignoreBinaries": ["uv"]
+  "ignoreBinaries": ["uv"],
+  "workspaces": {
+    "apps/web": {
+      "entry": ["src/shared/ui/*.tsx"]
+    }
+  }
 }
