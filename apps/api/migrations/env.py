@@ -17,9 +17,11 @@ if config.cmd_opts is not None and config.config_file_name is not None:
 
 
 def run_migrations() -> None:
-    # Not the settings of the API: a migration needs no file store, and on a server it signs in to
-    # the database as another role.
-    url = config.get_main_option("sqlalchemy.url") or os.environ["SAMPLE_HUB_DATABASE_URL"]
+    # Not the settings of the API: a migration needs no file store, and it signs in as the role that
+    # owns the tables, whose password the API never gets.
+    url = (
+        config.get_main_option("sqlalchemy.url") or os.environ["SAMPLE_HUB_MIGRATION_DATABASE_URL"]
+    )
     with create_engine(url, poolclass=NullPool, hide_parameters=True).connect() as connection:
         context.configure(
             connection=connection,
