@@ -11,6 +11,10 @@ Tracks series of samples from weighing and synthesis to measurement: what is don
 
 There is no linter, test or CI yet. The pull request that adds a command, a skill or an agent also adds it to this file, and removes any rule here that a linter now checks.
 
+## Skills
+
+- `architecture`: where a new table, API route, screen, file reader or module goes, and the rules for attempts, shared synthesis and statuses. Load it before writing code in `apps` or `packages`.
+
 ## Branches and pull requests
 
 - Work only in a branch. Never commit or push to `main`, and never merge a pull request or turn on auto-merge: the maintainer reviews it and decides. Permission to implement is not permission to merge.
