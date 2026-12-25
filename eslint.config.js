@@ -6,6 +6,27 @@ import reactHooks from "eslint-plugin-react-hooks";
 import simpleImportSort from "eslint-plugin-simple-import-sort";
 import tseslint from "typescript-eslint";
 
+// Stateful helpers are factories; only errors are classes, as `instanceof` needs them.
+const NO_CLASSES = {
+  selector:
+    ":matches(ClassDeclaration, ClassExpression):not([superClass.name=/Error$/])",
+  message: "Write a factory function that keeps its state in a plain object.",
+};
+
+/** Forbids imports whose path matches, `import()` and `import("...").Type` included. */
+const forbidImports = (regex, message) => ({
+  "no-restricted-imports": ["error", { patterns: [{ regex, message }] }],
+  "no-restricted-syntax": [
+    "error",
+    NO_CLASSES,
+    {
+      // A selector cannot hold a slash inside its regular expression.
+      selector: `:matches(ImportExpression, TSImportType)[source.value=/${regex.replaceAll("/", "\\u002F")}/]`,
+      message,
+    },
+  ],
+});
+
 export default defineConfig(
   // Skills are mostly third-party copies, see .claude/skills/THIRD_PARTY.md.
   globalIgnores(["**/dist/**", ".venv/**", ".claude/**"]),
@@ -39,16 +60,7 @@ export default defineConfig(
       ],
       "dot-notation": "error",
       curly: ["error", "all"],
-      // Stateful helpers are factories; only errors are classes, as `instanceof` needs them.
-      "no-restricted-syntax": [
-        "error",
-        {
-          selector:
-            ":matches(ClassDeclaration, ClassExpression):not([superClass.name=/Error$/])",
-          message:
-            "Write a factory function that keeps its state in a plain object.",
-        },
-      ],
+      "no-restricted-syntax": ["error", NO_CLASSES],
       "simple-import-sort/imports": [
         "error",
         {
@@ -76,6 +88,23 @@ export default defineConfig(
         { blankLine: "always", prev: "*", next: ["return", "if"] },
       ],
     },
+  },
+  // Steiger checks the layers and slices of the web app. It does not see the packages, so the
+  // rules about analysis modules are here. They forbid every package of ours: a shared one that is
+  // not a module, such as an API client, has to be excepted by name.
+  {
+    files: ["apps/web/src/{pages,widgets,features,entities,shared}/**"],
+    rules: forbidImports(
+      "^@sample-hub/|(^|/)packages/|/@x/",
+      "The core does not import analysis modules, only src/app connects them. Slices do not use @x.",
+    ),
+  },
+  {
+    files: ["packages/**/*.{ts,tsx}"],
+    rules: forbidImports(
+      "^@sample-hub/|^([.][.]/)+(?![.][.]/|src/).+/src/",
+      "A module imports neither another module nor the application. They exchange results through the core.",
+    ),
   },
   // Complexity warns and does not fail.
   {

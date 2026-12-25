@@ -9,8 +9,8 @@ Tracks series of samples from weighing and synthesis to measurement: what is don
 - Run the code without containers: `docker compose up --wait db files`, then `pnpm dev:api` and `pnpm dev:web`, each in its own terminal
 - TypeScript types: `pnpm typecheck`
 - Production build of the web app: `pnpm build`
-- ESLint, file names, formatting and unused code: `pnpm lint`; `pnpm format` fixes the formatting
-- Python linter, formatter, types and tests: `pnpm check:py`. The tests need PostgreSQL 18: `docker compose up --wait db`
+- ESLint, file names, formatting, unused code and import boundaries of the web app: `pnpm lint`; `pnpm format` fixes the formatting
+- Python linter, formatter, import boundaries, types and tests: `pnpm check:py`. The tests need PostgreSQL 18: `docker compose up --wait db`
 
 There is no test for TypeScript and no CI yet. The pull request that adds a command, a skill or an agent also adds it to this file, and removes any rule here that a linter now checks.
 
