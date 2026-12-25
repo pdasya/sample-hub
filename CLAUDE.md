@@ -4,7 +4,8 @@ Tracks series of samples from weighing and synthesis to measurement: what is don
 
 ## Commands
 
-- First setup: see `README.md`
+- First setup: see `README.md`. In a cloud session of Claude Code run `sh scripts/setup-cloud.sh` before the first check, and again if the database does not answer
+- Every check at once: `pnpm check`. It needs the database
 - Run everything: `pnpm dev`, which needs Docker. In the background: `docker compose up --build --wait`, then `docker compose down`. Never add `--volumes`: it deletes the local data
 - Run the code without containers: `docker compose up --wait db files`, `pnpm db:migrate`, then `pnpm dev:api` and `pnpm dev:web`, each in its own terminal
 - Database migrations: `pnpm db:migrate` applies them to the local database. `pnpm dev` and `docker compose up` do it by themselves. Writing one: see the `database` skill
@@ -21,6 +22,7 @@ There is no test for TypeScript yet. The pull request that adds a command, a ski
 
 - `architecture`: where a new table, API route, screen, file reader or module goes, and the rules for attempts, shared synthesis and statuses. Load it before writing code in `apps` or `packages`.
 - `database`: tables, SQLAlchemy models, transactions and migrations. Load it before changing any of them.
+- `documentation`: which document changes together with which code, and how to write it. Load it before opening a pull request and before writing a document.
 - `testing`: what to test and how, on a real PostgreSQL. Load it before writing tests.
 - `feature-sliced-design`: whether code stays in its page or becomes a widget, feature or entity, and how slices are named and imported.
 - `vercel-react-best-practices`: React performance and hooks, for a Vite app.
@@ -28,12 +30,13 @@ There is no test for TypeScript yet. The pull request that adds a command, a ski
 - `shadcn`: components of the web app and the shadcn CLI, at a pinned version.
 - `vercel-composition-patterns`: React component APIs without piles of boolean props.
 
-All except `architecture` are third-party or adapted from third-party guides, see `.claude/skills/THIRD_PARTY.md`. Project rules win over them; `architecture` lists where FastAPI's advice does not apply.
+All except `architecture` and `documentation` are third-party or adapted from third-party guides, see `.claude/skills/THIRD_PARTY.md`. Project rules win over them; `architecture` lists where FastAPI's advice does not apply.
 
 ## Agents
 
 - `code-reviewer`, `python-reviewer`, `fastapi-reviewer`, `typescript-reviewer`, `react-reviewer`, `security-reviewer`: reviewers in `.claude/agents` that only read and report. Run them when asked, and only those that match the changed files.
-- They are adapted from a third party, see `.claude/THIRD_PARTY.md`.
+- `data-reviewer`: the same kind of reviewer for migrations, access rights, the event log and original files.
+- All except `data-reviewer` are adapted from a third party, see `.claude/THIRD_PARTY.md`.
 - Codex has its own roles in `.codex/agents`, described in `AGENTS.md`. It reads the skills through the link `.agents/skills`.
 
 ## Branches and pull requests
@@ -51,7 +54,7 @@ All except `architecture` are third-party or adapted from third-party guides, se
 ## Data and access
 
 - The API checks access on every request, for reading as well as for changing. Hiding a button in the web app is not a check.
-- Every change of data writes an event in the same database transaction: who, when, what, the old value and the new one.
+- Every change of data writes an event in the same database transaction: who, when, what, the old value and the new one. Only sign-in sessions and records of background jobs write none: they are not data of the group. Accounts, passwords, roles and access rights are.
 - An uploaded original file never changes and is never overwritten. A correction is a new file, and anything calculated from a file is stored separately.
 - Preserve source values and units. Record conversions and exclusions, and never alter a measurement silently.
 

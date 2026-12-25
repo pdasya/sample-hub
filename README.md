@@ -5,16 +5,17 @@ Sample Hub tracks series of samples from weighing and synthesis to measurement: 
 The project has just started: the web app, the API, the database and the file store run, but there is nothing to use yet. The [Roadmap](https://github.com/pdasya/sample-hub/issues/157) lists the tasks.
 
 - [Architecture and stack](docs/architecture.md)
+- [Database](docs/database.md)
 - [Decision: core and analysis modules](docs/decisions/core-and-modules.md)
 
 ## Repository
 
-| Folder     | Purpose                          |
-| ---------- | -------------------------------- |
-| `apps/web` | web app: React, TypeScript, Vite |
-| `apps/api` | HTTP API: Python, FastAPI        |
-| `packages` | shared code and analysis modules |
-| `docs`     | architecture and decisions       |
+| Folder     | Purpose                           |
+| ---------- | --------------------------------- |
+| `apps/web` | web app: React, TypeScript, Vite  |
+| `apps/api` | HTTP API: Python, FastAPI         |
+| `packages` | shared code and analysis modules  |
+| `docs`     | architecture, database, decisions |
 
 ## Setup
 
@@ -34,6 +35,26 @@ sh scripts/setup-claude.sh
 ```
 
 Codex reads `AGENTS.md`, its roles in `.codex/agents` and the same skills as Claude Code. It loads the roles only if you trust the project when it asks, and only in a chat started after that. To see them without starting a model, run `codex debug prompt-input` in the repository.
+
+### Claude Code
+
+[`.claude/settings.json`](.claude/settings.json) turns on two plugins that show Claude type errors right after an edit. Each person installs them and their language servers once:
+
+```sh
+claude plugin install pyright-lsp@claude-plugins-official --scope project
+claude plugin install typescript-lsp@claude-plugins-official --scope project
+npm install -g pyright typescript-language-server
+```
+
+Cloud sessions [do not start language servers](https://code.claude.com/docs/en/plugins/code-intelligence). There Claude checks the types with `pnpm typecheck` and mypy.
+
+A new cloud session prepares itself with one command, which `CLAUDE.md` tells Claude to run. It switches to Node.js 24, installs the dependencies, and starts Docker and PostgreSQL:
+
+```sh
+sh scripts/setup-cloud.sh
+```
+
+The containers of the web app and the API are not built there: the image builds cannot reach the network through the proxy of the session. The Containers job on GitHub checks them.
 
 ## Run
 
@@ -65,6 +86,15 @@ pnpm dev:web
 ```
 
 The API then uses port 8000 and reads its settings from `apps/api/local.env`.
+
+## Check everything
+
+```sh
+docker compose up --wait db
+pnpm check
+```
+
+It runs all checks of the two sections below and the production build of the web app.
 
 ## Check the TypeScript code
 
