@@ -1,3 +1,6 @@
 pnpm-lock.yaml
 # Mostly third-party copies, see THIRD_PARTY.md there
 .claude/skills/
+# Written by `pnpm api:generate`
+apps/api/openapi.json
+apps/web/src/shared/api/schema.d.ts
