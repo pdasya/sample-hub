@@ -58,5 +58,5 @@ All except `architecture` are third-party or adapted from third-party guides, se
 ## Code rules linters cannot check
 
 - Make units explicit: in the name when the unit is fixed, for example `temperature_k`, or stored next to the value when the quantity is data.
-- Keep every visible string of the web app in the strings of the slice that shows it (`config/strings.ts`), or in `shared/config` when several slices share it; never inline.
+- Keep every visible string of the web app in the strings of the slice that shows it (`config/strings.ts`), or in `shared/config` when several slices share it; never inline. Wrap the texts in `localized()`, so that another language is one more file next to them.
 - Write a comment only for what the code cannot say: units, formulas and their sources, a non-obvious why, privacy and safety invariants. No restated names, history or task codes. Docstrings that become OpenAPI descriptions stay.
