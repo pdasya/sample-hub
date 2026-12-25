@@ -1,0 +1,15 @@
+{
+  "name": "sample-hub",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": ">=24.18"
+  },
+  "scripts": {
+    "dev:web": "pnpm --filter @sample-hub/web run dev",
+    "dev:api": "uv run uvicorn sample_hub_api.app.main:create_app --factory --reload --reload-dir apps/api/src --port 8000",
+    "build": "pnpm -r --if-present run build",
+    "typecheck": "pnpm -r --if-present run typecheck"
+  }
+}
