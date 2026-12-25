@@ -1,5 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -15,6 +16,7 @@ import {
   ApiErrorCode,
   createQueryClient,
   type Schema,
+  sessionQuery,
 } from "@/shared/api";
 import { PATHS, SHARED_STRINGS } from "@/shared/config";
 
@@ -236,6 +238,14 @@ test("a wrong address or an empty password is not sent", async () => {
   expect(server.received).toEqual([]);
 });
 
+test("an address longer than the API accepts is not sent", async () => {
+  await open(PATHS.signIn);
+  await signIn(`${"a".repeat(255 - "@example.com".length)}@example.com`);
+
+  expect(screen.getByText(SIGN_IN_STRINGS.emailInvalid)).toBeTruthy();
+  expect(server.received).toEqual([]);
+});
+
 test("what was typed survives a later check of the session", async () => {
   const queryClient = await open(PATHS.signIn);
   fireEvent.change(await emailField(), { target: { value: PERSON.email } });
@@ -277,6 +287,36 @@ test("a person who signs in in another tab gets nothing that was loaded for anot
   await screen.findByText(OTHER_PERSON.name);
 
   expect(queryClient.getQueryData(["/api/samples"])).toBeUndefined();
+});
+
+test("signing out in another tab drops what was loaded, also when the server is then lost", async () => {
+  server.isSignedIn = true;
+  const queryClient = await open("/series");
+  await screen.findByText(PERSON.name);
+  queryClient.setQueryData(["/api/samples"], ["INVENTED-01"]);
+
+  server.isSignedIn = false;
+  await queryClient.invalidateQueries({ queryKey: ["/api/session"] });
+  await emailField();
+  expect(queryClient.getQueryData(["/api/samples"])).toBeUndefined();
+
+  server.isReachable = false;
+  await queryClient.invalidateQueries({ queryKey: ["/api/session"] });
+  await act(() => router.navigate("/series"));
+  expect(screen.queryByText(PERSON.name)).toBeNull();
+  expect(
+    screen.queryByRole("heading", { name: APP_STRINGS.screens.series }),
+  ).toBeNull();
+});
+
+test("the first check of the session leaves alone what a public page loads", async () => {
+  server.isSignedIn = true;
+  const queryClient = createQueryClient();
+  queryClient.setQueryData(["/api/invitation"], "INVENTED");
+
+  await queryClient.fetchQuery(sessionQuery);
+
+  expect(queryClient.getQueryData(["/api/invitation"])).toBe("INVENTED");
 });
 
 test("the focus follows into the sign-in screen and into the page after it", async () => {

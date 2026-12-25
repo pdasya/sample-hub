@@ -39,7 +39,7 @@ No real data is uploaded until the university's rules on keeping it in the cloud
 - **A code, not only a status.** A 409 can mean that someone else changed the record or that a name is taken, and these need different texts.
 - **Queries are repeated once,** and only if the connection was lost or the server is unavailable for a moment.
 - **A session that ends while a screen is open** leads to the sign-in screen as soon as something is loaded, and back to the same address afterwards. A change that is refused for this reason stays on its screen, and the person signs in in another tab. Coming back without having signed in still opens the sign-in screen, and unsaved input is lost. No screen has such input yet; the first one that does has to solve this.
-- **When another person signs in, everything the web app has loaded is dropped,** also if they did so in another tab, because they may have other rights. Signing out drops it too.
+- **When a person signs out or another one signs in, everything the web app has loaded is dropped,** also if it happened in another tab, because the next person may have other rights.
 - **A change is never repeated by itself,** also not when the connection comes back: it may have been saved although the answer was lost. The person is told to check.
 
 ### Database access
@@ -52,7 +52,7 @@ Decided on 2026-12-25: the API uses SQLAlchemy asynchronously (`AsyncSession`), 
 
 ### Accounts and sign-in
 
-- **Anyone can sign up, but an account alone opens no shared data.** A person joins a workspace only by invitation. Signing up and invitations ([#30](https://github.com/pdasya/sample-hub/issues/30)) are not built yet.
+- **Anyone can sign up, but an account alone opens no shared data.** A person joins a workspace only by invitation. Not built yet: signing up ([#193](https://github.com/pdasya/sample-hub/issues/193), [#194](https://github.com/pdasya/sample-hub/issues/194)) and invitations ([#30](https://github.com/pdasya/sample-hub/issues/30)).
 - **The account is separate from the way of signing in.** `accounts` holds the person's name and email address, and `account_passwords` the hash of the password. Another way, such as a university sign-in, is one more table that points at the account, so no account has to be moved or changed.
 - **An email address is unique regardless of letter case**, through a unique index on `lower(email)`. It is stored as typed, and only visible ASCII characters are accepted, so that invisible characters or lookalikes from other alphabets cannot make a second address that looks the same.
 - **Passwords:** Argon2id from `argon2-cffi`, with 64 MiB of memory (the second recommended option of RFC 9106). The API and the database refuse a value that does not start like an Argon2id hash, `$argon2id$`.
