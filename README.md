@@ -70,7 +70,7 @@ This starts the web app, the API, PostgreSQL and the file store in Docker, bring
 
 If another project uses port 5173, choose a different one: `SAMPLE_HUB_PORT=5174 pnpm dev`. PostgreSQL uses port 5432 and the file store 8333. All ports are open only to your own computer.
 
-Nobody can sign up yet: accounts will come with [invitations](https://github.com/pdasya/sample-hub/issues/30). While the application runs, this adds an invented person to the local database, who signs in with `person@example.com` and `invented-password`:
+Signing up is not built yet. While the application runs, this adds an invented person to the local database, who signs in with `person@example.com` and `invented-password`:
 
 ```sh
 docker compose exec -T db psql --username sample_hub < scripts/add-local-account.sql

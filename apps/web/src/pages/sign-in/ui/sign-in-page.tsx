@@ -68,9 +68,6 @@ export const SignInPage = () => {
           {/* Not `isPending`: it is true again during every later check, and the form would lose
               what was typed. */}
           {isFetched ? <SignInForm /> : <LoadingState />}
-          <p className="m-0 text-center text-(--color-zinc-600)">
-            {SIGN_IN_STRINGS.noAccount}
-          </p>
         </div>
       </main>
     </div>

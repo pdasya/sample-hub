@@ -14,7 +14,7 @@ erDiagram
     accounts ||--o{ account_sessions : "is signed in through"
 ```
 
-Nothing creates accounts yet: that comes with the invitations, [#30](https://github.com/pdasya/sample-hub/issues/30). `sign_in_attempts` is not in the diagram because it refers to no other table. The reasons for this structure are in ["Accounts and sign-in"](architecture.md#accounts-and-sign-in).
+Nothing creates accounts yet, because signing up is not built. `sign_in_attempts` is not in the diagram because it refers to no other table. The reasons for this structure are in ["Accounts and sign-in"](architecture.md#accounts-and-sign-in).
 
 ### `accounts`
 

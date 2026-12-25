@@ -11,7 +11,6 @@ export const SIGN_IN_STRINGS = localized({
     passwordMissing: "Enter your password",
     submit: "Sign in",
     submitting: "Signing in…",
-    noAccount: "No account yet? You can join only by invitation.",
     about: {
       label: "About",
       slogan: "Every sample, every step, in one place.",
