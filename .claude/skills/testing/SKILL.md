@@ -1,11 +1,11 @@
 ---
 name: testing
-description: How Sample Hub tests the API, the database and the analysis packages with pytest on a real PostgreSQL. Use when writing or changing tests, fixtures or factories, when a new route, service, constraint, migration or file reader needs tests, or when a test is flaky or passes on its own and fails in the suite.
+description: How Sample Hub tests the API, the database and the analysis packages with pytest on a real PostgreSQL, and the web app with Vitest. Use when writing or changing tests, fixtures or factories, when a new route, service, constraint, migration, file reader or component needs tests, or when a test is flaky or passes on its own and fails in the suite.
 ---
 
 # Testing
 
-Adapted from an open guide, see `../THIRD_PARTY.md`. The API is tested with `uv run pytest`, and `pnpm check:py` runs it together with the linter and mypy, which checks the tests too. The fixtures are in `apps/api/tests/conftest.py`. The factories are in `apps/api/tests/factories.py`. The names in the examples of the reference are invented. Tests of the web app have no runner yet. Take the tools of seeband-web when their task comes, and do not add others on your own.
+Adapted from an open guide, see `../THIRD_PARTY.md`. The API is tested with `uv run pytest`, and `pnpm check:py` runs it together with the linter and mypy, which checks the tests too. The fixtures are in `apps/api/tests/conftest.py`. The factories are in `apps/api/tests/factories.py`. The names in the examples of the reference are invented. The web app has its own section [below](#web-app).
 
 Fixtures, factories and full examples: [references/api-tests.md](references/api-tests.md).
 
@@ -45,6 +45,14 @@ One test goes through all routes of the application and fails on a route without
 - **Lists:** the number of SQL statements is the same for 2 samples and for 20.
 - **File reader:** a valid file, a truncated one, a wrong encoding, a decimal comma, missing columns. It refuses what it does not recognise and returns no partial table.
 
+## Web app
+
+`pnpm test` runs Vitest with Testing Library in jsdom, as in seeband-web. Do not add other tools on your own.
+
+- **Next to the code:** `screen-states.test.tsx` beside `screen-states.tsx`. Import from `vitest`: there are no globals, so each file with `render` has `afterEach(cleanup)`.
+- **Find elements as a person does:** by role and name, not by class or test id. Take the expected text from the strings of the slice, not from a copy.
+- **jsdom draws nothing.** Layout, colours, focus rings and overflow are checked in a browser. A browser function it lacks, such as `matchMedia`, is stubbed in the test that needs it.
+
 ## Numbers
 
 - Compare with `pytest.approx` and a stated `rel` or `abs`, chosen from the precision of the data. Never `==` for calculated values, never a tolerance raised until the test passes.
@@ -64,4 +72,4 @@ The repository is public. Samples, files and values are invented and say so: `IN
 
 ## Names and places
 
-Tests mirror the code: `apps/api/tests/domains/<domain>/test_<module>.py`, for a package `packages/<module>/tests`. The name says what is expected: `test_viewer_cannot_rename_sample`, not `test_rename_2`.
+Tests mirror the code: `apps/api/tests/domains/<domain>/test_<module>.py`, for a package `packages/<module>/tests`. Tests of the web app are next to their code. The name says what is expected: `test_viewer_cannot_rename_sample`, not `test_rename_2`.

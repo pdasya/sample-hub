@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 
-import { PATHS } from "@/shared/config";
+import { PATHS, SHARED_STRINGS } from "@/shared/config";
 import { Button } from "@/shared/ui/button";
 import { PageHeading } from "@/shared/ui/layout";
 
@@ -13,7 +13,7 @@ export const NotFoundPage = () => (
       subtitle={NOT_FOUND_STRINGS.explanation}
     />
     <Button asChild variant="outline">
-      <Link to={PATHS.home}>{NOT_FOUND_STRINGS.goHome}</Link>
+      <Link to={PATHS.home}>{SHARED_STRINGS.goHome}</Link>
     </Button>
   </div>
 );
