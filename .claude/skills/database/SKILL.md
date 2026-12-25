@@ -9,7 +9,7 @@ description: How Sample Hub writes PostgreSQL tables, SQLAlchemy models, queries
 
 The session is asynchronous, with the `psycopg` 3 driver, see "Database access" in `docs/architecture.md`.
 
-The engine is in `shared/db/engine.py`, `Base` in `shared/db/base.py`, the first tables in `shared/db/accounts.py` and `shared/db/events.py`, and the migrations in `apps/api/migrations`. A new module with tables is also imported in `shared/db/tables.py`. The dependency that gives a route its session does not exist yet; the one in [references/services.md](references/services.md) is _proposed_.
+The engine is in `shared/db/engine.py`, `Base` in `shared/db/base.py`, the first tables in `shared/db/accounts.py` and `shared/db/events.py`, and the migrations in `apps/api/migrations`. A new module with tables is also imported in `shared/db/tables.py`. A route gets its session as `session: DatabaseSession` from `shared/http/session.py`.
 
 | Task                                              | Read                                                 |
 | ------------------------------------------------- | ---------------------------------------------------- |

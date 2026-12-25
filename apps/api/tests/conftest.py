@@ -22,6 +22,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from sample_hub_api.app.main import create_app
+from sample_hub_api.shared.http.session import get_session
+from sample_hub_api.shared.http.sign_in import SessionCookie, get_session_cookie
 
 DEFAULT_SERVER_URL = "postgresql+psycopg://sample_hub:sample_hub@localhost:5432/sample_hub"
 POSTGRES_MAJOR = 18
@@ -115,6 +117,9 @@ def app() -> FastAPI:
 
 
 @pytest.fixture
-async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+async def client(app: FastAPI, session: AsyncSession) -> AsyncIterator[AsyncClient]:
+    app.dependency_overrides[get_session] = lambda: session
+    app.dependency_overrides[get_session_cookie] = lambda: SessionCookie(is_secure=True)
+    # Over HTTPS, or the client would not send the Secure cookie back.
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="https://test") as client:
         yield client

@@ -2,40 +2,9 @@
 
 ## Session
 
-```python
-# shared/db/session.py
-from sqlalchemy.ext.asyncio import (
-    AsyncEngine,
-    AsyncSession,
-    async_sessionmaker,
-    create_async_engine,
-)
+`get_session` in `shared/http/session.py` opens one for each request, and closing it rolls back whatever was not committed. A route takes it as `session: DatabaseSession`.
 
-
-def create_engine(database_url: str) -> AsyncEngine:
-    """`database_url` starts with `postgresql+psycopg://`."""
-    return create_async_engine(database_url, pool_pre_ping=True)
-
-
-def create_sessionmaker(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
-    # With the default, reading an attribute after commit() queries again and fails under async.
-    return async_sessionmaker(engine, expire_on_commit=False)
-```
-
-```python
-# shared/http/session.py
-from collections.abc import AsyncIterator
-
-from fastapi import Request
-from sqlalchemy.ext.asyncio import AsyncSession
-
-
-async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
-    async with request.app.state.sessions() as session:
-        yield session  # closing rolls back whatever was not committed
-```
-
-- `create_app()` builds the engine and `app.state.sessions` in the lifespan and closes the engine there. No engine at import time.
+- The lifespan in `app/main.py` opens the engine and `app.state.sessions`, and closes the engine. No engine at import time.
 - The dependency is apart from `shared/db`, because a `worker.py` uses the database but must not import FastAPI.
 - One session belongs to one request and one task. Never run two queries of one `AsyncSession` in `asyncio.gather`.
 - Parsing a file or a fit does not run inside `async def`: it blocks every other request.

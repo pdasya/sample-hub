@@ -13,6 +13,9 @@ from sqlalchemy.types import TypeDecorator
 
 from sample_hub_api.shared.db.base import Base, TimestampMixin
 
+EMAIL_MAX_LENGTH = 254
+EMAIL_PATTERN = "^[!-?A-~]+@[!-?A-~]+$"
+
 
 class Account(TimestampMixin, Base):
     __tablename__ = "accounts"
@@ -25,7 +28,7 @@ class Account(TimestampMixin, Base):
         # Visible ASCII only: with an invisible or lookalike character, two addresses that look the
         # same could each have an account. 254 is the longest address that mail can be sent to.
         CheckConstraint(
-            r"char_length(email) <= 254 AND email ~ '^[!-?A-~]+@[!-?A-~]+$'",
+            f"char_length(email) <= {EMAIL_MAX_LENGTH} AND email ~ '{EMAIL_PATTERN}'",
             name="email",
         ),
     )
@@ -84,3 +87,23 @@ class AccountSession(Base):
     token_hash: Mapped[bytes]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     expires_at: Mapped[datetime]
+
+
+class SignInAttempts(Base):
+    """How often someone tried to sign in with one address since the last success.
+
+    Addresses without an account are counted too, or the limit would show which ones have one.
+    """
+
+    __tablename__ = "sign_in_attempts"
+    __table_args__ = (
+        UniqueConstraint("email_hash"),
+        CheckConstraint("octet_length(email_hash) = 32", name="email_hash"),
+        CheckConstraint("attempts > 0", name="attempts"),
+    )
+
+    # SHA-256 of the address in lower case. Strangers and typing errors end up here as well, and
+    # their addresses are nobody's business.
+    email_hash: Mapped[bytes]
+    attempts: Mapped[int]
+    resets_at: Mapped[datetime]

@@ -12,14 +12,10 @@ They are in `apps/api/tests/conftest.py`:
 | `database_url` | The same database, signed in with the rights of the API                                    |
 | `session`      | An `AsyncSession` in a transaction that is rolled back, also after `commit()` in a service |
 | `app`          | A new application                                                                          |
-| `client`       | An `httpx2.AsyncClient` that calls `app` without a network                                 |
+| `client`       | An `httpx2.AsyncClient` that calls `app` without a network, on the database of `session`   |
 
 - `TEST_DATABASE_URL` names a PostgreSQL 18 server and a superuser. The database named in it is never changed, so it can be the server of `pnpm dev:api`.
-- The task that adds the session dependency overrides it in `client` with `session`:
-
-```python
-app.dependency_overrides[get_session] = lambda: session
-```
+- To send requests as a signed-in person, create one with `make_account_with_password()` and post its address and `PASSWORD` to `/api/session`. The client keeps the cookie.
 
 - `ASGITransport` does not run the lifespan of the application. What the lifespan creates is replaced through `dependency_overrides`.
 - The session of the test and of the route is the same object, so a changed row can be stale in it. Read it back with `await session.refresh(row)`, or select the column.
@@ -156,6 +152,7 @@ PUBLIC = {
     ("GET", "/docs/oauth2-redirect"),
     ("GET", "/api/openapi.json"),
     ("POST", "/api/session"),
+    ("DELETE", "/api/session"),
 }
 
 

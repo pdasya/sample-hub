@@ -14,7 +14,7 @@ erDiagram
     accounts ||--o{ account_sessions : "is signed in through"
 ```
 
-Nothing creates or checks accounts and sessions yet: sign-in comes with [#26](https://github.com/pdasya/sample-hub/issues/26). The reasons for this structure are in ["Accounts and sign-in"](architecture.md#accounts-and-sign-in).
+Nothing creates accounts yet: that comes with the invitations, [#30](https://github.com/pdasya/sample-hub/issues/30). `sign_in_attempts` is not in the diagram because it refers to no other table. The reasons for this structure are in ["Accounts and sign-in"](architecture.md#accounts-and-sign-in).
 
 ### `accounts`
 
@@ -30,10 +30,18 @@ The password of an account, at most one. An account that signs in another way ha
 
 ### `account_sessions`
 
-One row is one signed-in browser. A session ends when its row is deleted or when it expires. Deleting the account deletes all its sessions.
+One row is one signed-in browser. A session ends when its row is deleted or when it expires. Deleting the account deletes all its sessions. Expired rows are deleted when someone signs in.
 
 - `token_hash` is the SHA-256 hash of the token that the browser gets. The token itself is not stored.
 - `expires_at` is the moment from which the session is no longer valid.
+
+### `sign_in_attempts`
+
+One row counts the attempts to sign in with one address, whether it has an account or not. It is deleted when that address signs in, or when anyone signs in after `resets_at`.
+
+- `email_hash` is the SHA-256 hash of the address in lower case. The address itself is not stored, because it may belong to a stranger.
+- `attempts` stops at the limit: refused attempts are not counted.
+- `resets_at` is the moment from which the count starts anew. Attempts do not move it.
 
 ## Event log
 

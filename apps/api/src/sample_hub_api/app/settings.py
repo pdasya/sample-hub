@@ -11,6 +11,9 @@ class Settings(BaseSettings):
 
     database_url: SecretStr
 
+    # False only where the browser has no HTTPS: Safari refuses a Secure cookie on http://localhost.
+    session_cookie_secure: bool = True
+
     s3_endpoint_url: str
     s3_region: str
     s3_bucket: str

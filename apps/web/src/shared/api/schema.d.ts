@@ -24,10 +24,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Current Account
+         * @description Says who is signed in. Without a session: 401 with `not_signed_in`.
+         */
+        get: operations["get_current_account"];
+        put?: never;
+        /**
+         * Sign In
+         * @description Starts a session and sets its cookie.
+         *
+         *     A wrong address and a wrong password get the same answer, 401 with `wrong_credentials`. After
+         *     10 failed attempts with one address within 15 minutes, the answer is 429 with
+         *     `too_many_attempts`, also for the right password and for an address without an account.
+         */
+        post: operations["sign_in"];
+        /**
+         * Sign Out
+         * @description Ends the session of this browser. The answer is the same if it has already ended.
+         */
+        delete: operations["sign_out"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Credentials */
+        Credentials: {
+            /** Email */
+            email: string;
+            /**
+             * Password
+             * Format: password
+             */
+            password: string;
+        };
+        /**
+         * CurrentAccount
+         * @description The person who is signed in.
+         */
+        CurrentAccount: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Email */
+            email: string;
+        };
         /**
          * ErrorDetail
          * @description One problem in a request. `location` is the path to it, such as `["body", "label"]`.
@@ -44,6 +101,9 @@ export interface components {
          * ErrorResponse
          * @description The web app chooses its text by `code`. `message` is English text for developers.
          *
+         *     - `not_signed_in`: the request needs a session, and there is none or it has ended.
+         *     - `wrong_credentials`: the address or the password is wrong. It is not said which.
+         *     - `too_many_attempts`: refused for now. The header `Retry-After` says for how many seconds.
          *     - `forbidden`: the record is visible, but this person may not change it.
          *     - `not_found`: the record does not exist, or this person may not see it.
          *     - `edit_conflict`: someone else changed the record after it was loaded.
@@ -54,7 +114,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "forbidden" | "not_found" | "edit_conflict" | "validation_error" | "http_error" | "internal_error";
+            code: "not_signed_in" | "wrong_credentials" | "too_many_attempts" | "forbidden" | "not_found" | "edit_conflict" | "validation_error" | "http_error" | "internal_error";
             /** Message */
             message: string;
             /** Details */
@@ -117,6 +177,95 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Readiness"];
                 };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_current_account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentAccount"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sign_in: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Credentials"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentAccount"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sign_out: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Any error */
             default: {

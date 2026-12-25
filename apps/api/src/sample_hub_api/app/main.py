@@ -8,9 +8,11 @@ from fastapi.routing import APIRoute
 
 from sample_hub_api.app.settings import Settings
 from sample_hub_api.domains.health.router import router as health_router
-from sample_hub_api.shared.db.engine import open_engine
+from sample_hub_api.domains.sign_in.router import router as sign_in_router
+from sample_hub_api.shared.db.engine import create_sessionmaker, open_engine
 from sample_hub_api.shared.errors import ERROR_RESPONSES, add_error_handlers
 from sample_hub_api.shared.files.store import open_file_store
+from sample_hub_api.shared.http.sign_in import SessionCookie
 
 OPENAPI_PATH = "/api/openapi.json"
 DOCS_PATH = "/api/docs"
@@ -31,6 +33,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         ) as file_store,
     ):
         app.state.engine = engine
+        app.state.sessions = create_sessionmaker(engine)
+        app.state.session_cookie = SessionCookie(is_secure=settings.session_cookie_secure)
         app.state.file_store = file_store
         yield
 
@@ -53,4 +57,5 @@ def create_app() -> FastAPI:
     )
     add_error_handlers(app)
     app.include_router(health_router, prefix="/api")
+    app.include_router(sign_in_router, prefix="/api")
     return app

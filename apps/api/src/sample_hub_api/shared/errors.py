@@ -12,6 +12,9 @@ from starlette.exceptions import HTTPException
 from sample_hub_api.shared.schemas import ResponseModel
 
 ErrorCode = Literal[
+    "not_signed_in",
+    "wrong_credentials",
+    "too_many_attempts",
     "forbidden",
     "not_found",
     "edit_conflict",
@@ -32,6 +35,9 @@ class ErrorDetail(ResponseModel):
 class ErrorResponse(ResponseModel):
     """The web app chooses its text by `code`. `message` is English text for developers.
 
+    - `not_signed_in`: the request needs a session, and there is none or it has ended.
+    - `wrong_credentials`: the address or the password is wrong. It is not said which.
+    - `too_many_attempts`: refused for now. The header `Retry-After` says for how many seconds.
     - `forbidden`: the record is visible, but this person may not change it.
     - `not_found`: the record does not exist, or this person may not see it.
     - `edit_conflict`: someone else changed the record after it was loaded.
@@ -49,6 +55,7 @@ ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
 }
 
 _CODES: dict[int, ErrorCode] = {
+    HTTPStatus.UNAUTHORIZED: "not_signed_in",
     HTTPStatus.FORBIDDEN: "forbidden",
     HTTPStatus.NOT_FOUND: "not_found",
 }
@@ -57,11 +64,19 @@ _CODES: dict[int, ErrorCode] = {
 class ApiError(Exception):
     """An error that a route reports with its own code, such as 409 with `edit_conflict`."""
 
-    def __init__(self, status_code: int, code: ErrorCode, message: str) -> None:
+    def __init__(
+        self,
+        status_code: int,
+        code: ErrorCode,
+        message: str,
+        *,
+        headers: dict[str, str] | None = None,
+    ) -> None:
         super().__init__(message)
         self.status_code = status_code
         self.code: ErrorCode = code
         self.message = message
+        self.headers = headers
 
 
 def _error_response(
@@ -77,7 +92,7 @@ def _error_response(
 
 def _handle_api_error(_: Request, error: Exception) -> JSONResponse:
     assert isinstance(error, ApiError)
-    return _error_response(error.status_code, error.code, error.message)
+    return _error_response(error.status_code, error.code, error.message, headers=error.headers)
 
 
 def _handle_http_exception(_: Request, error: Exception) -> Response:

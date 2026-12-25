@@ -5,7 +5,12 @@ from contextlib import asynccontextmanager
 
 from fastapi import Request
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 
 
 @asynccontextmanager
@@ -19,6 +24,11 @@ async def open_engine(database_url: str) -> AsyncIterator[AsyncEngine]:
         yield engine
     finally:
         await engine.dispose()
+
+
+def create_sessionmaker(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
+    # With the default, reading an attribute after commit() queries again and fails under async.
+    return async_sessionmaker(engine, expire_on_commit=False)
 
 
 def get_engine(request: Request) -> AsyncEngine:
