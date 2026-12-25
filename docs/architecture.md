@@ -2,31 +2,9 @@
 
 Status: architecture and stack accepted on 2026-12-25.
 
-## Decision
+## Core and modules
 
-Sample Hub is one application with a small core. Analysis tools such as SeeBand, Thermal and XRD are modules: versioned Python and npm packages, connected when the application is built.
-
-### Core
-
-The core owns samples, pieces, steps, files, access rights and results. It knows nothing about band models or diffraction.
-
-### Modules
-
-A module declares which data it accepts, calculates, and returns a result. It may also bring its own panel for the interface.
-
-- **Modules never call or import each other.** They exchange results through the core. For example, Thermal needs the electronic thermal conductivity from SeeBand and the density from XRD, and reads both as stored results.
-- **The core does not import modules.** The application's entry point connects them.
-- **Long calculations run in a separate process**, so that they do not block the API.
-- **A separate service is an exception**, for a module with heavy or conflicting dependencies.
-
-### Alternatives considered
-
-| Option                     | Why not now                                                                                                      |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Plugins loaded at run time | Useful when other groups write and install modules. Needs a stable public API and isolation of third-party code. |
-| A service for each module  | Adds network calls, API versions and deployments that one group does not need.                                   |
-
-The cost of the decision: adding or updating a module needs a new build and deployment.
+Sample Hub is one application with a small core. Analysis tools such as SeeBand, Thermal and XRD are packages connected when the application is built. The [decision record](decisions/core-and-modules.md) says what belongs to the core and what to a module, how modules exchange results, and why.
 
 ## What the first version must contain
 
@@ -34,10 +12,6 @@ The cost of the decision: adding or updating a module needs a new build and depl
 - Original files never change, and each has a checksum.
 - Step types and quantities with their units are data in the database, not code.
 - A linter checks the import boundaries between the core and modules.
-
-When the first module arrives, each result also stores the module's version, its parameters and links to its inputs. An outdated result can then be recognised.
-
-Not now: a module registry, an SDK, microservices. The module contract will be derived from two real modules, SeeBand and Thermal.
 
 ## Stack
 

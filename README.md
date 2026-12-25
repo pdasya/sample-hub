@@ -5,6 +5,7 @@ Sample Hub tracks series of samples from weighing and synthesis to measurement: 
 The project has just started: the web app, the API, the database and the file store run, but there is nothing to use yet. The [Roadmap](https://github.com/pdasya/sample-hub/issues/157) lists the tasks.
 
 - [Architecture and stack](docs/architecture.md)
+- [Decision: core and analysis modules](docs/decisions/core-and-modules.md)
 
 ## Repository
 
@@ -137,6 +138,10 @@ Every pull request runs three jobs, defined in [`ci.yml`](.github/workflows/ci.y
 - **Containers:** builds and starts the whole stack, then asks the web app and `/api/ready`
 
 Actions are pinned to a commit, with the version in a comment.
+
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) describes how a task becomes a pull request.
 
 ## License
 
