@@ -229,7 +229,9 @@ async def test_old_sign_up_is_gone_and_later_deleted(
     client: AsyncClient, session: AsyncSession, outbox: Outbox, start: StartSignUp
 ) -> None:
     started = await start()
-    await session.execute(update(SignUp).values(created_at=func.now() - SIGN_UP_LIFETIME))
+    await session.execute(
+        update(SignUp).values(created_at=func.now() - SIGN_UP_LIFETIME, code_expires_at=func.now())
+    )
 
     for sign_up_id in (started.json()["id"], uuid4()):
         refused = await client.post(f"/api/sign-ups/{sign_up_id}/code")
@@ -318,7 +320,19 @@ async def test_malformed_sign_up_is_refused(
     assert await number_of(session, SignUp) == 0
 
 
-@pytest.mark.parametrize("password", ["Fourteen-Chars", "Person1@Example.com"])
+@pytest.mark.parametrize(
+    "password",
+    [
+        "Fourteen-Chars",
+        "e\u0301" * 8,  # Counts as 8 characters: letter and accent are one.
+        "Person1@Example.com",
+        "aaaaaaaaaaaaaaa",
+        "PasswordPassword",
+        "123456789012345",
+        "zyxwvutsrqponml",
+        "qwertyuiopasdfgh",
+    ],
+)
 async def test_weak_password_is_named_as_the_problem(start: StartSignUp, password: str) -> None:
     response = await start("person1@example.com", password=password)
 

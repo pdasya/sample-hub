@@ -495,7 +495,7 @@
           "password"
         ],
         "title": "SignUpRequest",
-        "description": "The password has at least 15 characters of any kind and is not the email address. Otherwise\n`details` has the code `weak_password`."
+        "description": "The password has at least 15 characters of any kind. It is not the email address, one part\nrepeated, such as `passwordpassword`, or a sequence, such as `123456789012345`. Otherwise\n`details` has the code `weak_password`."
       },
       "SignUpStarted": {
         "properties": {

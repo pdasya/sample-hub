@@ -16,7 +16,8 @@ from fastapi import Request
 _logger = logging.getLogger(__name__)
 
 _TIMEOUT_S = 10
-# Docker stops a container after 10 s, and the database is closed after the mailer.
+# Docker stops a container after 10 s, and the database is closed after the mailer. The process
+# itself can take longer: a thread that is already sending cannot be stopped.
 _FINISH_TIMEOUT_S = 5
 
 
@@ -25,6 +26,12 @@ class Email:
     to: str
     subject: str
     text: str
+
+
+def _smtp_status(error: Exception) -> object:
+    if isinstance(error, smtplib.SMTPRecipientsRefused):
+        return [code for code, _ in error.recipients.values()]
+    return getattr(error, "smtp_code", None)
 
 
 class Mailer:
@@ -77,7 +84,7 @@ class Mailer:
             _logger.error(
                 "An email was not sent: %s, SMTP status %s",
                 type(error).__name__,
-                getattr(error, "smtp_code", None),
+                _smtp_status(error),
             )
 
     def _send(self, email: Email) -> None:

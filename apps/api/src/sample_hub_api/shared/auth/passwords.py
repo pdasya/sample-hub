@@ -16,7 +16,7 @@ _free_hashers = asyncio.Semaphore(4)
 
 def hash_password(password: str) -> str:
     """Slow on purpose, so `async def` uses `hash_in_thread`."""
-    return _hasher.hash(_normalize(password))
+    return _hasher.hash(normalize_password(password))
 
 
 async def hash_in_thread(password: str) -> str:
@@ -35,11 +35,11 @@ def _matches(password: str, password_hash: str | None) -> bool:
         hash_password(password)
         return False
     try:
-        return _hasher.verify(password_hash, _normalize(password))
+        return _hasher.verify(password_hash, normalize_password(password))
     except VerifyMismatchError:
         return False
 
 
-def _normalize(password: str) -> str:
+def normalize_password(password: str) -> str:
     # Devices send "é" as one character or as two.
     return unicodedata.normalize("NFC", password)

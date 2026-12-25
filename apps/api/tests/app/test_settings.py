@@ -47,7 +47,8 @@ def test_error_about_a_missing_setting_shows_no_passwords(monkeypatch: pytest.Mo
 def test_half_a_login_to_the_mail_server_is_refused(
     monkeypatch: pytest.MonkeyPatch, name: str
 ) -> None:
-    monkeypatch.setenv(f"SAMPLE_HUB_{name}", "invented-secret")
+    for each in ("SMTP_USERNAME", "SMTP_PASSWORD"):
+        monkeypatch.setenv(f"SAMPLE_HUB_{each}", "invented-secret" if each == name else "")
 
     with pytest.raises(ValidationError, match="Set both") as error:
         Settings()  # pyright: ignore[reportCallIssue]

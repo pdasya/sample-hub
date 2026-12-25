@@ -54,7 +54,13 @@ async def start_sign_up(
     password_hash = await hash_in_thread(password)
     code_hash = await hash_in_thread(code)
 
-    await session.execute(delete(SignUp).where(SignUp.created_at <= func.now() - SIGN_UP_LIFETIME))
+    # A code renewed at the last moment still works for its whole time.
+    await session.execute(
+        delete(SignUp).where(
+            SignUp.created_at <= func.now() - SIGN_UP_LIFETIME,
+            SignUp.code_expires_at <= func.now(),
+        )
+    )
     await delete_attempts(session, _EMAIL_LIMIT)
     sign_up = SignUp(
         name=name,

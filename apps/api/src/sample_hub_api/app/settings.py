@@ -9,7 +9,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     # Without hide_input_in_errors, the error about a missing setting prints the other ones,
     # passwords included.
-    model_config = SettingsConfigDict(env_prefix="SAMPLE_HUB_", hide_input_in_errors=True)
+    model_config = SettingsConfigDict(
+        env_prefix="SAMPLE_HUB_", hide_input_in_errors=True, env_ignore_empty=True
+    )
 
     database_url: SecretStr
 

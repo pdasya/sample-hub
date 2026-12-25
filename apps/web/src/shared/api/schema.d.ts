@@ -221,7 +221,8 @@ export interface components {
         };
         /**
          * SignUpRequest
-         * @description The password has at least 15 characters of any kind and is not the email address. Otherwise
+         * @description The password has at least 15 characters of any kind. It is not the email address, one part
+         *     repeated, such as `passwordpassword`, or a sequence, such as `123456789012345`. Otherwise
          *     `details` has the code `weak_password`.
          */
         SignUpRequest: {

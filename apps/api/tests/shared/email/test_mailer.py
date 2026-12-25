@@ -127,5 +127,5 @@ async def test_failure_is_logged_without_the_address(
         async with open_mailer(**SETTINGS) as mailer:
             mailer.send_soon(EMAIL)
 
-    assert "SMTPRecipientsRefused" in caplog.text
+    assert "SMTPRecipientsRefused, SMTP status [550]" in caplog.text
     assert EMAIL.to not in caplog.text

@@ -45,7 +45,7 @@ One row counts the attempts to sign in with one address, whether it has an accou
 
 ### `sign_ups`
 
-One row is one person who filled in the sign-up form and has not entered the code yet. The right code deletes the row and creates the account. Rows older than a day are deleted when someone signs up. Several rows can have the same address. An address that already has an account also gets a row, so that the answers do not differ, but its code is never sent.
+One row is one person who filled in the sign-up form and has not entered the code yet. The right code deletes the row and creates the account. Rows older than a day whose code has expired are deleted when someone signs up. Several rows can have the same address. An address that already has an account also gets a row, so that the answers do not differ, but its code is never sent.
 
 - `password_hash` is the hash of the password for the future account.
 - `code_hash` is the Argon2id hash of the latest code. The code itself is not stored.
