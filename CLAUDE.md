@@ -14,6 +14,11 @@ There is no linter, test or CI yet. The pull request that adds a command, a skil
 ## Skills
 
 - `architecture`: where a new table, API route, screen, file reader or module goes, and the rules for attempts, shared synthesis and statuses. Load it before writing code in `apps` or `packages`.
+- `fastapi`: guidance of the installed FastAPI version. `scripts/setup-claude.sh` links it, see `README.md`.
+- `shadcn`: components of the web app and the shadcn CLI, at a pinned version.
+- `vercel-composition-patterns`: React component APIs without piles of boolean props.
+
+The last three are third-party, see `.claude/skills/THIRD_PARTY.md`. Project rules win over them; `architecture` lists where FastAPI's advice does not apply.
 
 ## Agents
 
