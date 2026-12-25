@@ -61,10 +61,7 @@ export const SignInPage = () => {
       <AboutPanel />
       <main className="flex min-w-0 flex-1 justify-center px-4 py-10 lg:items-center lg:px-6 lg:py-12">
         <div className="flex w-full max-w-100 flex-col gap-5">
-          <PageHeading
-            title={SIGN_IN_STRINGS.title}
-            subtitle={SIGN_IN_STRINGS.welcome}
-          />
+          <PageHeading title={SIGN_IN_STRINGS.title} />
           {/* Not `isPending`: it is true again during every later check, and the form would lose
               what was typed. */}
           {isFetched ? <SignInForm /> : <LoadingState />}

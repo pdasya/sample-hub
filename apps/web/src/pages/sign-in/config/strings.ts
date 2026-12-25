@@ -3,7 +3,6 @@ import { localized } from "@/shared/config";
 export const SIGN_IN_STRINGS = localized({
   en: {
     title: "Sign in",
-    welcome: "Welcome back.",
     email: "Email",
     emailPlaceholder: "name@university.edu",
     emailInvalid: "Enter an email like name@university.edu",
