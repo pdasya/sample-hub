@@ -1,6 +1,6 @@
 # Sample Hub
 
-Tracks series of samples from weighing and synthesis to measurement: what is done, what is not, and which files and results belong to each sample. `docs/architecture.md` holds the architecture and the stack. Read it before adding a dependency, a module or a new kind of data.
+Tracks series of samples from weighing and synthesis to measurement: what is done, what is not, and which files and results belong to each sample. `docs/architecture.md` holds the architecture and the stack. Read it before adding a dependency, a module or a new kind of data. For a module, also read `docs/decisions/core-and-modules.md`.
 
 ## Commands
 
