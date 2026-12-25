@@ -2,16 +2,16 @@
 
 from typing import Literal
 
-from pydantic import BaseModel
+from sample_hub_api.shared.schemas import ResponseModel
 
 CheckResult = Literal["ok", "unavailable"]
 
 
-class ReadinessChecks(BaseModel):
+class ReadinessChecks(ResponseModel):
     database: CheckResult
     file_store: CheckResult
 
 
-class Readiness(BaseModel):
+class Readiness(ResponseModel):
     status: Literal["ready", "not_ready"]
     checks: ReadinessChecks

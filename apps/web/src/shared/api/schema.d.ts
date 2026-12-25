@@ -15,7 +15,7 @@ export interface paths {
          * Get Readiness
          * @description Checks that the database and the file store answer, and names the one that does not.
          */
-        get: operations["get_readiness_api_ready_get"];
+        get: operations["get_readiness"];
         put?: never;
         post?: never;
         delete?: never;
@@ -59,7 +59,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    get_readiness_api_ready_get: {
+    get_readiness: {
         parameters: {
             query?: never;
             header?: never;

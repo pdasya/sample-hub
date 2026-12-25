@@ -12,7 +12,7 @@
         ],
         "summary": "Get Readiness",
         "description": "Checks that the database and the file store answer, and names the one that does not.",
-        "operationId": "get_readiness_api_ready_get",
+        "operationId": "get_readiness",
         "responses": {
           "200": {
             "description": "Successful Response",
