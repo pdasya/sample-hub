@@ -1,0 +1,3 @@
+pnpm-lock.yaml
+# Mostly third-party copies, see THIRD_PARTY.md there
+.claude/skills/

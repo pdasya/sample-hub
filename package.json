@@ -10,6 +10,20 @@
     "dev:web": "pnpm --filter @sample-hub/web run dev",
     "dev:api": "uv run uvicorn sample_hub_api.app.main:create_app --factory --reload --reload-dir apps/api/src --port 8000",
     "build": "pnpm -r --if-present run build",
-    "typecheck": "pnpm -r --if-present run typecheck"
+    "typecheck": "pnpm -r --if-present run typecheck",
+    "lint": "node scripts/check-file-names.mjs && eslint . && prettier --check . && knip --no-progress",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@stylistic/eslint-plugin": "^6.1.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-prefer-arrow-functions": "^4.0.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-simple-import-sort": "^14.0.0",
+    "knip": "^6.58.0",
+    "prettier": "^3.10.3",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.77.0"
   }
 }

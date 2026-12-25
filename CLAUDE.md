@@ -8,8 +8,9 @@ Tracks series of samples from weighing and synthesis to measurement: what is don
 - Run: `pnpm dev:api` and `pnpm dev:web`, each in its own terminal
 - TypeScript types: `pnpm typecheck`
 - Production build of the web app: `pnpm build`
+- ESLint, file names, formatting and unused code: `pnpm lint`; `pnpm format` fixes the formatting
 
-There is no linter, test or CI yet. The pull request that adds a command, a skill or an agent also adds it to this file, and removes any rule here that a linter now checks.
+There are no tests, CI or Python linter yet. The pull request that adds a command, a skill or an agent also adds it to this file, and removes any rule here that a linter now checks.
 
 ## Skills
 
