@@ -1,4 +1,5 @@
 import { ApiError, ApiErrorCode } from "@shared/api";
+import { SHARED_STRINGS } from "@shared/config";
 
 import { SIGN_UP_STRINGS } from "../config/strings";
 
@@ -11,7 +12,7 @@ export const failureTexts = (error: Error) => {
     case ApiErrorCode.NotFound:
       return FAILED.signUpGone;
     case ApiErrorCode.NetworkError:
-      return FAILED.lostConnection;
+      return SHARED_STRINGS.states.lostConnection;
     default:
       return FAILED.other;
   }

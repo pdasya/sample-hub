@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { SIGN_UP_STRINGS } from "@pages/sign-up/config/strings";
 import { ApiErrorCode, createQueryClient, type Schema } from "@shared/api";
-import { PATHS } from "@shared/config";
+import { PATHS, SHARED_STRINGS } from "@shared/config";
 
 import { APP_STRINGS } from "../config/strings";
 import { router } from "./router";
@@ -190,6 +190,31 @@ test("a signed-in person gets to Home instead", async () => {
 });
 
 describe("the form", () => {
+  test("does not pull back a person who has left it", async () => {
+    let send: () => void = () => undefined;
+    const isSent = new Promise<void>((resolve) => {
+      send = resolve;
+    });
+    vi.stubGlobal("fetch", async (request: Request) => {
+      if (request.method === "POST") {
+        await isSent;
+      }
+
+      return answer(request);
+    });
+    await openForm();
+    await sendForm();
+    fireEvent.click(screen.getByRole("link", { name: SIGN_UP_STRINGS.signIn }));
+
+    await act(async () => {
+      send();
+      await vi.waitUntil(() => server.received.length === 1);
+      await new Promise((resolve) => setTimeout(resolve));
+    });
+
+    expect(router.state.location.pathname).toBe(PATHS.signIn);
+  });
+
   test("shows the rules for the password before it is sent", async () => {
     await openForm();
     const password = await field(SIGN_UP_STRINGS.password);
@@ -229,7 +254,7 @@ describe("the form", () => {
     await sendForm({ name: " ", email: "person", password: "short" });
 
     expect(screen.getByText(SIGN_UP_STRINGS.nameMissing)).toBeTruthy();
-    expect(screen.getByText(SIGN_UP_STRINGS.emailInvalid)).toBeTruthy();
+    expect(screen.getByText(SHARED_STRINGS.emailInvalid)).toBeTruthy();
     expect(screen.getByText(SIGN_UP_STRINGS.passwordTooShort(5))).toBeTruthy();
     expect(document.activeElement).toBe(await field(SIGN_UP_STRINGS.name));
     expect(server.received).toEqual([]);
@@ -248,7 +273,7 @@ describe("the form", () => {
     expect(
       await screen.findByText(SIGN_UP_STRINGS.passwordTooEasy),
     ).toBeTruthy();
-    expect(screen.getByText(SIGN_UP_STRINGS.emailInvalid)).toBeTruthy();
+    expect(screen.getByText(SHARED_STRINGS.emailInvalid)).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
     const email = await field(SIGN_UP_STRINGS.email);
     expect(document.activeElement).toBe(email);
@@ -275,7 +300,7 @@ describe("the form", () => {
     server.isReachable = false;
     await sendForm();
 
-    await findAlert(FAILED.lostConnection.title);
+    await findAlert(SHARED_STRINGS.states.lostConnection.title);
   });
 });
 
@@ -303,12 +328,35 @@ describe("the code", () => {
     expect(code.value).toBe(CODE);
   });
 
+  test("keeps its other digits when one is pasted", async () => {
+    const code = await openCode();
+    type(code, CODE);
+
+    // Not cancelled: the browser inserts the digit where the cursor is.
+    expect(
+      fireEvent.paste(code, { clipboardData: { getData: () => "5" } }),
+    ).toBe(true);
+    expect(code.value).toBe(CODE);
+  });
+
   test("does not take letters", async () => {
     const code = await openCode();
     type(code, "48");
     type(code, "4x");
 
     expect(code.value).toBe("48");
+  });
+
+  test.each([
+    ["Home", [0, 1]],
+    ["End", [6, 6]],
+  ])("%s goes to one end of it", async (key, selection) => {
+    const code = await openCode();
+    type(code, CODE);
+    code.setSelectionRange(3, 4);
+    fireEvent.keyDown(code, { key });
+
+    expect([code.selectionStart, code.selectionEnd]).toEqual(selection);
   });
 
   test("is corrected digit by digit", async () => {

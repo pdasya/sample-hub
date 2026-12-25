@@ -223,7 +223,7 @@ test("a lost connection is explained", async () => {
   await signIn();
 
   expect((await screen.findByRole("alert")).textContent).toContain(
-    SIGN_IN_STRINGS.failed.lostConnection.title,
+    SHARED_STRINGS.states.lostConnection.title,
   );
 });
 
@@ -234,7 +234,7 @@ test("a wrong address or an empty password is not sent", async () => {
   const email = await emailField();
   expect(document.activeElement).toBe(email);
   expect(email.getAttribute("aria-invalid")).toBe("true");
-  expect(screen.getByText(SIGN_IN_STRINGS.emailInvalid)).toBeTruthy();
+  expect(screen.getByText(SHARED_STRINGS.emailInvalid)).toBeTruthy();
   expect(screen.getByText(SIGN_IN_STRINGS.passwordMissing)).toBeTruthy();
   expect(server.received).toEqual([]);
 });
@@ -243,7 +243,7 @@ test("an address longer than the API accepts is not sent", async () => {
   await open(PATHS.signIn);
   await signIn(`${"a".repeat(255 - "@example.com".length)}@example.com`);
 
-  expect(screen.getByText(SIGN_IN_STRINGS.emailInvalid)).toBeTruthy();
+  expect(screen.getByText(SHARED_STRINGS.emailInvalid)).toBeTruthy();
   expect(server.received).toEqual([]);
 });
 

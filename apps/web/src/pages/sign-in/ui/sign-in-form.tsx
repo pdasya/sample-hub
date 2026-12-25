@@ -8,6 +8,7 @@ import {
   type Schema,
   startSession,
 } from "@shared/api";
+import { SHARED_STRINGS } from "@shared/config";
 import { Button } from "@shared/ui/button";
 import { FailureAlert } from "@shared/ui/failure-alert";
 import { Field } from "@shared/ui/field";
@@ -26,7 +27,7 @@ const failureTexts = (error: Error) => {
     case ApiErrorCode.TooManyAttempts:
       return FAILED.tooManyAttempts;
     case ApiErrorCode.NetworkError:
-      return FAILED.lostConnection;
+      return SHARED_STRINGS.states.lostConnection;
     default:
       return FAILED.other;
   }
@@ -96,11 +97,11 @@ export const SignInForm = () => {
       <Field
         ref={email}
         label={SIGN_IN_STRINGS.email}
-        error={invalid.email ? SIGN_IN_STRINGS.emailInvalid : undefined}
+        error={invalid.email ? SHARED_STRINGS.emailInvalid : undefined}
         type="email"
         name="email"
         autoComplete="username"
-        placeholder={SIGN_IN_STRINGS.emailPlaceholder}
+        placeholder={SHARED_STRINGS.emailPlaceholder}
       />
       <Field
         ref={password}

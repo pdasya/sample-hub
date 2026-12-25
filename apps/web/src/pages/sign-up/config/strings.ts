@@ -1,4 +1,4 @@
-import { localized } from "@shared/config";
+import { localized, SHARED_STRINGS } from "@shared/config";
 
 export const SIGN_UP_STRINGS = localized({
   en: {
@@ -8,8 +8,6 @@ export const SIGN_UP_STRINGS = localized({
     nameMissing: "Enter your name",
     nameInvalid: "Use at most 200 characters, all in one line",
     email: "Work email",
-    emailPlaceholder: "name@university.edu",
-    emailInvalid: "Enter an email like name@university.edu",
     password: "Password",
     passwordLength:
       "At least 15 characters. A phrase of a few words works well.",
@@ -53,14 +51,9 @@ export const SIGN_UP_STRINGS = localized({
         explanation:
           "It was already confirmed or is more than a day old. Sign in, or use a different email to fill in the form again.",
       },
-      lostConnection: {
-        title: "No connection to Sample Hub",
-        explanation: "Check your internet connection, then try again.",
-      },
       other: {
         title: "This did not work",
-        explanation:
-          "Try again. If it keeps happening, tell the person who runs Sample Hub.",
+        explanation: SHARED_STRINGS.tryAgainOrTell,
       },
     },
   },

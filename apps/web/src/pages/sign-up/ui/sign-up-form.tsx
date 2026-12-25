@@ -1,8 +1,9 @@
 import { useMutation } from "@tanstack/react-query";
 import { CheckIcon } from "lucide-react";
-import { type SubmitEvent, useEffect, useRef, useState } from "react";
+import { type Ref, type SubmitEvent, useEffect, useRef, useState } from "react";
 
 import { apiRequest, type Schema } from "@shared/api";
+import { SHARED_STRINGS } from "@shared/config";
 import { Button } from "@shared/ui/button";
 import { FailureAlert } from "@shared/ui/failure-alert";
 import { Field } from "@shared/ui/field";
@@ -71,6 +72,39 @@ const PasswordRules = ({
   </>
 );
 
+const PasswordField = ({
+  ref,
+  problem,
+  length,
+  onLengthChange,
+  defaultValue,
+}: {
+  ref: Ref<HTMLInputElement>;
+  problem: Problem | undefined;
+  length: number;
+  onLengthChange: (length: number) => void;
+  defaultValue: string;
+}) => (
+  <Field
+    ref={ref}
+    label={SIGN_UP_STRINGS.password}
+    hint={
+      <PasswordRules
+        length={length}
+        isTooShortShown={problem === Problem.TooShort}
+      />
+    }
+    error={passwordError(problem, length)}
+    type="password"
+    name="password"
+    autoComplete="new-password"
+    defaultValue={defaultValue}
+    onChange={(event) => {
+      onLengthChange(passwordLength(event.target.value));
+    }}
+  />
+);
+
 export const SignUpForm = ({
   initialValues,
   onCodeSent,
@@ -104,9 +138,6 @@ export const SignUpForm = ({
   const signUp = useMutation({
     mutationFn: (body: SignUpValues) =>
       apiRequest("post", "/api/sign-ups", { body }),
-    onSuccess: ({ id }, values) => {
-      onCodeSent(id, values);
-    },
     onError: (error) => {
       show(readProblems(error));
     },
@@ -132,7 +163,12 @@ export const SignUpForm = ({
     if (hasProblems(found)) {
       signUp.reset();
     } else {
-      signUp.mutate(values);
+      signUp.mutate(values, {
+        // Not in `useMutation`: there it would also run after the person has left this page.
+        onSuccess: ({ id }) => {
+          onCodeSent(id, values);
+        },
+      });
     }
   };
 
@@ -160,33 +196,20 @@ export const SignUpForm = ({
         ref={email}
         label={SIGN_UP_STRINGS.email}
         error={
-          problems.email === undefined
-            ? undefined
-            : SIGN_UP_STRINGS.emailInvalid
+          problems.email === undefined ? undefined : SHARED_STRINGS.emailInvalid
         }
         type="email"
         name="email"
         autoComplete="username"
-        placeholder={SIGN_UP_STRINGS.emailPlaceholder}
+        placeholder={SHARED_STRINGS.emailPlaceholder}
         defaultValue={initialValues.email}
       />
-      <Field
+      <PasswordField
         ref={password}
-        label={SIGN_UP_STRINGS.password}
-        hint={
-          <PasswordRules
-            length={length}
-            isTooShortShown={problems.password === Problem.TooShort}
-          />
-        }
-        error={passwordError(problems.password, length)}
-        type="password"
-        name="password"
-        autoComplete="new-password"
+        problem={problems.password}
+        length={length}
+        onLengthChange={setLength}
         defaultValue={initialValues.password}
-        onChange={(event) => {
-          setLength(passwordLength(event.target.value));
-        }}
       />
       <Button
         type="submit"

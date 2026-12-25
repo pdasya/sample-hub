@@ -36,7 +36,7 @@ const Box = ({
     className={cn(
       "flex h-13 items-center justify-center rounded-md border border-input bg-background font-mono text-[22px] shadow-xs",
       isInvalid && "border-destructive",
-      isActive && "border-ring ring-[3px] ring-ring",
+      isActive && "border-ring ring-[3px] ring-ring forced-colors:outline-2",
     )}
   >
     {digit}
@@ -102,24 +102,38 @@ export const CodeInput = ({
   };
 
   const paste = (event: ClipboardEvent<HTMLInputElement>) => {
-    event.preventDefault();
     const code = readDigits(event.clipboardData.getData("text"));
 
-    if (code !== "") {
+    // The input inserts a part of a code by itself, where the cursor is.
+    if (code.length === CODE_LENGTH) {
+      event.preventDefault();
       onChange(code);
-      setActiveBox(Math.min(code.length, CODE_LENGTH - 1));
+      setActiveBox(CODE_LENGTH - 1);
     }
   };
 
   const moveByKey = (event: KeyboardEvent<HTMLInputElement>) => {
-    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    const input = event.currentTarget;
+    const cursor = input.selectionStart ?? 0;
+    const target = {
+      ArrowLeft: cursor - 1,
+      ArrowRight: cursor + 1,
+      ArrowUp: 0,
+      Home: 0,
+      ArrowDown: CODE_LENGTH,
+      End: CODE_LENGTH,
+    }[event.key];
 
-    if (step === undefined || event.shiftKey || event.metaKey || event.altKey) {
+    if (
+      target === undefined ||
+      event.shiftKey ||
+      event.metaKey ||
+      event.altKey
+    ) {
       return;
     }
     event.preventDefault();
-    const input = event.currentTarget;
-    goTo(input, (input.selectionStart ?? 0) + step);
+    goTo(input, target);
     showActiveBox(input);
   };
 
@@ -130,6 +144,10 @@ export const CodeInput = ({
     showActiveBox(input);
   };
 
+  // The focus can arrive before an emptied value is drawn.
+  const shownBox =
+    activeBox === undefined ? undefined : Math.min(activeBox, value.length);
+
   return (
     <div className="relative">
       <div aria-hidden="true" className="grid grid-cols-6 gap-2">
@@ -137,7 +155,7 @@ export const CodeInput = ({
           <Box
             key={index}
             digit={value[index]}
-            isActive={index === activeBox}
+            isActive={index === shownBox}
             isInvalid={errorId !== undefined}
           />
         ))}
@@ -153,6 +171,12 @@ export const CodeInput = ({
         aria-describedby={errorId}
         value={value}
         onChange={change}
+        onBeforeInput={(event) => {
+          // Refused here, the selected box stays selected. `change` refuses what slips through.
+          if (!/[\d\n]/.test(event.data ?? "")) {
+            event.preventDefault();
+          }
+        }}
         onPaste={paste}
         onKeyDown={moveByKey}
         onClick={moveByPointer}
@@ -162,7 +186,7 @@ export const CodeInput = ({
         onBlur={() => {
           setActiveBox(undefined);
         }}
-        className="absolute inset-0 size-full bg-transparent text-base text-transparent caret-transparent outline-none selection:bg-transparent selection:text-transparent"
+        className="absolute inset-0 size-full forced-color-adjust-none bg-transparent text-base text-transparent caret-transparent outline-none selection:bg-transparent selection:text-transparent"
       />
     </div>
   );

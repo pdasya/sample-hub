@@ -1,4 +1,3 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   type Ref,
   type SubmitEvent,
@@ -8,30 +7,18 @@ import {
   useState,
 } from "react";
 
-import { ApiError, ApiErrorCode, apiRequest, startSession } from "@shared/api";
 import { Button } from "@shared/ui/button";
 import { FailureAlert } from "@shared/ui/failure-alert";
 import { FieldError } from "@shared/ui/field";
 
 import { SIGN_UP_STRINGS } from "../config/strings";
 import { CODE_LENGTH } from "../model/code-digits";
+import { codeProblem, useCodeRequests } from "../model/code-requests";
 import { failureTexts } from "../model/failure-texts";
 import type { PendingSignUp } from "../model/pending-sign-up";
 import { CodeInput } from "./code-input";
 
 const STRINGS = SIGN_UP_STRINGS.confirm;
-
-/** What is wrong with the code itself. Undefined if the request failed for another reason. */
-const codeProblem = (error: Error | null) => {
-  switch (error instanceof ApiError ? error.code : undefined) {
-    case ApiErrorCode.WrongCode:
-      return STRINGS.codeWrong;
-    case ApiErrorCode.CodeExpired:
-      return STRINGS.codeExpired;
-    default:
-      return undefined;
-  }
-};
 
 const CodeField = ({
   ref,
@@ -75,45 +62,28 @@ export const ConfirmForm = ({
   signUp: PendingSignUp;
   onChangeEmail: () => void;
 }) => {
-  const queryClient = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
   const [code, setCode] = useState("");
   const [isIncomplete, setIsIncomplete] = useState(false);
-  const params = { path: { sign_up_id: id } };
 
   useEffect(() => {
     input.current?.focus();
   }, []);
 
-  const confirm = useMutation({
-    mutationFn: () =>
-      apiRequest("post", "/api/sign-ups/{sign_up_id}/confirmation", {
-        params,
-        body: { code },
-      }),
-    onSuccess: (account) => startSession(queryClient, account),
-    onError: (error) => {
-      if (codeProblem(error) !== undefined) {
-        input.current?.focus();
-        input.current?.select();
-      }
+  const { confirm, renew, isBusy, clearRequests } = useCodeRequests(id, {
+    onRefusedCode: () => {
+      input.current?.focus();
+      input.current?.select();
     },
-  });
-
-  const renew = useMutation({
-    mutationFn: () =>
-      apiRequest("post", "/api/sign-ups/{sign_up_id}/code", { params }),
-    onSuccess: () => {
+    onNewCode: () => {
       setCode("");
       input.current?.focus();
     },
   });
-  const isBusy = confirm.isPending || renew.isPending;
 
   /** Removes what the last request said. */
   const clearMessages = () => {
-    confirm.reset();
-    renew.reset();
+    clearRequests();
     setIsIncomplete(false);
   };
 
@@ -137,7 +107,7 @@ export const ConfirmForm = ({
       setIsIncomplete(true);
       input.current?.focus();
     } else {
-      confirm.mutate();
+      confirm.mutate(code);
     }
   };
 
