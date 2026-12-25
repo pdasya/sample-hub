@@ -42,6 +42,22 @@ pnpm dev:web
 - Web app: http://localhost:5173
 - API description: http://localhost:5173/api/docs, which the web app's server passes to the API on port 8000
 
+## Check
+
+```sh
+pnpm check:py
+```
+
+It runs the linter, the formatter, strict types and the tests of the Python code. `uv run ruff check --fix .` and `uv run ruff format .` correct what can be corrected automatically.
+
+The tests need a PostgreSQL 18 server and a role that may create databases. By default they look for user, password and database `sample_hub` on `localhost:5432`. For another server, set `TEST_DATABASE_URL`:
+
+```sh
+TEST_DATABASE_URL=postgresql+psycopg://user:password@localhost:5433/postgres pnpm check:py
+```
+
+Each run creates a database of its own and drops it at the end. It changes no other database.
+
 ## License
 
 [MIT](LICENSE)

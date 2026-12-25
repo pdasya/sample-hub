@@ -10,6 +10,8 @@
     "dev:web": "pnpm --filter @sample-hub/web run dev",
     "dev:api": "uv run uvicorn sample_hub_api.app.main:create_app --factory --reload --reload-dir apps/api/src --port 8000",
     "build": "pnpm -r --if-present run build",
-    "typecheck": "pnpm -r --if-present run typecheck"
+    "typecheck": "pnpm -r --if-present run typecheck",
+    "lint:py-complexity": "uv run ruff check --select C901,PLR0912,PLR0915 --exit-zero apps/api/src",
+    "check:py": "uv run ruff check . && uv run ruff format --check . && pnpm lint:py-complexity && uv run mypy && uv run pytest"
   }
 }
