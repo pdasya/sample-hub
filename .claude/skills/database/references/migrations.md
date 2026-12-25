@@ -3,10 +3,14 @@
 A table and its migration come in the same pull request.
 
 ```sh
-uv run alembic revision --autogenerate -m "add attempts"
-uv run alembic upgrade head
-uv run alembic check
+export SAMPLE_HUB_DATABASE_URL=postgresql+psycopg://sample_hub:sample_hub@localhost:5432/sample_hub
+uv run alembic -c apps/api/alembic.ini upgrade head
+uv run alembic -c apps/api/alembic.ini revision --autogenerate -m "Add attempts"
+uv run alembic -c apps/api/alembic.ini upgrade head
+uv run alembic -c apps/api/alembic.ini check
 ```
+
+Autogenerate compares the models with the database, so the database is brought up to date first. `pnpm db:migrate` is the same `upgrade head` with the local address.
 
 ## Read what autogenerate wrote
 
@@ -14,7 +18,7 @@ It compares names and types and does not know what you meant:
 
 - **A renamed column or table becomes drop and add, which deletes the data.** Write `op.alter_column(..., new_column_name=...)` yourself.
 - **A new or changed `CHECK` on an existing table and a changed condition of a partial index are not noticed,** and `alembic check` passes too (tried with Alembic 1.20.1). Write the change by hand and test the constraint.
-- **A changed server default** is noticed only with `compare_server_default=True` in `migrations/env.py`. Set it.
+- **A changed server default** is noticed only with `compare_server_default=True` in `migrations/env.py`. It is set.
 - **Grants, functions and data** are never generated.
 
 ## Rules

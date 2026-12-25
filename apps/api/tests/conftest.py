@@ -6,10 +6,13 @@ end, so the database named in the setting is only connected to, never changed.
 
 import os
 from collections.abc import AsyncIterator, Iterator
+from pathlib import Path
 from uuid import uuid4
 
 import psycopg
 import pytest
+from alembic import command
+from alembic.config import Config
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
 from psycopg import sql
@@ -21,6 +24,7 @@ from sample_hub_api.app.main import create_app
 
 DEFAULT_SERVER_URL = "postgresql+psycopg://sample_hub:sample_hub@localhost:5432/sample_hub"
 POSTGRES_MAJOR = 18
+ALEMBIC_INI = Path(__file__).parents[1] / "alembic.ini"
 
 
 def _connect(server_url: URL) -> psycopg.Connection:
@@ -40,9 +44,16 @@ def anyio_backend() -> str:
     return "asyncio"
 
 
+def alembic_config(database_url: URL) -> Config:
+    config = Config(ALEMBIC_INI)
+    url = database_url.render_as_string(hide_password=False)
+    config.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
+    return config
+
+
 @pytest.fixture(scope="session")
 def database_url() -> Iterator[URL]:
-    """An empty database that only this run uses."""
+    """A database that only this run uses, with the tables that the migrations create."""
     server_url = make_url(os.environ.get("TEST_DATABASE_URL") or DEFAULT_SERVER_URL)
     name = f"sample_hub_test_{uuid4().hex}"
     with _connect(server_url) as server:
@@ -51,7 +62,9 @@ def database_url() -> Iterator[URL]:
             pytest.exit(f"The tests need PostgreSQL {POSTGRES_MAJOR}, found {major}.", returncode=1)
         server.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
         try:
-            yield server_url.set(database=name)
+            url = server_url.set(database=name)
+            command.upgrade(alembic_config(url), "head")
+            yield url
         finally:
             # FORCE also closes connections that a failed test left open.
             server.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name)))
@@ -60,7 +73,7 @@ def database_url() -> Iterator[URL]:
 @pytest.fixture
 async def session(database_url: URL) -> AsyncIterator[AsyncSession]:
     """commit() inside a service only ends a savepoint; the outer transaction is rolled back."""
-    engine = create_async_engine(database_url, poolclass=NullPool)
+    engine = create_async_engine(database_url, poolclass=NullPool, hide_parameters=True)
     async with engine.connect() as connection:
         transaction = await connection.begin()
         async with AsyncSession(

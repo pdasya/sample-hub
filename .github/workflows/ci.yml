@@ -40,6 +40,13 @@ jobs:
         run: uv run mypy
       - name: PostgreSQL
         run: docker compose up --wait --wait-timeout 120 db
+      # The tests migrate too, but from Python. This is the command that a person or a server runs.
+      - name: Migrations on an empty database
+        env:
+          SAMPLE_HUB_DATABASE_URL: postgresql+psycopg://sample_hub:sample_hub@localhost:5432/sample_hub
+        run: |
+          uv run alembic -c apps/api/alembic.ini upgrade head
+          uv run alembic -c apps/api/alembic.ini check
       - name: Tests
         run: uv run pytest
 
