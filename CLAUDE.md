@@ -14,11 +14,15 @@ There is no linter, test or CI yet. The pull request that adds a command, a skil
 ## Skills
 
 - `architecture`: where a new table, API route, screen, file reader or module goes, and the rules for attempts, shared synthesis and statuses. Load it before writing code in `apps` or `packages`.
+- `database`: tables, SQLAlchemy models, transactions and migrations. Load it before changing any of them.
+- `testing`: what to test and how, on a real PostgreSQL. Load it before writing tests.
+- `feature-sliced-design`: whether code stays in its page or becomes a widget, feature or entity, and how slices are named and imported.
+- `vercel-react-best-practices`: React performance and hooks, for a Vite app.
 - `fastapi`: guidance of the installed FastAPI version. `scripts/setup-claude.sh` links it, see `README.md`.
 - `shadcn`: components of the web app and the shadcn CLI, at a pinned version.
 - `vercel-composition-patterns`: React component APIs without piles of boolean props.
 
-The last three are third-party, see `.claude/skills/THIRD_PARTY.md`. Project rules win over them; `architecture` lists where FastAPI's advice does not apply.
+All except `architecture` are third-party or adapted from third-party guides, see `.claude/skills/THIRD_PARTY.md`. Project rules win over them; `architecture` lists where FastAPI's advice does not apply.
 
 ## Agents
 
