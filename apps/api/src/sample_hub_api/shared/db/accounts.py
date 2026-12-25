@@ -1,4 +1,4 @@
-"""Accounts, the ways of signing in to them, and sessions.
+"""Accounts, the ways of signing in to them, sessions, and signing up.
 
 An account knows nothing about how its person signs in. Each way of signing in has a table of its
 own that points at the account, so another way, such as a university sign-in, is one more table.
@@ -7,7 +7,16 @@ own that points at the account, so another way, such as a university sign-in, is
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, Dialect, ForeignKey, Index, Text, UniqueConstraint, func
+from sqlalchemy import (
+    CheckConstraint,
+    Dialect,
+    ForeignKey,
+    Index,
+    Text,
+    UniqueConstraint,
+    func,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.types import TypeDecorator
 
@@ -15,22 +24,22 @@ from sample_hub_api.shared.db.base import Base, TimestampMixin
 
 EMAIL_MAX_LENGTH = 254
 EMAIL_PATTERN = "^[!-?A-~]+@[!-?A-~]+$"
+NAME_MAX_LENGTH = 200
+
+_NAME_CHECK = (
+    f"char_length(name) BETWEEN 1 AND {NAME_MAX_LENGTH}"
+    " AND name !~ '^[[:space:]]|[[:space:]]$|[[:cntrl:]]'"
+)
+# Visible ASCII only: with an invisible or lookalike character, two addresses that look the same
+# could each have an account. 254 is the longest address that mail can be sent to.
+_EMAIL_CHECK = f"char_length(email) <= {EMAIL_MAX_LENGTH} AND email ~ '{EMAIL_PATTERN}'"
 
 
 class Account(TimestampMixin, Base):
     __tablename__ = "accounts"
     __table_args__ = (
-        CheckConstraint(
-            "char_length(name) BETWEEN 1 AND 200"
-            " AND name !~ '^[[:space:]]|[[:space:]]$|[[:cntrl:]]'",
-            name="name",
-        ),
-        # Visible ASCII only: with an invisible or lookalike character, two addresses that look the
-        # same could each have an account. 254 is the longest address that mail can be sent to.
-        CheckConstraint(
-            f"char_length(email) <= {EMAIL_MAX_LENGTH} AND email ~ '{EMAIL_PATTERN}'",
-            name="email",
-        ),
+        CheckConstraint(_NAME_CHECK, name="name"),
+        CheckConstraint(_EMAIL_CHECK, name="email"),
     )
 
     name: Mapped[str]
@@ -89,11 +98,47 @@ class AccountSession(Base):
     expires_at: Mapped[datetime]
 
 
-class SignInAttempts(Base):
-    """How often someone tried to sign in with one address since the last success.
+class SignUp(Base):
+    """Someone who asked for an account and has not yet entered the code sent to the address.
 
-    Addresses without an account are counted too, or the limit would show which ones have one.
+    The account is created only by the right code, so every account has a confirmed address. Two
+    sign-ups can have the same address, each with a password and a code of its own: nobody can
+    replace the password of someone else who is signing up.
     """
+
+    __tablename__ = "sign_ups"
+    __table_args__ = (
+        CheckConstraint(_NAME_CHECK, name="name"),
+        CheckConstraint(_EMAIL_CHECK, name="email"),
+        CheckConstraint("starts_with(password_hash, '$argon2id$')", name="password_hash"),
+        CheckConstraint("starts_with(code_hash, '$argon2id$')", name="code_hash"),
+        CheckConstraint("code_attempts >= 0", name="code_attempts"),
+    )
+
+    name: Mapped[str]
+    email: Mapped[str]
+    password_hash: Mapped[str] = mapped_column(Argon2idHash)
+    # Slow to compute like a password: all codes could be tried against a fast hash in a moment.
+    code_hash: Mapped[str] = mapped_column(Argon2idHash)
+    code_attempts: Mapped[int] = mapped_column(server_default=text("0"))
+    code_expires_at: Mapped[datetime]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class AttemptsMixin:
+    """Counts attempts with one address. Addresses without an account are counted too, or the limit
+    would show which ones have one.
+    """
+
+    # SHA-256 of the address in lower case. Strangers and typing errors end up here as well, and
+    # their addresses are nobody's business.
+    email_hash: Mapped[bytes]
+    attempts: Mapped[int]
+    resets_at: Mapped[datetime]
+
+
+class SignInAttempts(AttemptsMixin, Base):
+    """How often someone tried to sign in with one address since the last success."""
 
     __tablename__ = "sign_in_attempts"
     __table_args__ = (
@@ -102,8 +147,13 @@ class SignInAttempts(Base):
         CheckConstraint("attempts > 0", name="attempts"),
     )
 
-    # SHA-256 of the address in lower case. Strangers and typing errors end up here as well, and
-    # their addresses are nobody's business.
-    email_hash: Mapped[bytes]
-    attempts: Mapped[int]
-    resets_at: Mapped[datetime]
+
+class EmailAttempts(AttemptsMixin, Base):
+    """How often an email to one mailbox was asked for."""
+
+    __tablename__ = "email_attempts"
+    __table_args__ = (
+        UniqueConstraint("email_hash"),
+        CheckConstraint("octet_length(email_hash) = 32", name="email_hash"),
+        CheckConstraint("attempts > 0", name="attempts"),
+    )

@@ -6,14 +6,17 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Response
 
 from sample_hub_api.domains.sign_in import service
-from sample_hub_api.domains.sign_in.schemas import Credentials, CurrentAccount
+from sample_hub_api.domains.sign_in.schemas import Credentials
+from sample_hub_api.shared.auth.attempts import TooManyAttemptsError
 from sample_hub_api.shared.errors import ApiError
 from sample_hub_api.shared.http.session import DatabaseSession
 from sample_hub_api.shared.http.sign_in import (
+    CurrentAccount,
     SessionCookie,
     SessionToken,
     SignedInAccount,
     get_session_cookie,
+    too_many_attempts,
 )
 
 router = APIRouter(prefix="/session", tags=["sign-in"])
@@ -44,13 +47,8 @@ async def sign_in(
         raise ApiError(
             HTTPStatus.UNAUTHORIZED, "wrong_credentials", "Wrong address or password"
         ) from error
-    except service.TooManyAttemptsError as error:
-        raise ApiError(
-            HTTPStatus.TOO_MANY_REQUESTS,
-            "too_many_attempts",
-            str(error),
-            headers={"Retry-After": str(error.retry_after_s)},
-        ) from error
+    except TooManyAttemptsError as error:
+        raise too_many_attempts(error) from error
     cookie.set(response, token)
     return CurrentAccount.model_validate(account)
 

@@ -141,6 +141,139 @@
           }
         }
       }
+    },
+    "/api/sign-ups": {
+      "post": {
+        "tags": [
+          "sign-up"
+        ],
+        "summary": "Start Sign Up",
+        "description": "Sends an email with a code of 6 digits. The account is created when the code is entered.\n\nThe answer is the same if the address already has an account; then the email says so and has no\ncode. After 5 emails to one address within an hour: 429 with `too_many_attempts`.",
+        "operationId": "start_sign_up",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignUpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignUpStarted"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sign-ups/{sign_up_id}/code": {
+      "post": {
+        "tags": [
+          "sign-up"
+        ],
+        "summary": "Send New Code",
+        "description": "Sends a new code, and the old one stops working.\n\nA sign-up is kept for a day. After that, or once it has created its account: 404 with\n`not_found`. The limit on emails is the one of signing up.",
+        "operationId": "send_new_code",
+        "parameters": [
+          {
+            "name": "sign_up_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Sign Up Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sign-ups/{sign_up_id}/confirmation": {
+      "post": {
+        "tags": [
+          "sign-up"
+        ],
+        "summary": "Confirm Sign Up",
+        "description": "Creates the account and signs in to it.\n\nA code works for 15 minutes. A wrong one: 400 with `wrong_code`. After 5 wrong ones, and for a\ncode that is too old or used: 410 with `code_expired`.",
+        "operationId": "confirm_sign_up",
+        "parameters": [
+          {
+            "name": "sign_up_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Sign Up Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignUpCode"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentAccount"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -237,6 +370,8 @@
               "not_signed_in",
               "wrong_credentials",
               "too_many_attempts",
+              "wrong_code",
+              "code_expired",
               "forbidden",
               "not_found",
               "edit_conflict",
@@ -265,7 +400,7 @@
           "details"
         ],
         "title": "ErrorResponse",
-        "description": "The web app chooses its text by `code`. `message` is English text for developers.\n\n- `not_signed_in`: the request needs a session, and there is none or it has ended.\n- `wrong_credentials`: the address or the password is wrong. It is not said which.\n- `too_many_attempts`: refused for now. The header `Retry-After` says for how many seconds.\n- `forbidden`: the record is visible, but this person may not change it.\n- `not_found`: the record does not exist, or this person may not see it.\n- `edit_conflict`: someone else changed the record after it was loaded.\n- `validation_error`: `details` lists what is wrong in the request."
+        "description": "The web app chooses its text by `code`. `message` is English text for developers.\n\n- `not_signed_in`: the request needs a session, and there is none or it has ended.\n- `wrong_credentials`: the address or the password is wrong. It is not said which.\n- `too_many_attempts`: refused for now. The header `Retry-After` says for how many seconds.\n- `wrong_code`: the code from the email is wrong and can be entered again.\n- `code_expired`: no code works any more: it is too old, was used, or was entered wrongly too\n  often. A new one can be requested.\n- `forbidden`: the record is visible, but this person may not change it.\n- `not_found`: the record does not exist, or this person may not see it.\n- `edit_conflict`: someone else changed the record after it was loaded.\n- `validation_error`: `details` lists what is wrong in the request."
       },
       "Readiness": {
         "properties": {
@@ -313,6 +448,69 @@
           "file_store"
         ],
         "title": "ReadinessChecks"
+      },
+      "SignUpCode": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "title": "Code"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "SignUpCode"
+      },
+      "SignUpRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "pattern": "^[A-Za-z0-9!#$%&'*+/=^_`{|}~-]+(\\.[A-Za-z0-9!#$%&'*+/=^_`{|}~-]+)*@[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$",
+            "title": "Email"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "format": "password",
+            "title": "Password",
+            "writeOnly": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "email",
+          "password"
+        ],
+        "title": "SignUpRequest",
+        "description": "The password has at least 15 characters of any kind. It is not the email address, one part\nrepeated, such as `passwordpassword`, or a sequence, such as `123456789012345`. Otherwise\n`details` has the code `weak_password`."
+      },
+      "SignUpStarted": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "SignUpStarted",
+        "description": "`id` names this sign-up in the next requests. An address with an account gets one too."
       }
     }
   }

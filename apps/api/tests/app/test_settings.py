@@ -4,12 +4,26 @@ from pydantic import ValidationError
 from sample_hub_api.app.settings import Settings
 
 
-def test_session_cookie_is_secure_unless_told_otherwise(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("SAMPLE_HUB_SESSION_COOKIE_SECURE", raising=False)
-    for name in ("DATABASE_URL", "S3_ENDPOINT_URL", "S3_REGION", "S3_BUCKET"):
+@pytest.fixture
+def required(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in (
+        "DATABASE_URL",
+        "S3_ENDPOINT_URL",
+        "S3_REGION",
+        "S3_BUCKET",
+        "SMTP_HOST",
+        "EMAIL_FROM",
+    ):
         monkeypatch.setenv(f"SAMPLE_HUB_{name}", "invented")
     monkeypatch.setenv("SAMPLE_HUB_S3_ACCESS_KEY_ID", "invented")
     monkeypatch.setenv("SAMPLE_HUB_S3_SECRET_ACCESS_KEY", "invented")
+
+    monkeypatch.setenv("SAMPLE_HUB_SMTP_PORT", "25")
+
+
+@pytest.mark.usefixtures("required")
+def test_session_cookie_is_secure_unless_told_otherwise(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("SAMPLE_HUB_SESSION_COOKIE_SECURE", raising=False)
 
     assert Settings().session_cookie_secure  # pyright: ignore[reportCallIssue]
 
@@ -25,4 +39,18 @@ def test_error_about_a_missing_setting_shows_no_passwords(monkeypatch: pytest.Mo
         Settings()  # pyright: ignore[reportCallIssue]
 
     assert "s3_bucket" in str(error.value)
+    assert "invented-secret" not in str(error.value)
+
+
+@pytest.mark.usefixtures("required")
+@pytest.mark.parametrize("name", ["SMTP_USERNAME", "SMTP_PASSWORD"])
+def test_half_a_login_to_the_mail_server_is_refused(
+    monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    for each in ("SMTP_USERNAME", "SMTP_PASSWORD"):
+        monkeypatch.setenv(f"SAMPLE_HUB_{each}", "invented-secret" if each == name else "")
+
+    with pytest.raises(ValidationError, match="Set both") as error:
+        Settings()  # pyright: ignore[reportCallIssue]
+
     assert "invented-secret" not in str(error.value)

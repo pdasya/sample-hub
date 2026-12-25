@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from sample_hub_api.app.main import create_app
+from sample_hub_api.shared.email.mailer import Email, get_mailer
 from sample_hub_api.shared.http.session import get_session
 from sample_hub_api.shared.http.sign_in import SessionCookie, get_session_cookie
 
@@ -111,13 +112,28 @@ async def session(database_url: URL) -> AsyncIterator[AsyncSession]:
     await engine.dispose()
 
 
+class Outbox:
+    """Stands in for the Mailer and keeps the emails."""
+
+    def __init__(self) -> None:
+        self.emails: list[Email] = []
+
+    def send_soon(self, email: Email) -> None:
+        self.emails.append(email)
+
+
+@pytest.fixture
+def outbox() -> Outbox:
+    return Outbox()
+
+
 @pytest.fixture
 def app() -> FastAPI:
     return create_app()
 
 
 @pytest.fixture
-async def client(app: FastAPI, session: AsyncSession) -> AsyncIterator[AsyncClient]:
+async def client(app: FastAPI, session: AsyncSession, outbox: Outbox) -> AsyncIterator[AsyncClient]:
     async def open_request_session() -> AsyncIterator[AsyncSession]:
         # A session of its own, as in the application: what a service does not commit is lost.
         async with AsyncSession(
@@ -128,6 +144,7 @@ async def client(app: FastAPI, session: AsyncSession) -> AsyncIterator[AsyncClie
             yield request_session
 
     app.dependency_overrides[get_session] = open_request_session
+    app.dependency_overrides[get_mailer] = lambda: outbox
     app.dependency_overrides[get_session_cookie] = lambda: SessionCookie(is_secure=True)
     # Over HTTPS, or the client would not send the Secure cookie back.
     async with AsyncClient(transport=ASGITransport(app=app), base_url="https://test") as client:

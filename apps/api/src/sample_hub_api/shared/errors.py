@@ -15,6 +15,8 @@ ErrorCode = Literal[
     "not_signed_in",
     "wrong_credentials",
     "too_many_attempts",
+    "wrong_code",
+    "code_expired",
     "forbidden",
     "not_found",
     "edit_conflict",
@@ -38,6 +40,9 @@ class ErrorResponse(ResponseModel):
     - `not_signed_in`: the request needs a session, and there is none or it has ended.
     - `wrong_credentials`: the address or the password is wrong. It is not said which.
     - `too_many_attempts`: refused for now. The header `Retry-After` says for how many seconds.
+    - `wrong_code`: the code from the email is wrong and can be entered again.
+    - `code_expired`: no code works any more: it is too old, was used, or was entered wrongly too
+      often. A new one can be requested.
     - `forbidden`: the record is visible, but this person may not change it.
     - `not_found`: the record does not exist, or this person may not see it.
     - `edit_conflict`: someone else changed the record after it was loaded.

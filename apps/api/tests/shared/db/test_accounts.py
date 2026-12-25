@@ -9,7 +9,12 @@ from sqlalchemy.exc import IntegrityError, StatementError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sample_hub_api.shared.auth.passwords import hash_password
-from sample_hub_api.shared.db.accounts import Account, AccountPassword, AccountSession
+from sample_hub_api.shared.db.accounts import (
+    Account,
+    AccountPassword,
+    AccountSession,
+    EmailAttempts,
+)
 from sample_hub_api.shared.db.base import Base
 from tests.factories import make_account
 
@@ -155,3 +160,53 @@ async def test_deleting_an_account_deletes_its_password_and_sessions(session: As
 
     assert await session.scalar(select(func.count()).select_from(AccountPassword)) == 0
     assert await session.scalar(select(func.count()).select_from(AccountSession)) == 0
+
+
+@pytest.mark.parametrize(
+    ("values", "constraint"),
+    [
+        ({"name": " "}, "sign_ups_name_check"),
+        ({"email": "person"}, "sign_ups_email_check"),
+        ({"password_hash": "plain"}, "sign_ups_password_hash_check"),
+        ({"code_hash": "123456"}, "sign_ups_code_hash_check"),
+        ({"code_attempts": -1}, "sign_ups_code_attempts_check"),
+    ],
+)
+async def test_database_refuses_a_wrong_sign_up(
+    session: AsyncSession, values: dict[str, Any], constraint: str
+) -> None:
+    valid = {
+        "name": "Invented Person",
+        "email": "person@example.com",
+        "password_hash": "$argon2id$invented",
+        "code_hash": "$argon2id$invented",
+        "code_attempts": 0,
+    }
+    # Plain SQL, because the model refuses a value that is not hashed before it is sent.
+    insert = text(
+        "INSERT INTO sign_ups"
+        " (name, email, password_hash, code_hash, code_attempts, code_expires_at)"
+        " VALUES (:name, :email, :password_hash, :code_hash, :code_attempts, now())"
+    )
+    await session.execute(insert, valid)
+
+    with pytest.raises(IntegrityError, match=constraint):
+        await session.execute(insert, {**valid, **values})
+
+
+@pytest.mark.parametrize(
+    ("values", "constraint"),
+    [
+        ({"email_hash": b"person@example.com"}, "email_attempts_email_hash_check"),
+        ({"attempts": 0}, "email_attempts_attempts_check"),
+        ({}, "email_attempts_email_hash_key"),
+    ],
+)
+async def test_database_refuses_a_wrong_count_of_emails(
+    session: AsyncSession, values: dict[str, Any], constraint: str
+) -> None:
+    valid = {"email_hash": TOKEN_HASH, "attempts": 1, "resets_at": in_an_hour()}
+    await add(session, EmailAttempts(**valid))
+
+    with pytest.raises(IntegrityError, match=constraint):
+        await add(session, EmailAttempts(**{**valid, **values}))
