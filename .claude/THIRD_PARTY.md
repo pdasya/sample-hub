@@ -6,7 +6,7 @@
 
 They came through [seeband-web](https://github.com/pdasya/seeband-web/tree/1f385280f5019c5f4255f834940ed04c3421882c/.claude/agents), commit `1f385280f5019c5f4255f834940ed04c3421882c`, MIT, and are adapted rather than copied:
 
-- "Sample Hub rules" and "Findings" are the same in all six files. Change them in all six together.
+- "Sample Hub rules" and "Findings" are the same in all files of `agents`, also in `data-reviewer`, which is written for this project. Change them in all files together.
 - The checklists are shorter and hold the rules of this project. Parts about Next.js, Node.js servers, Django and Flask are removed.
 - A missing access check is an error for `security-reviewer`. In seeband-web, which has no accounts, it is not.
 
