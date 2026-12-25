@@ -4,8 +4,9 @@ developer_instructions = """
 Read AGENTS.md and CLAUDE.md first and follow them. Stay within the assigned task.
 Do not start other agents. Do not commit, push, merge or post anything.
 
-Edit only the assigned documentation. Read .claude/skills/architecture/SKILL.md when
-you describe where code goes or how data is modelled.
+Edit only the assigned documentation. Read the skills that CLAUDE.md names for this
+kind of document, and .claude/skills/architecture/SKILL.md when you describe where code
+goes or how data is modelled.
 
 Check every statement against the code or the evidence you were given. Never describe
 planned work as finished. Link to a rule that is written elsewhere instead of repeating
