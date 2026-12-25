@@ -10,7 +10,7 @@ uv run alembic -c apps/api/alembic.ini upgrade head
 uv run alembic -c apps/api/alembic.ini check
 ```
 
-Autogenerate compares the models with the database, so the database is brought up to date first. `pnpm db:migrate` is the same `upgrade head` with the local address.
+Autogenerate compares the models with the database, so the database is brought up to date first. `pnpm db:migrate` is the same `upgrade head` with the local address. It then also gives the role of the API its password, without which the API cannot sign in to a new database.
 
 ## Read what autogenerate wrote
 

@@ -6,3 +6,5 @@
 **/.DS_Store
 **/.env
 **/.env.*
+# Addresses for running without containers. Compose sets its own.
+apps/api/*.env

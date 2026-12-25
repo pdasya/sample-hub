@@ -50,7 +50,9 @@ Decided on 2026-12-25: the API uses SQLAlchemy asynchronously (`AsyncSession`), 
 
 - **The service writes the event**, not a database trigger, because only the service knows who acted and which changes belong to one action. It adds the event to the transaction of the change, so neither can be saved without the other.
 - **One row is one action.** It lists every changed object with its old and new values, and separately the IDs of all samples it concerns, so that the history of one sample is found through an index.
-- **The API cannot change or delete events.** It signs in to the database as `sample_hub_api`, which may only read and add them and cannot set their time. The migrations run as another role, which owns the tables. That role, and a superuser, can still change events: the log protects against mistakes and a taken-over API, not against the administrator of the database.
+- **The API cannot change or delete events.** It signs in to the database as `sample_hub_api`, which may only read and add them and cannot set their time. The migrations run as another role, which owns the tables. That role, and a superuser, can still change events: the log does not protect against the administrator of the database.
+- **Written events are safe from a taken-over API, new ones are not.** It could add false events in anyone's name, or change data without an event.
+- **Each installation needs its own PostgreSQL server.** Roles belong to the whole server, so two installations on one server would share `sample_hub_api` and its password.
 - **Rights are granted per table**, in the migration that creates it. A forgotten grant shows up at once, because the tests use the rights of the API.
 - **An account with events cannot be deleted**, so that it stays known who did what.
 

@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
@@ -10,6 +11,11 @@ from sample_hub_api.shared.db.accounts import Account
 from sample_hub_api.shared.db.events import Event
 from sample_hub_api.shared.events import Change, record_event
 from tests.factories import make_account
+
+
+@dataclass
+class SignIn:
+    password_hash: str
 
 
 def renamed(account: Account, new_name: str) -> Change:
@@ -139,6 +145,7 @@ async def test_values_come_back_as_they_were(session: AsyncSession) -> None:
         {"password_hash": "invented-secret"},
         {"Password_Hash": "invented-secret"},
         {"sign_in": [{"password_hash": "invented-secret"}]},
+        {"sign_in": SignIn(password_hash="invented-secret")},
     ],
 )
 def test_secret_is_refused_without_quoting_it(new: dict[str, object]) -> None:
@@ -172,3 +179,19 @@ async def test_malformed_event_is_refused_before_it_is_sent(
         record_event(session, actor_id=None, action=action, changes=changes)
 
     assert not session.new
+
+
+def test_new_object_without_an_id_is_refused() -> None:
+    account = Account(name="Invented Person", email="person@example.com")
+
+    with pytest.raises(TypeError, match="flush"):
+        Change(kind="account", id=account.id, old=None, new={"name": account.name})
+
+
+def test_old_state_does_not_follow_later_changes() -> None:
+    tags = ["invented-a"]
+    change = Change(kind="sample", id=uuid4(), old={"tags": tags}, new={"tags": ["invented-b"]})
+
+    tags.append("invented-c")
+
+    assert change.to_json()["old"] == {"tags": ["invented-a"]}

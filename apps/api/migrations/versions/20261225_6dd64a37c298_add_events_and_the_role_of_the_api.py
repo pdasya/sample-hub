@@ -27,17 +27,27 @@ END
 $$
 """
 
-# Grants do not limit a superuser, the owner of the table or a member of the owner's role. Such a
-# member can switch to that role even if it does not inherit its rights.
+# For a role that somebody else created, for example a hosting provider. Grants do not limit a
+# superuser or an owner, and a member of another role can switch to it even without its rights.
 CHECK_API_ROLE = """
 DO $$
+DECLARE
+    api CONSTANT oid := 'sample_hub_api'::regrole;
 BEGIN
-    IF has_table_privilege('sample_hub_api', 'events', 'DELETE, TRUNCATE')
-        OR has_any_column_privilege('sample_hub_api', 'events', 'UPDATE')
-        OR pg_has_role('sample_hub_api', current_user, 'MEMBER')
+    IF (SELECT rolsuper FROM pg_roles WHERE oid = api)
+        OR EXISTS (SELECT FROM pg_auth_members WHERE member = api)
+        OR EXISTS (SELECT FROM pg_database WHERE datname = current_database() AND datdba = api)
+        OR EXISTS (
+            SELECT FROM pg_class JOIN pg_namespace ON pg_namespace.oid = relnamespace
+            WHERE pg_class.oid = 'events'::regclass AND api IN (relowner, nspowner)
+        )
+        OR has_table_privilege(api, 'events', 'DELETE, TRUNCATE, TRIGGER')
+        OR has_any_column_privilege(api, 'events', 'UPDATE')
+        OR has_column_privilege(api, 'events', 'created_at', 'INSERT')
+        OR has_column_privilege(api, 'events', 'id', 'INSERT')
     THEN
-        RAISE EXCEPTION 'The role sample_hub_api could change or delete events'
-            USING HINT = 'It must not be a superuser or a member of the role that runs migrations.';
+        RAISE EXCEPTION 'The role sample_hub_api could change, delete or backdate events'
+            USING HINT = 'It must be no superuser, own nothing and be a member of no other role.';
     END IF;
 END
 $$
@@ -80,6 +90,8 @@ def upgrade() -> None:
     )
     op.execute(CREATE_API_ROLE)
     op.execute(f"GRANT SELECT, INSERT, UPDATE, DELETE ON {ACCOUNT_TABLES} TO sample_hub_api")
+    # Default privileges of the server may already have granted more on a new table.
+    op.execute("REVOKE ALL ON events FROM PUBLIC, sample_hub_api")
     # The time and the id are left out, so that the API cannot backdate an event.
     op.execute(
         "GRANT SELECT, INSERT (actor_id, action, changes, sample_ids) ON events TO sample_hub_api"
