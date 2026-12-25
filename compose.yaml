@@ -71,10 +71,16 @@ services:
       SAMPLE_HUB_S3_BUCKET: sample-hub
       SAMPLE_HUB_S3_ACCESS_KEY_ID: sample_hub
       SAMPLE_HUB_S3_SECRET_ACCESS_KEY: sample_hub
+      SAMPLE_HUB_SMTP_HOST: mail
+      SAMPLE_HUB_SMTP_PORT: "1025"
+      SAMPLE_HUB_SMTP_SECURITY: none
+      SAMPLE_HUB_EMAIL_FROM: Sample Hub <sample-hub@example.com>
     depends_on:
       db:
         condition: service_healthy
       files:
+        condition: service_healthy
+      mail:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
@@ -137,6 +143,15 @@ services:
       interval: 10s
       start_period: 30s
       start_interval: 1s
+
+  # Catches every email instead of delivering it, and shows it at http://localhost:8025.
+  mail:
+    image: axllent/mailpit:v1.35.1
+    environment:
+      MP_DISABLE_VERSION_CHECK: "true"
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
 
 volumes:
   db-data:

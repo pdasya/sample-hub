@@ -2,7 +2,7 @@
 
 Sample Hub tracks series of samples from weighing and synthesis to measurement: what is done, what is not, and which files and results belong to each sample. The first version is for one research group that works mostly with crystals.
 
-The project has just started: the web app, the API, the database and the file store run, and people can sign in, but there is nothing to use yet. The [Roadmap](https://github.com/pdasya/sample-hub/issues/157) lists the tasks.
+The project has just started: the web app, the API, the database and the file store run, and people can sign up through the API and sign in, but there is nothing to use yet. The [Roadmap](https://github.com/pdasya/sample-hub/issues/157) lists the tasks.
 
 - [Architecture and stack](docs/architecture.md)
 - [Database](docs/database.md)
@@ -62,15 +62,16 @@ The containers of the web app and the API are not built there: the image builds 
 pnpm dev
 ```
 
-This starts the web app, the API, PostgreSQL and the file store in Docker, brings the tables of the database up to date, and passes every change of the code to them. The first start downloads the images and takes a few minutes. Ctrl+C stops everything.
+This starts the web app, the API, PostgreSQL, the file store and a mail server for tests in Docker, brings the tables of the database up to date, and passes every change of the code to them. The first start downloads the images and takes a few minutes. Ctrl+C stops everything.
 
 - Web app: http://localhost:5173
 - API description: http://localhost:5173/api/docs
 - State of the database and the file store: http://localhost:5173/api/ready
+- Emails that the application sends: http://localhost:8025. The local mail server delivers none of them
 
-If another project uses port 5173, choose a different one: `SAMPLE_HUB_PORT=5174 pnpm dev`. PostgreSQL uses port 5432 and the file store 8333. All ports are open only to your own computer.
+If another project uses port 5173, choose a different one: `SAMPLE_HUB_PORT=5174 pnpm dev`. PostgreSQL uses port 5432, the file store 8333, and the mail server 1025 and 8025. All ports are open only to your own computer.
 
-Signing up is not built yet. While the application runs, this adds an invented person to the local database, who signs in with `person@example.com` and `invented-password`:
+The sign-up screen is not built yet. While the application runs, this adds an invented person to the local database, who signs in with `person@example.com` and `invented-password`:
 
 ```sh
 docker compose exec -T db psql --username sample_hub < scripts/add-local-account.sql
@@ -85,7 +86,7 @@ The database and the files are kept in Docker volumes and survive a restart. `do
 To run the API and the web app directly, for example with a debugger, start each command in its own terminal:
 
 ```sh
-docker compose up --wait db files
+docker compose up --wait db files mail
 pnpm db:migrate
 pnpm dev:api
 pnpm dev:web

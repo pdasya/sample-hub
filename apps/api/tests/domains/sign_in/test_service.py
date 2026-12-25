@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from sample_hub_api.domains.sign_in import service
+from sample_hub_api.shared.auth.attempts import TooManyAttemptsError
 from sample_hub_api.shared.db.accounts import SignInAttempts
 
 
@@ -24,7 +25,7 @@ async def test_simultaneous_attempts_do_not_pass_the_limit(
                 await service.sign_in(
                     session, "nobody@example.com", "invented-password", previous_token=None
                 )
-            except (service.WrongCredentialsError, service.TooManyAttemptsError) as error:
+            except (service.WrongCredentialsError, TooManyAttemptsError) as error:
                 return type(error).__name__
         return "signed in"
 

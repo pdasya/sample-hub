@@ -27,6 +27,7 @@ Sample Hub is one application with a small core. Analysis tools such as SeeBand,
 | Database                    | PostgreSQL 18, with SQLAlchemy and Alembic                                 |
 | Files                       | Behind an S3-compatible interface, so that the host can change             |
 | Job queue                   | Procrastinate, which keeps it in PostgreSQL, once a stored queue is needed |
+| Email                       | SMTP, with Mailpit as the local mail server                                |
 | Sign-in                     | Email and password. University sign-in can be added later                  |
 | Repository                  | Public, separate from seeband-web                                          |
 | Hosting                     | Cloud, provider not chosen. Docker Compose on a local machine until then   |
@@ -52,16 +53,28 @@ Decided on 2026-12-25: the API uses SQLAlchemy asynchronously (`AsyncSession`), 
 
 ### Accounts and sign-in
 
-- **Anyone can sign up, but an account alone opens no shared data.** A person joins a workspace only by invitation. Not built yet: signing up ([#193](https://github.com/pdasya/sample-hub/issues/193), [#194](https://github.com/pdasya/sample-hub/issues/194)) and invitations ([#30](https://github.com/pdasya/sample-hub/issues/30)).
+- **Anyone can sign up, but an account alone opens no shared data.** A person joins a workspace only by invitation. Not built yet: the sign-up screen ([#194](https://github.com/pdasya/sample-hub/issues/194)), the personal workspace ([#142](https://github.com/pdasya/sample-hub/issues/142)) and invitations ([#30](https://github.com/pdasya/sample-hub/issues/30)).
 - **The account is separate from the way of signing in.** `accounts` holds the person's name and email address, and `account_passwords` the hash of the password. Another way, such as a university sign-in, is one more table that points at the account, so no account has to be moved or changed.
 - **An email address is unique regardless of letter case**, through a unique index on `lower(email)`. It is stored as typed, and only visible ASCII characters are accepted, so that invisible characters or lookalikes from other alphabets cannot make a second address that looks the same.
 - **Passwords:** Argon2id from `argon2-cffi`, with 64 MiB of memory (the second recommended option of RFC 9106). The API and the database refuse a value that does not start like an Argon2id hash, `$argon2id$`.
+- **A new password** has at least 10 characters, with a digit, an upper-case and a lower-case letter, and is not the email address.
 - **Sessions are rows in PostgreSQL**, not signed tokens, so that signing out or changing a password ends them at once. The browser gets a random token, and the database keeps only its SHA-256. Signing out deletes the row. A session lasts 30 days from signing in, however often it is used.
 - **The token travels in a cookie** that scripts cannot read (`HttpOnly`), that is sent only over HTTPS (`Secure`) and that a browser accepts only from this very host (`__Host-`). On a local machine there is no HTTPS, and Safari refuses such a cookie there, so `SAMPLE_HUB_SESSION_COOKIE_SECURE=false` turns the last two off.
 - **Other sites cannot act for a signed-in person.** Their changing requests come without the cookie (`SameSite=Lax`). A subdomain of the same domain does get it sent, but cannot send JSON or `DELETE`, because the API allows no other origin. A `POST` with a form (`multipart/form-data`) or without a body is not covered by this: the task that adds the first one has to check the origin.
 - **10 attempts for one address within 15 minutes**, then the API refuses that address until the 15 minutes are over, also with the right password. A successful sign-in starts the count anew. Counting happens in PostgreSQL before the password is checked, so that neither a restart nor simultaneous requests get around it.
 - **The answer does not say whether an address has an account.** A wrong password and an unknown address get the same answer after the same calculation, and unknown addresses are blocked too.
-- **Known limits.** Anyone who knows a person's address can keep them from signing in, 15 minutes at a time. Sessions that are already open go on working. Attempts are not limited per sender, because the address of the sender can be trusted only when the proxy of the server is known, see [#119](https://github.com/pdasya/sample-hub/issues/119). At most four passwords are checked at a time in each API process, so that a flood of attempts cannot use up the memory, but it would make everyone else wait. The size of a request is not limited either; that also belongs to the proxy.
+- **A code from an email confirms the address, and only then the account is created.** So every account has a confirmed address, which invitations rely on, and nobody signs in before. Entering the code also signs in. A code, not a link, because mail scanners open links and would use them up.
+- **A code has 6 digits and works for 15 minutes, once, and for at most 5 attempts.** A new one replaces the old one. The database keeps it as an Argon2id hash, because all codes could be tried against a fast hash in a moment.
+- **Each sign-up has its own password and code.** Whoever signs up with the address of someone else neither gets the code nor changes the sign-up of its owner.
+- **Signing up does not say whether an address has an account either.** A known address goes through the same steps with the same answers, and only the email differs. It is sent apart from the request, so the time of the answer shows nothing.
+- **5 emails to one mailbox within an hour.** Spellings that many providers deliver to one mailbox, such as `a.b+x@` and `ab@`, share the count. With 5 attempts for each code, a stranger has 25 guesses an hour for one address, each time with an email to its owner.
+- **Known limits.** Anyone who knows a person's address can keep them from signing in, 15 minutes at a time, or from signing up, an hour at a time. Sessions that are already open go on working. Attempts are not limited per sender, because the address of the sender can be trusted only when the proxy of the server is known, see [#119](https://github.com/pdasya/sample-hub/issues/119). At most four passwords are checked at a time in each API process, so that a flood of attempts cannot use up the memory, but it would make everyone else wait. The size of a request is not limited either; that also belongs to the proxy.
+
+### Email
+
+- **`smtplib` of the standard library, in a thread**, so sending needs no dependency. Any provider with SMTP works. The connection is encrypted unless `SAMPLE_HUB_SMTP_SECURITY=none`, which is only for a mail server on the same machine.
+- **An email is sent after the change is saved, and not repeated.** If the mail server is down or the API restarts, it is lost, and the person requests a new code. The log names the kind of failure, without the address. An email that nobody would request again, such as an invitation, needs the stored job queue first.
+- **On a local machine** Mailpit catches every email and shows it at http://localhost:8025.
 
 ### Event log
 

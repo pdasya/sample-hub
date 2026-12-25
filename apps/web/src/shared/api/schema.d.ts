@@ -56,6 +56,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sign-ups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Sign Up
+         * @description Sends an email with a code of 6 digits. The account is created when the code is entered.
+         *
+         *     The answer is the same if the address already has an account; then the email says so and has no
+         *     code. After 5 emails to one address within an hour: 429 with `too_many_attempts`.
+         */
+        post: operations["start_sign_up"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sign-ups/{sign_up_id}/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send New Code
+         * @description Sends a new code, and the old one stops working.
+         *
+         *     A sign-up is kept for a day. After that, or once its account exists: 404 with `not_found`. The
+         *     limit on emails is the one of signing up.
+         */
+        post: operations["send_new_code"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sign-ups/{sign_up_id}/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Sign Up
+         * @description Creates the account and signs in to it.
+         *
+         *     A code works for 15 minutes. A wrong one: 400 with `wrong_code`. After 5 wrong ones, and for a
+         *     code that is too old or used: 410 with `code_expired`.
+         */
+        post: operations["confirm_sign_up"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -104,6 +173,9 @@ export interface components {
          *     - `not_signed_in`: the request needs a session, and there is none or it has ended.
          *     - `wrong_credentials`: the address or the password is wrong. It is not said which.
          *     - `too_many_attempts`: refused for now. The header `Retry-After` says for how many seconds.
+         *     - `wrong_code`: the code from the email is wrong and can be entered again.
+         *     - `code_expired`: no code works any more: it is too old, was used, or was entered wrongly too
+         *       often. A new one can be requested.
          *     - `forbidden`: the record is visible, but this person may not change it.
          *     - `not_found`: the record does not exist, or this person may not see it.
          *     - `edit_conflict`: someone else changed the record after it was loaded.
@@ -114,7 +186,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "not_signed_in" | "wrong_credentials" | "too_many_attempts" | "forbidden" | "not_found" | "edit_conflict" | "validation_error" | "http_error" | "internal_error";
+            code: "not_signed_in" | "wrong_credentials" | "too_many_attempts" | "wrong_code" | "code_expired" | "forbidden" | "not_found" | "edit_conflict" | "validation_error" | "http_error" | "internal_error";
             /** Message */
             message: string;
             /** Details */
@@ -141,6 +213,38 @@ export interface components {
              * @enum {string}
              */
             file_store: "ok" | "unavailable";
+        };
+        /** SignUpCode */
+        SignUpCode: {
+            /** Code */
+            code: string;
+        };
+        /**
+         * SignUpRequest
+         * @description The password has at least 10 characters, with a digit, an upper-case and a lower-case letter,
+         *     and is not the email address. Otherwise `details` has the code `weak_password`.
+         */
+        SignUpRequest: {
+            /** Name */
+            name: string;
+            /** Email */
+            email: string;
+            /**
+             * Password
+             * Format: password
+             */
+            password: string;
+        };
+        /**
+         * SignUpStarted
+         * @description `id` names this sign-up in the next requests. An address with an account gets one too.
+         */
+        SignUpStarted: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
         };
     };
     responses: never;
@@ -266,6 +370,103 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    start_sign_up: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignUpRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignUpStarted"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    send_new_code: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sign_up_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    confirm_sign_up: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sign_up_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignUpCode"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentAccount"];
+                };
             };
             /** @description Any error */
             default: {

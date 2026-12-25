@@ -1,0 +1,103 @@
+import logging
+import smtplib
+from email.message import EmailMessage
+from typing import Any
+
+import pytest
+
+from sample_hub_api.shared.email.mailer import Email, open_mailer
+
+EMAIL = Email(to="person@example.com", subject="Invented subject", text="Invented text\n")
+SETTINGS: dict[str, Any] = {
+    "host": "mail.example.com",
+    "port": 587,
+    "security": "starttls",
+    "username": "invented",
+    "password": "invented-secret",
+    "sender": "Sample Hub <hub@example.com>",
+}
+
+
+class FakeServer:
+    """Stands in for the connection to the mail server and notes what happens on it."""
+
+    steps: list[str]
+    messages: list[EmailMessage]
+    refuses_tls = False
+    refuses_address = False
+
+    def __init__(self, *_: object, **__: object) -> None:
+        self.steps.append("connect")
+
+    def __enter__(self) -> "FakeServer":
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
+
+    def close(self) -> None:
+        self.steps.append("close")
+
+    def starttls(self, *, context: object) -> None:
+        if self.refuses_tls:
+            raise smtplib.SMTPNotSupportedError("STARTTLS not supported")
+        self.steps.append("starttls")
+
+    def login(self, username: str, password: str) -> None:
+        self.steps.append(f"login {username} {password}")
+
+    def send_message(self, message: EmailMessage) -> None:
+        if self.refuses_address:
+            raise smtplib.SMTPRecipientsRefused({EMAIL.to: (550, b"No such mailbox")})
+        self.steps.append("send")
+        self.messages.append(message)
+
+
+@pytest.fixture
+def server(monkeypatch: pytest.MonkeyPatch) -> type[FakeServer]:
+    class Server(FakeServer):
+        steps: list[str] = []
+        messages: list[EmailMessage] = []
+
+    monkeypatch.setattr(smtplib, "SMTP", Server)
+    return Server
+
+
+async def test_closing_waits_until_the_email_is_sent(server: type[FakeServer]) -> None:
+    async with open_mailer(**SETTINGS) as mailer:
+        mailer.send_soon(EMAIL)
+        assert server.steps == []
+
+    assert server.steps == [
+        "connect",
+        "starttls",
+        "login invented invented-secret",
+        "send",
+        "close",
+    ]
+    (message,) = server.messages
+    assert (message["From"], message["To"]) == ("Sample Hub <hub@example.com>", EMAIL.to)
+    assert (message["Subject"], message.get_content()) == (EMAIL.subject, EMAIL.text)
+    assert message["Message-ID"].endswith("@example.com>")
+
+
+async def test_password_is_not_sent_without_encryption(server: type[FakeServer]) -> None:
+    server.refuses_tls = True
+
+    async with open_mailer(**SETTINGS) as mailer:
+        mailer.send_soon(EMAIL)
+
+    assert server.steps == ["connect", "close"]
+
+
+async def test_failure_is_logged_without_the_address(
+    server: type[FakeServer], caplog: pytest.LogCaptureFixture
+) -> None:
+    server.refuses_address = True
+
+    with caplog.at_level(logging.ERROR):
+        async with open_mailer(**SETTINGS) as mailer:
+            mailer.send_soon(EMAIL)
+
+    assert "SMTPRecipientsRefused" in caplog.text
+    assert EMAIL.to not in caplog.text

@@ -9,7 +9,9 @@ from fastapi.routing import APIRoute
 from sample_hub_api.app.settings import Settings
 from sample_hub_api.domains.health.router import router as health_router
 from sample_hub_api.domains.sign_in.router import router as sign_in_router
+from sample_hub_api.domains.sign_up.router import router as sign_up_router
 from sample_hub_api.shared.db.engine import create_sessionmaker, open_engine
+from sample_hub_api.shared.email.mailer import open_mailer
 from sample_hub_api.shared.errors import ERROR_RESPONSES, add_error_handlers
 from sample_hub_api.shared.files.store import open_file_store
 from sample_hub_api.shared.http.sign_in import SessionCookie
@@ -31,11 +33,20 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             access_key_id=settings.s3_access_key_id,
             secret_access_key=settings.s3_secret_access_key.get_secret_value(),
         ) as file_store,
+        open_mailer(
+            host=settings.smtp_host,
+            port=settings.smtp_port,
+            security=settings.smtp_security,
+            username=settings.smtp_username,
+            password=settings.smtp_password.get_secret_value() if settings.smtp_password else None,
+            sender=settings.email_from,
+        ) as mailer,
     ):
         app.state.engine = engine
         app.state.sessions = create_sessionmaker(engine)
         app.state.session_cookie = SessionCookie(is_secure=settings.session_cookie_secure)
         app.state.file_store = file_store
+        app.state.mailer = mailer
         yield
 
 
@@ -58,4 +69,5 @@ def create_app() -> FastAPI:
     add_error_handlers(app)
     app.include_router(health_router, prefix="/api")
     app.include_router(sign_in_router, prefix="/api")
+    app.include_router(sign_up_router, prefix="/api")
     return app

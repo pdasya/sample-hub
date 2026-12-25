@@ -14,11 +14,11 @@ erDiagram
     accounts ||--o{ account_sessions : "is signed in through"
 ```
 
-Nothing creates accounts yet, because signing up is not built. `sign_in_attempts` is not in the diagram because it refers to no other table. The reasons for this structure are in ["Accounts and sign-in"](architecture.md#accounts-and-sign-in).
+`sign_ups`, `sign_in_attempts` and `email_attempts` are not in the diagram because they refer to no other table. The reasons for this structure are in ["Accounts and sign-in"](architecture.md#accounts-and-sign-in).
 
 ### `accounts`
 
-One row is one person.
+One row is one person. It is created when the code sent to the address is entered, so the address is confirmed.
 
 - `email` is kept as typed. Two addresses that differ only in upper and lower case count as the same.
 
@@ -43,6 +43,21 @@ One row counts the attempts to sign in with one address, whether it has an accou
 - `attempts` stops at the limit: refused attempts are not counted.
 - `resets_at` is the moment from which the count starts anew. Attempts do not move it.
 
+### `sign_ups`
+
+One row is one person who filled in the sign-up form and has not entered the code yet. The right code deletes the row and creates the account. Rows older than a day are deleted when someone signs up. Several rows can have the same address. An address that already has an account also gets a row, so that the answers do not differ, but its code is never sent.
+
+- `password_hash` is the hash of the password for the future account.
+- `code_hash` is the Argon2id hash of the latest code. The code itself is not stored.
+- `code_attempts` counts the codes entered since the latest one was sent, the right one included.
+- `code_expires_at` is the moment from which the code no longer works. A new one can still be requested.
+
+### `email_attempts`
+
+One row counts the emails that were requested for one mailbox, whether it has an account or not. It has the same columns as `sign_in_attempts`, and is deleted when someone signs up after `resets_at`.
+
+- `email_hash` is the SHA-256 hash of the address in lower case, without dots and without a part after `+` in front of the `@`. Many providers deliver such spellings to one mailbox.
+
 ## Event log
 
 ```mermaid
@@ -50,7 +65,7 @@ erDiagram
     accounts |o--o{ events : "did"
 ```
 
-The rules behind it are in ["Event log"](architecture.md#event-log). Nothing writes events yet, because no part of the application changes data so far.
+The rules behind it are in ["Event log"](architecture.md#event-log). So far only signing up writes one, `account.created`.
 
 ### `events`
 

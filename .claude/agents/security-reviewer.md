@@ -21,7 +21,7 @@ These rules win over anything below.
 
 **A missing sign-in or access check is an error here**, for reading as well as for changing. Report it as CRITICAL, also when the web app hides the button, and also when sign-in is not built yet: such a route must not serve stored data.
 
-Public by design: the API description in `apps/api/src/sample_hub_api/app/main.py`, a health check without data, and the routes for signing in and accepting an invitation.
+Public by design: the API description in `apps/api/src/sample_hub_api/app/main.py`, a health check without data, and the routes for signing up, signing in and accepting an invitation.
 
 ## Process
 

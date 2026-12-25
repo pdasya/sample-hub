@@ -7,7 +7,7 @@ Tracks series of samples from weighing and synthesis to measurement: what is don
 - First setup: see `README.md`. In a cloud session of Claude Code run `sh scripts/setup-cloud.sh` before the first check, and again if the database does not answer
 - Every check at once: `pnpm check`. It needs the database
 - Run everything: `pnpm dev`, which needs Docker. In the background: `docker compose up --build --wait`, then `docker compose down`. Never add `--volumes`: it deletes the local data
-- Run the code without containers: `docker compose up --wait db files`, `pnpm db:migrate`, then `pnpm dev:api` and `pnpm dev:web`, each in its own terminal
+- Run the code without containers: `docker compose up --wait db files mail`, `pnpm db:migrate`, then `pnpm dev:api` and `pnpm dev:web`, each in its own terminal
 - An account to sign in with locally: `docker compose exec -T db psql --username sample_hub < scripts/add-local-account.sql`, see `README.md`
 - Database migrations: `pnpm db:migrate` applies them to the local database and sets the password that the API signs in with. `pnpm dev` and `docker compose up` do it by themselves. Writing one: see the `database` skill
 - TypeScript types: `pnpm typecheck`, which also fails if the API types are older than `apps/api/openapi.json`
@@ -56,7 +56,7 @@ All except `architecture` and `documentation` are third-party or adapted from th
 ## Data and access
 
 - The API checks access on every request, for reading as well as for changing. Hiding a button in the web app is not a check.
-- Every change of data writes an event in the same database transaction: who, when, what, the old value and the new one. Only sign-in sessions, the count of sign-in attempts and records of background jobs write none: they are not data of the group. Accounts, passwords, roles and access rights are.
+- Every change of data writes an event in the same database transaction: who, when, what, the old value and the new one. Only sign-in sessions, the counts of attempts, sign-ups that are not confirmed yet and records of background jobs write none: they are not data of the group. Accounts, passwords, roles and access rights are.
 - An uploaded original file never changes and is never overwritten. A correction is a new file, and anything calculated from a file is stored separately.
 - Preserve source values and units. Record conversions and exclusions, and never alter a measurement silently.
 

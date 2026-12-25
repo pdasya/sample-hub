@@ -6,10 +6,19 @@ from sample_hub_api.app.settings import Settings
 
 def test_session_cookie_is_secure_unless_told_otherwise(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("SAMPLE_HUB_SESSION_COOKIE_SECURE", raising=False)
-    for name in ("DATABASE_URL", "S3_ENDPOINT_URL", "S3_REGION", "S3_BUCKET"):
+    for name in (
+        "DATABASE_URL",
+        "S3_ENDPOINT_URL",
+        "S3_REGION",
+        "S3_BUCKET",
+        "SMTP_HOST",
+        "EMAIL_FROM",
+    ):
         monkeypatch.setenv(f"SAMPLE_HUB_{name}", "invented")
     monkeypatch.setenv("SAMPLE_HUB_S3_ACCESS_KEY_ID", "invented")
     monkeypatch.setenv("SAMPLE_HUB_S3_SECRET_ACCESS_KEY", "invented")
+
+    monkeypatch.setenv("SAMPLE_HUB_SMTP_PORT", "25")
 
     assert Settings().session_cookie_secure  # pyright: ignore[reportCallIssue]
 

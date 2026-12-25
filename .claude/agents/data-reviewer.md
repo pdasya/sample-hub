@@ -37,7 +37,7 @@ These rules win over anything below.
 
 ### Access
 
-- A route that reads or changes stored data without a check on the server is CRITICAL, also while roles or sign-in are not built yet. Public by design: the health check without data, the API description, signing in and accepting an invitation.
+- A route that reads or changes stored data without a check on the server is CRITICAL, also while roles or sign-in are not built yet. Public by design: the health check without data, the API description, signing up, signing in and accepting an invitation.
 - A check that only asks whether someone is signed in, where the action needs a role or the right to that series.
 - A check of one object and a change of another: the sample, piece, attempt or file from the request is never tied to the series that was checked. In a bulk action this holds for every item of the list.
 - A list, count, search, export or download that is not filtered by what the person may see.
@@ -79,7 +79,7 @@ These rules win over anything below.
 
 ## Not a finding
 
-- A missing event for a sign-in session, the count of sign-in attempts or the record of a background job, see `CLAUDE.md`, or for `updated_at`. What a job changes still needs one.
+- A missing event for a sign-in session, a count of attempts, a sign-up that is not confirmed yet or the record of a background job, see `CLAUDE.md`, or for `updated_at`. What a job changes still needs one.
 - Reference rows such as units that a migration inserts without an event.
 - A missing lock timeout, `NOT VALID` or concurrent index while nobody works in Sample Hub yet. The database skill says when they start to matter.
 - A missing access check or event for a table or helper that no route, job or script reaches yet. Say in one line what the first one needs. Migrations, constraints, cascades, grants and file keys are still checked in full.

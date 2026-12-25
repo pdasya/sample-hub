@@ -3,12 +3,36 @@
 from dataclasses import dataclass
 from http import HTTPStatus
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import Depends, HTTPException, Request, Response
+from pydantic import ConfigDict
 
+from sample_hub_api.shared.auth.attempts import TooManyAttemptsError
 from sample_hub_api.shared.auth.sessions import SESSION_LIFETIME, find_signed_in_account
 from sample_hub_api.shared.db.accounts import Account
+from sample_hub_api.shared.errors import ApiError
 from sample_hub_api.shared.http.session import DatabaseSession
+from sample_hub_api.shared.schemas import ResponseModel
+
+
+class CurrentAccount(ResponseModel):
+    """The person who is signed in."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    name: str
+    email: str
+
+
+def too_many_attempts(error: TooManyAttemptsError) -> ApiError:
+    return ApiError(
+        HTTPStatus.TOO_MANY_REQUESTS,
+        "too_many_attempts",
+        str(error),
+        headers={"Retry-After": str(error.retry_after_s)},
+    )
 
 
 @dataclass(frozen=True, slots=True)

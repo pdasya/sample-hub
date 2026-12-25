@@ -7,6 +7,8 @@ export enum ApiErrorCode {
   NotSignedIn = "not_signed_in",
   WrongCredentials = "wrong_credentials",
   TooManyAttempts = "too_many_attempts",
+  WrongCode = "wrong_code",
+  CodeExpired = "code_expired",
   Forbidden = "forbidden",
   NotFound = "not_found",
   EditConflict = "edit_conflict",
