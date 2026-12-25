@@ -21,7 +21,7 @@ from sample_hub_api.shared.db.accounts import Account, AccountSession, EmailAtte
 from sample_hub_api.shared.db.events import Event
 from sample_hub_api.shared.http.sign_in import SessionCookie
 from tests.conftest import Outbox
-from tests.factories import make_account, make_account_with_password
+from tests.factories import make_account, make_account_with_password, make_personal_workspace
 
 COOKIE = SessionCookie(is_secure=True).name
 EMAIL = "Invented.Person@example.com"
@@ -98,7 +98,7 @@ async def test_created_account_is_one_event_without_secrets(
 
     event = (await session.scalars(select(Event))).one()
 
-    account, password = event.changes
+    account, password, workspace = event.changes
     assert (str(event.actor_id), event.action) == (account_id, "account.created")
     assert account == {
         "kind": "account",
@@ -107,6 +107,21 @@ async def test_created_account_is_one_event_without_secrets(
         "new": {"name": "Invented Person", "email": EMAIL},
     }
     assert (password["kind"], password["old"], password["new"]) == ("account_password", {}, {})
+    assert (workspace["kind"], workspace["old"]) == ("workspace", None)
+    assert workspace["new"] == {"personal_account_id": account_id}
+
+
+async def test_new_account_has_one_personal_workspace(
+    client: AsyncClient, session: AsyncSession, outbox: Outbox, start: StartSignUp
+) -> None:
+    await make_personal_workspace(session, await make_account(session))
+    await enter(client, await start(), last_code(outbox))
+
+    (workspace,) = (await client.get("/api/workspaces")).json()
+
+    assert workspace["is_personal"] is True
+    opened = await client.get(f"/api/workspaces/{workspace['id']}")
+    assert (opened.status_code, opened.json()) == (200, workspace)
 
 
 async def test_database_holds_neither_the_code_nor_the_password(

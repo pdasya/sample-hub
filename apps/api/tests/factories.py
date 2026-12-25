@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from sample_hub_api.shared.auth.passwords import hash_password
 from sample_hub_api.shared.db.accounts import Account, AccountPassword
+from sample_hub_api.shared.db.workspaces import Workspace
 
 PASSWORD = "invented-password"
 
@@ -28,3 +29,10 @@ async def make_account_with_password(session: AsyncSession, **values: Any) -> Ac
     session.add(AccountPassword(account_id=account.id, password_hash=hash_password(PASSWORD)))
     await session.flush()
     return account
+
+
+async def make_personal_workspace(session: AsyncSession, account: Account) -> Workspace:
+    workspace = Workspace(personal_account_id=account.id)
+    session.add(workspace)
+    await session.flush()
+    return workspace
