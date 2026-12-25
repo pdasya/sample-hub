@@ -24,6 +24,11 @@ There is no linter, test or CI yet. The pull request that adds a command, a skil
 
 All except `architecture` are third-party or adapted from third-party guides, see `.claude/skills/THIRD_PARTY.md`. Project rules win over them; `architecture` lists where FastAPI's advice does not apply.
 
+## Agents
+
+- `code-reviewer`, `python-reviewer`, `fastapi-reviewer`, `typescript-reviewer`, `react-reviewer`, `security-reviewer`: reviewers in `.claude/agents` that only read and report. Run them when asked, and only those that match the changed files.
+- They are adapted from a third party, see `.claude/THIRD_PARTY.md`.
+
 ## Branches and pull requests
 
 - Work only in a branch. Never commit or push to `main`, and never merge a pull request or turn on auto-merge: the maintainer reviews it and decides. Permission to implement is not permission to merge.
