@@ -34,7 +34,8 @@ All except `architecture` and `documentation` are third-party or adapted from th
 ## Agents
 
 - `code-reviewer`, `python-reviewer`, `fastapi-reviewer`, `typescript-reviewer`, `react-reviewer`, `security-reviewer`: reviewers in `.claude/agents` that only read and report. Run them when asked, and only those that match the changed files.
-- They are adapted from a third party, see `.claude/THIRD_PARTY.md`.
+- `data-reviewer`: the same kind of reviewer for migrations, access rights, the event log and original files.
+- All except `data-reviewer` are adapted from a third party, see `.claude/THIRD_PARTY.md`.
 
 ## Branches and pull requests
 
@@ -51,7 +52,7 @@ All except `architecture` and `documentation` are third-party or adapted from th
 ## Data and access
 
 - The API checks access on every request, for reading as well as for changing. Hiding a button in the web app is not a check.
-- Every change of data writes an event in the same database transaction: who, when, what, the old value and the new one.
+- Every change of data writes an event in the same database transaction: who, when, what, the old value and the new one. Only sign-in sessions and records of background jobs write none: they are not data of the group. Accounts, passwords, roles and access rights are.
 - An uploaded original file never changes and is never overwritten. A correction is a new file, and anything calculated from a file is stored separately.
 - Preserve source values and units. Record conversions and exclusions, and never alter a measurement silently.
 
