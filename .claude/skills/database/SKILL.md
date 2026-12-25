@@ -54,5 +54,6 @@ The engine is in `shared/db/engine.py`, `Base` in `shared/db/base.py`, the first
 
 - [ ] The change and its event are in one transaction, with one `commit()`.
 - [ ] The migration was read line by line, and `alembic upgrade head` and `alembic check` pass on an empty database.
+- [ ] `docs/database.md` describes the new state of the tables, see the `documentation` skill.
 - [ ] Every new constraint has a test that breaks it, see the `testing` skill.
 - [ ] No list loads its rows one by one.

@@ -88,5 +88,6 @@ Linters enforce most of the style, and the formatting can be fixed automatically
 - **File names:** kebab-case in `apps/web` and for TypeScript in `packages`, such as `sample-card.tsx`. Python modules use snake_case.
 - **Complexity:** long or deeply nested functions give a warning and do not fail the checks. Split such a function along its own steps when you change it.
 - **Tests:** the [testing skill](.claude/skills/testing/SKILL.md) says what to test and how.
+- **Documents:** the [documentation skill](.claude/skills/documentation/SKILL.md) says which document changes together with which code.
 
 The files in `.claude/skills` are written for coding agents, but they are plain Markdown and useful to everyone. Many are third-party guides: where one says something else than `CLAUDE.md` or the architecture skill, the project rules win.
