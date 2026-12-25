@@ -1,5 +1,8 @@
 import type { components } from "./schema";
 
+export { apiQuery, apiRequest } from "./client";
+export { ApiError } from "./errors";
+export { createQueryClient } from "./query-client";
 export type { paths } from "./schema";
 
 /** A type of the API by its name in the OpenAPI description, such as `Schema<"Readiness">`. */

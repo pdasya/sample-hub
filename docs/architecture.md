@@ -22,6 +22,7 @@ Sample Hub is one application with a small core. Analysis tools such as SeeBand,
 | Matrix of samples and steps | TanStack Table                                                             |
 | Tests of the web app        | Vitest with Testing Library and jsdom, as in seeband-web                   |
 | API                         | Python and FastAPI                                                         |
+| Requests of the web app     | openapi-fetch with the generated types, and TanStack Query                 |
 | API types                   | TypeScript types generated from the API's OpenAPI description              |
 | Database                    | PostgreSQL 18, with SQLAlchemy and Alembic                                 |
 | Files                       | Behind an S3-compatible interface, so that the host can change             |
@@ -31,6 +32,13 @@ Sample Hub is one application with a small core. Analysis tools such as SeeBand,
 | Hosting                     | Cloud, provider not chosen. Docker Compose on a local machine until then   |
 
 No real data is uploaded until the university's rules on keeping it in the cloud are known.
+
+### Requests and errors
+
+- **One error format.** Every error of the API has a `code`, a `message` for developers and `details` about a wrong request. The web app chooses its text by the code and never shows the message, because a message can hold data. For the same reason a validation error does not repeat the submitted value.
+- **A code, not only a status.** A 409 can mean that someone else changed the record or that a name is taken, and these need different texts.
+- **Queries are repeated once,** and only if the connection was lost or the server is unavailable for a moment.
+- **A change is never repeated by itself,** also not when the connection comes back: it may have been saved although the answer was lost. The person is told to check.
 
 ### Database access
 

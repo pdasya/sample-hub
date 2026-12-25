@@ -24,6 +24,16 @@
               }
             }
           },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "503": {
             "description": "The database or the file store does not answer",
             "content": {
@@ -40,6 +50,75 @@
   },
   "components": {
     "schemas": {
+      "ErrorDetail": {
+        "properties": {
+          "location": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "location",
+          "code",
+          "message"
+        ],
+        "title": "ErrorDetail",
+        "description": "One problem in a request. `location` is the path to it, such as `[\"body\", \"label\"]`."
+      },
+      "ErrorResponse": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "forbidden",
+              "not_found",
+              "edit_conflict",
+              "validation_error",
+              "http_error",
+              "internal_error"
+            ],
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "details": {
+            "items": {
+              "$ref": "#/components/schemas/ErrorDetail"
+            },
+            "type": "array",
+            "title": "Details"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "details"
+        ],
+        "title": "ErrorResponse",
+        "description": "The web app chooses its text by `code`. `message` is English text for developers.\n\n- `forbidden`: the record is visible, but this person may not change it.\n- `not_found`: the record does not exist, or this person may not see it.\n- `edit_conflict`: someone else changed the record after it was loaded.\n- `validation_error`: `details` lists what is wrong in the request."
+      },
       "Readiness": {
         "properties": {
           "status": {

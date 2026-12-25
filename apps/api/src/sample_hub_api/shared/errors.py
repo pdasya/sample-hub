@@ -1,0 +1,116 @@
+"""The one format of every error of the API, and the handlers that produce it."""
+
+from http import HTTPStatus
+from typing import Any, Literal
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException
+
+from sample_hub_api.shared.schemas import ResponseModel
+
+ErrorCode = Literal[
+    "forbidden",
+    "not_found",
+    "edit_conflict",
+    "validation_error",
+    "http_error",
+    "internal_error",
+]
+
+
+class ErrorDetail(ResponseModel):
+    """One problem in a request. `location` is the path to it, such as `["body", "label"]`."""
+
+    location: list[str | int]
+    code: str
+    message: str
+
+
+class ErrorResponse(ResponseModel):
+    """The web app chooses its text by `code`. `message` is English text for developers.
+
+    - `forbidden`: the record is visible, but this person may not change it.
+    - `not_found`: the record does not exist, or this person may not see it.
+    - `edit_conflict`: someone else changed the record after it was loaded.
+    - `validation_error`: `details` lists what is wrong in the request.
+    """
+
+    code: ErrorCode
+    message: str
+    details: list[ErrorDetail]
+
+
+# As the default response it also replaces FastAPI's own 422, which has another format.
+ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
+    "default": {"model": ErrorResponse, "description": "Any error"}
+}
+
+_CODES: dict[int, ErrorCode] = {
+    HTTPStatus.FORBIDDEN: "forbidden",
+    HTTPStatus.NOT_FOUND: "not_found",
+}
+
+
+class ApiError(Exception):
+    """An error that a route reports with its own code, such as 409 with `edit_conflict`."""
+
+    def __init__(self, status_code: int, code: ErrorCode, message: str) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+        self.code: ErrorCode = code
+        self.message = message
+
+
+def _error_response(
+    status_code: int,
+    code: ErrorCode,
+    message: str,
+    details: list[ErrorDetail] | None = None,
+    headers: dict[str, str] | None = None,
+) -> JSONResponse:
+    body = ErrorResponse(code=code, message=message, details=details or [])
+    return JSONResponse(body.model_dump(mode="json"), status_code=status_code, headers=headers)
+
+
+def _handle_api_error(_: Request, error: Exception) -> JSONResponse:
+    assert isinstance(error, ApiError)
+    return _error_response(error.status_code, error.code, error.message)
+
+
+def _handle_http_exception(_: Request, error: Exception) -> JSONResponse:
+    assert isinstance(error, HTTPException)
+    return _error_response(
+        error.status_code,
+        _CODES.get(error.status_code, "http_error"),
+        str(error.detail),
+        # A 405 must keep its Allow header.
+        headers=dict(error.headers) if error.headers else None,
+    )
+
+
+def _handle_validation_error(_: Request, error: Exception) -> JSONResponse:
+    assert isinstance(error, RequestValidationError)
+    # Pydantic's `input` and `ctx` repeat submitted values, a password for example.
+    details = [
+        ErrorDetail(location=list(item["loc"]), code=item["type"], message=item["msg"])
+        for item in error.errors()
+    ]
+    return _error_response(
+        HTTPStatus.UNPROCESSABLE_CONTENT, "validation_error", "Invalid request", details
+    )
+
+
+def _handle_unexpected_error(_: Request, __: Exception) -> JSONResponse:
+    # Starlette raises the error again after this answer, so it still reaches the log.
+    return _error_response(
+        HTTPStatus.INTERNAL_SERVER_ERROR, "internal_error", "Internal server error"
+    )
+
+
+def add_error_handlers(app: FastAPI) -> None:
+    app.add_exception_handler(ApiError, _handle_api_error)
+    app.add_exception_handler(HTTPException, _handle_http_exception)
+    app.add_exception_handler(RequestValidationError, _handle_validation_error)
+    app.add_exception_handler(Exception, _handle_unexpected_error)

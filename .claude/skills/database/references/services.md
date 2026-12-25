@@ -58,8 +58,12 @@ from shared.db.attempts import Attempt, Sample
 from shared.events import Change, record_event
 
 
-class ConflictError(Exception):
-    """The router turns it into 409."""
+class EditConflictError(Exception):
+    """The router turns it into `ApiError(409, "edit_conflict", …)`."""
+
+
+class LabelTakenError(Exception):
+    """Also 409, but with a code of its own, because the person has to do something else."""
 
 
 async def rename_sample(
@@ -67,7 +71,7 @@ async def rename_sample(
 ) -> Sample:
     sample = await session.get_one(Sample, sample_id)
     if sample.version != version:
-        raise ConflictError("The sample was changed by someone else")
+        raise EditConflictError("The sample was changed by someone else")
     old = sample.label
     sample.label = label
     change = Change(kind="sample", id=sample_id, old={"label": old}, new={"label": label})
@@ -82,10 +86,10 @@ async def rename_sample(
         await session.commit()
     except StaleDataError as error:
         await session.rollback()
-        raise ConflictError("The sample was changed by someone else") from error
+        raise EditConflictError("The sample was changed by someone else") from error
     except IntegrityError as error:
         await session.rollback()
-        raise ConflictError("The label is taken") from error
+        raise LabelTakenError("The label is taken") from error
     return sample
 
 

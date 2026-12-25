@@ -28,6 +28,38 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * ErrorDetail
+         * @description One problem in a request. `location` is the path to it, such as `["body", "label"]`.
+         */
+        ErrorDetail: {
+            /** Location */
+            location: (string | number)[];
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+        };
+        /**
+         * ErrorResponse
+         * @description The web app chooses its text by `code`. `message` is English text for developers.
+         *
+         *     - `forbidden`: the record is visible, but this person may not change it.
+         *     - `not_found`: the record does not exist, or this person may not see it.
+         *     - `edit_conflict`: someone else changed the record after it was loaded.
+         *     - `validation_error`: `details` lists what is wrong in the request.
+         */
+        ErrorResponse: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "forbidden" | "not_found" | "edit_conflict" | "validation_error" | "http_error" | "internal_error";
+            /** Message */
+            message: string;
+            /** Details */
+            details: components["schemas"]["ErrorDetail"][];
+        };
         /** Readiness */
         Readiness: {
             /**
@@ -84,6 +116,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Readiness"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

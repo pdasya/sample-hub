@@ -11,8 +11,6 @@ from sample_hub_api.shared.schemas import ResponseModel
 
 METHODS = {"get", "put", "post", "delete", "options", "head", "patch", "trace"}
 SCHEMA_PREFIX = "#/components/schemas/"
-# FastAPI's own models for a refused request.
-FASTAPI_SCHEMAS = {"HTTPValidationError", "ValidationError"}
 
 
 class InventedQuantity(ResponseModel):
@@ -54,7 +52,7 @@ def optional_response_fields(description: dict[str, Any]) -> set[str]:
     waiting = [
         name for operation in operations(description) for name in references(operation["responses"])
     ]
-    seen = set(FASTAPI_SCHEMAS)
+    seen = set[str]()
     optional: set[str] = set()
     while waiting:
         name = waiting.pop()
@@ -90,6 +88,18 @@ def test_default_is_required_in_a_response_and_optional_in_a_request() -> None:
 
     assert optional_response_fields(description) == set()
     assert "required" not in description["components"]["schemas"]["InventedRequest"]
+
+
+def test_errors_of_a_route_with_input_have_one_format() -> None:
+    app = create_app()
+
+    @app.post("/invented")
+    async def save_invented(body: InventedRequest) -> None: ...
+
+    responses = app.openapi()["paths"]["/invented"]["post"]["responses"]
+
+    assert responses.keys() == {"200", "default"}
+    assert set(references(responses["default"])) == {"ErrorResponse"}
 
 
 def test_finds_a_nested_response_model_without_the_setting() -> None:
