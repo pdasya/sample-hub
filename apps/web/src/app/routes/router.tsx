@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 import { createBrowserRouter } from "react-router";
 
-import { NotBuiltPage } from "@/pages/not-built";
-import { NotFoundPage } from "@/pages/not-found";
-import { SignInPage } from "@/pages/sign-in";
-import { UnexpectedErrorPage } from "@/pages/unexpected-error";
-import { PATHS } from "@/shared/config";
+import { NotBuiltPage } from "@pages/not-built";
+import { NotFoundPage } from "@pages/not-found";
+import { SignInPage } from "@pages/sign-in";
+import { UnexpectedErrorPage } from "@pages/unexpected-error";
+import { PATHS } from "@shared/config";
 
 import { APP_STRINGS } from "../config/strings";
 import { AppLayout } from "../layout/app-layout";

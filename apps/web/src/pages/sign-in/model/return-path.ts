@@ -1,6 +1,6 @@
 import type { Location } from "react-router";
 
-import { PATHS } from "@/shared/config";
+import { PATHS } from "@shared/config";
 
 /** Travels in the history entry, not in the address, so that no link can choose where it leads. */
 export const returnState = ({ pathname, search, hash }: Location) => ({

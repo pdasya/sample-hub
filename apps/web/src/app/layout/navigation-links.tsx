@@ -1,9 +1,9 @@
 import { type ReactNode, useId } from "react";
 import { NavLink } from "react-router";
 
-import { PATHS } from "@/shared/config";
-import { cn } from "@/shared/lib/utils";
-import { Badge } from "@/shared/ui/badge";
+import { PATHS } from "@shared/config";
+import { cn } from "@shared/lib/utils";
+import { Badge } from "@shared/ui/badge";
 
 import { APP_STRINGS } from "../config/strings";
 import { MODULE_LINKS, SCREEN_LINKS } from "./navigation";

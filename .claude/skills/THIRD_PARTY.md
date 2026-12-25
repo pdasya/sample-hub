@@ -29,7 +29,7 @@
 
 - Removed, because `architecture` decides otherwise: the advice against `widgets`, starting without `entities`, imports between two slices of one layer (strategy D). `@x` needs the maintainer's agreement.
 - Removed, because it does not apply: Next.js, Nuxt, Astro, Vue, Redux, migration of an existing project, token storage, the hand-written API client and DTOs, installing Steiger. This drops `migration-guide.md`, `framework-integration.md` and `growth-walkthrough.md`. `auth-and-api.md` is cut down to `api-requests.md`, `state-management.md` to `tanstack-query.md`.
-- File names in the examples are kebab-case.
+- File names in the examples are kebab-case, and imports use the alias of each layer, `@shared/ui` instead of `@/shared/ui`.
 - The "Sample Hub rules" section is added, and the description names this project.
 
 ## What `database` and `testing` leave out

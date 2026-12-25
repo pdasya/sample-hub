@@ -1,4 +1,4 @@
-import { PageHeading } from "@/shared/ui/layout";
+import { PageHeading } from "@shared/ui/layout";
 
 import { NOT_BUILT_STRINGS } from "../config/strings";
 

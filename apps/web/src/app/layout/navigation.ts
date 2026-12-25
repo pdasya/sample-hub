@@ -7,7 +7,7 @@ import {
   Users,
 } from "lucide-react";
 
-import { PATHS } from "@/shared/config";
+import { PATHS } from "@shared/config";
 
 import { type APP_STRINGS } from "../config/strings";
 

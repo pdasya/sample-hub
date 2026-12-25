@@ -27,7 +27,7 @@ for what?" without inspection; a file named `product.ts` can.
 
 ```typescript
 // pages/product-detail/api/fetch-product.ts
-import { apiClient, type ProductDTO } from "@/shared/api";
+import { apiClient, type ProductDTO } from "@shared/api";
 
 export const fetchProduct = (id: string): Promise<ProductDTO> =>
   apiClient.get(`/products/${id}`).then((r) => r.data);

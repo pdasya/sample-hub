@@ -35,9 +35,9 @@ This copy is adapted: advice that contradicts this project is removed, see `../T
 - **API types are generated from OpenAPI.** Where an example writes a DTO by hand, import the generated type.
 - **File names are kebab-case**, also for components: `sample-card.tsx` exports `SampleCard`.
 - **Visible strings** go to `config/strings.ts` of the slice, or to `shared/config` when several slices share them, wrapped in `localized()`.
-- **`pnpm lint` checks the boundaries** with Steiger (`apps/web/steiger.config.ts`). Import another slice as `@/entities/sample`, and files of the same slice by a relative path.
+- **`pnpm lint` checks the boundaries** with Steiger (`apps/web/steiger.config.ts`). Import another slice as `@entities/sample`, and files of the same slice by a relative path.
 - **Check that a tool or library is installed before using it.**
-- **Requests go through `apiQuery` and `apiRequest`** of `@/shared/api`. Where an example calls `apiClient` or builds a query key by hand, use them instead. The query client exists (`createQueryClient`). Never show `error.message`, as an example does: errors are shown by `LoadFailedState` and `ChangeFailedAlert`.
+- **Requests go through `apiQuery` and `apiRequest`** of `@shared/api`. Where an example calls `apiClient` or builds a query key by hand, use them instead. The query client exists (`createQueryClient`). Never show `error.message`, as an example does: errors are shown by `LoadFailedState` and `ChangeFailedAlert`.
 
 ## 1. Core philosophy & layer overview
 
@@ -74,12 +74,12 @@ resolve them.
 
 ```typescript
 // Allowed
-import { Button } from "@/shared/ui/button"; // features → shared
-import { useUser } from "@/entities/user"; // pages → entities
+import { Button } from "@shared/ui/button"; // features → shared
+import { useUser } from "@entities/user"; // pages → entities
 
 // Violation
-import { loginUser } from "@/features/auth"; // entities → features
-import { likePost } from "@/features/like-post"; // features → features
+import { loginUser } from "@features/auth"; // entities → features
+import { likePost } from "@features/like-post"; // features → features
 ```
 
 ## 2. Decision framework
@@ -169,10 +169,10 @@ of internal files are forbidden.
 
 ```typescript
 // Correct
-import { LoginForm } from "@/features/auth";
+import { LoginForm } from "@features/auth";
 
 // Violation: bypasses public API
-import { LoginForm } from "@/features/auth/ui/login-form";
+import { LoginForm } from "@features/auth/ui/login-form";
 ```
 
 **Shared layer:** Shared has no slices. Define a separate public API per
@@ -182,9 +182,9 @@ organized by intent.
 
 Where one index over a segment's unrelated modules hurts bundling, give
 each component, library, or controller folder its own index instead
-(`shared/ui/button/index.ts` as `@/shared/ui/button`, `shared/api/post/`
-as `@/shared/api/post`). That folder is then the boundary; reaching past
-it (`@/shared/ui/button/button.tsx`) is still a violation. See
+(`shared/ui/button/index.ts` as `@shared/ui/button`, `shared/api/post/`
+as `@shared/api/post`). That folder is then the boundary; reaching past
+it (`@shared/ui/button/button.tsx`) is still a violation. See
 `references/layer-structure.md` for the shape.
 
 ### 4-3. No cross-imports between slices on the same layer

@@ -1,5 +1,5 @@
-import { PageHeading } from "@/shared/ui/layout";
-import { ErrorState } from "@/shared/ui/screen-states";
+import { PageHeading } from "@shared/ui/layout";
+import { ErrorState } from "@shared/ui/screen-states";
 
 import { UNEXPECTED_ERROR_STRINGS } from "../config/strings";
 

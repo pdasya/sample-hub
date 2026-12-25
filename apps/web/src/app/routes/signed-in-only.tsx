@@ -2,10 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { Fragment, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router";
 
-import { returnState } from "@/pages/sign-in";
-import { ApiError, ApiErrorCode, sessionQuery } from "@/shared/api";
-import { PATHS } from "@/shared/config";
-import { LoadFailedState, LoadingState } from "@/shared/ui/screen-states";
+import { returnState } from "@pages/sign-in";
+import { ApiError, ApiErrorCode, sessionQuery } from "@shared/api";
+import { PATHS } from "@shared/config";
+import { LoadFailedState, LoadingState } from "@shared/ui/screen-states";
 
 /**
  * Sends everyone else to the sign-in screen and back afterwards. It only chooses the screen: what a

@@ -39,8 +39,8 @@ app/
 
 ```typescript
 // app/router.tsx
-import { HomePage } from '@/pages/home';
-import { ProfilePage } from '@/pages/profile';
+import { HomePage } from '@pages/home';
+import { ProfilePage } from '@pages/profile';
 
 export const router = createBrowserRouter([
   { path: '/', element: <HomePage /> },
@@ -98,8 +98,8 @@ local UI components:
 
 ```typescript
 // pages/product-detail/ui/product-detail-page.tsx
-import { AddToCart } from '@/features/add-to-cart';
-import { ProductCard } from '@/entities/product';
+import { AddToCart } from '@features/add-to-cart';
+import { ProductCard } from '@entities/product';
 import { PageHeader } from './page-header'; // local to this page
 
 export const ProductDetailPage = ({ productId }) => {
@@ -120,7 +120,7 @@ For pages that only need shared + page-local code (no extracted layers):
 
 ```typescript
 // pages/about/ui/about-page.tsx
-import { Card } from '@/shared/ui/card';
+import { Card } from '@shared/ui/card';
 import { TeamSection } from './team-section';  // local to this page
 import { MissionStatement } from './mission-statement';
 
@@ -259,9 +259,9 @@ higher layers:
 
 ```typescript
 // pages/feed/ui/post-card.tsx  (composition lives in the page that uses it)
-import { UserAvatar } from '@/entities/user';
-import { LikeButton } from '@/features/like-post';
-import { CommentButton } from '@/features/comment-create';
+import { UserAvatar } from '@entities/user';
+import { LikeButton } from '@features/like-post';
+import { CommentButton } from '@features/comment-create';
 
 export const PostCard = ({ post }) => (
   <article>
@@ -484,8 +484,8 @@ entities/
 Imports go through the full path:
 
 ```typescript
-import { Invoice } from "@/entities/payment/invoice";
-import { Receipt } from "@/entities/payment/receipt";
+import { Invoice } from "@entities/payment/invoice";
+import { Receipt } from "@entities/payment/receipt";
 ```
 
 The same pattern applies to the Pages layer. For example, grouping

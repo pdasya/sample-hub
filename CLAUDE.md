@@ -11,7 +11,7 @@ Tracks series of samples from weighing and synthesis to measurement: what is don
 - An account to sign in with locally: `docker compose exec -T db psql --username sample_hub < scripts/add-local-account.sql`, see `README.md`
 - Database migrations: `pnpm db:migrate` applies them to the local database and sets the password that the API signs in with. `pnpm dev` and `docker compose up` do it by themselves. Writing one: see the `database` skill
 - TypeScript types: `pnpm typecheck`, which also fails if the API types are older than `apps/api/openapi.json`
-- After a change of a route or a schema of the API: `pnpm api:generate`, and commit `apps/api/openapi.json` and `apps/web/src/shared/api/schema.d.ts`. Never edit them or write API types by hand: use `Schema<"Name">` and `paths` from `@/shared/api`
+- After a change of a route or a schema of the API: `pnpm api:generate`, and commit `apps/api/openapi.json` and `apps/web/src/shared/api/schema.d.ts`. Never edit them or write API types by hand: use `Schema<"Name">` and `paths` from `@shared/api`
 - Tests of the web app: `pnpm test`
 - Production build of the web app: `pnpm build`
 - ESLint, file names, formatting, unused code and import boundaries of the web app: `pnpm lint`; `pnpm format` fixes the formatting
