@@ -12,21 +12,23 @@ erDiagram
     accounts ||--o{ account_sessions : "is signed in through"
 ```
 
+Nothing creates or checks accounts and sessions yet: sign-in comes with [#26](https://github.com/pdasya/sample-hub/issues/26). The reasons for this structure are in ["Accounts and sign-in"](architecture.md#accounts-and-sign-in).
+
 ### `accounts`
 
-One row is one person. The account does not know how the person signs in: each way of signing in has a table of its own, so a university sign-in can be added as one more table.
+One row is one person.
 
-- `email` is kept as typed, but is unique without regard to upper and lower case. Only visible ASCII characters are allowed, because two addresses that look the same could otherwise each have an account.
+- `email` is kept as typed. Two addresses that differ only in upper and lower case count as the same.
 
 ### `account_passwords`
 
 The password of an account, at most one. An account that signs in another way has no row here. Deleted together with the account.
 
-- `password_hash` is an Argon2id hash. The application and the database both refuse any other text, so that a password is never stored as typed.
+- `password_hash` is an Argon2id hash. A text that does not start with `$argon2id$` is refused.
 
 ### `account_sessions`
 
-One row is one signed-in browser. Signing out deletes the row, and deleting the account deletes all its sessions.
+One row is one signed-in browser. A session ends when its row is deleted or when it expires. Deleting the account deletes all its sessions.
 
-- `token_hash` is the SHA-256 hash of the token in the cookie. The token itself is not stored, so a copy of the database lets nobody sign in.
+- `token_hash` is the SHA-256 hash of the token that the browser gets. The token itself is not stored.
 - `expires_at` is the moment from which the session is no longer valid.

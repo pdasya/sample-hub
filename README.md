@@ -10,12 +10,12 @@ The project has just started: the web app, the API, the database and the file st
 
 ## Repository
 
-| Folder     | Purpose                          |
-| ---------- | -------------------------------- |
-| `apps/web` | web app: React, TypeScript, Vite |
-| `apps/api` | HTTP API: Python, FastAPI        |
-| `packages` | shared code and analysis modules |
-| `docs`     | architecture and decisions       |
+| Folder     | Purpose                           |
+| ---------- | --------------------------------- |
+| `apps/web` | web app: React, TypeScript, Vite  |
+| `apps/api` | HTTP API: Python, FastAPI         |
+| `packages` | shared code and analysis modules  |
+| `docs`     | architecture, database, decisions |
 
 ## Setup
 

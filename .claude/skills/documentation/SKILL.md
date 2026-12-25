@@ -11,20 +11,20 @@ A document changes in the same pull request as the code it describes. "Later" is
 
 Go through the whole table: one change often touches several rows.
 
-| Change                                                                       | Update                                                                                                      |
-| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Table, column, constraint or relationship in the database                    | `docs/database.md`, always. See [below](#database-schema)                                                   |
-| Command, required version, port or step of the setup                         | root `README.md`, and "Commands" in `CLAUDE.md` if it is listed there                                       |
-| Job or check in CI                                                           | "Checks on GitHub" in the root `README.md`, and "Checks" in `CONTRIBUTING.md`                               |
-| API route or schema                                                          | its docstring and field descriptions, which become the OpenAPI description, then `pnpm api:generate`        |
-| Decision that is hard to reverse                                             | a [decision record](#decision-records), with a summary and a link in `docs/architecture.md`                 |
-| Dependency or service that belongs to the stack                              | "Stack" in `docs/architecture.md`                                                                           |
-| Part that a skill calls missing or _proposed_ is built, or built differently | that skill. For the application as a whole, "What exists today" in `architecture`                           |
-| Purpose or use of a package or module                                        | the `README.md` of that package. A new naming rule goes to `packages/README.md`                             |
-| Formula, unit or model assumption                                            | the `README.md` of the module that calculates it, matching the code exactly, with the source of the formula |
-| Values that were already calculated or shown come out differently            | the [changelog](#changelog)                                                                                 |
-| Skill, agent or project rule                                                 | `CLAUDE.md`. For anything copied or adapted, also the `THIRD_PARTY.md` next to it                           |
-| Task code, or a rule for issues, branches and pull requests                  | `CONTRIBUTING.md`                                                                                           |
+| Change                                                                       | Update                                                                                                                                   |
+| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Table, column, constraint or relationship in the database                    | `docs/database.md`, unless the meaning stays the same. See [below](#database-schema)                                                     |
+| Command, required version, port or step of the setup                         | root `README.md`, and "Commands" in `CLAUDE.md` for a new command or one that is listed there                                            |
+| Job or check in CI                                                           | "Checks on GitHub" in the root `README.md`, and "Checks" in `CONTRIBUTING.md`                                                            |
+| API route or schema                                                          | its docstring and field descriptions, which become the OpenAPI description, then `pnpm api:generate`                                     |
+| Decision that is hard to reverse                                             | a [decision record](#decision-records), with a summary and a link in `docs/architecture.md`                                              |
+| Dependency or service that belongs to the stack                              | "Stack" in `docs/architecture.md`                                                                                                        |
+| Part that a skill calls missing or _proposed_ is built, or built differently | that skill. For the application as a whole, "What exists today" in `architecture`                                                        |
+| Purpose or use of a package or module                                        | the `README.md` of that package. A new naming rule goes to `packages/README.md`                                                          |
+| Formula, unit or model assumption                                            | the `README.md` of the module that calculates it, matching the code exactly, with the source of the formula                              |
+| Values that were already calculated or shown come out differently            | the [changelog](#changelog)                                                                                                              |
+| Skill, agent or project rule                                                 | the file that lists the others of its kind, for Claude `CLAUDE.md`. For anything copied or adapted, also the `THIRD_PARTY.md` next to it |
+| Task code, or a rule for issues, branches and pull requests                  | `CONTRIBUTING.md`                                                                                                                        |
 
 If no row fits, no document has to change. Do not write one to have something.
 
@@ -32,7 +32,7 @@ Then search the repository for the old name, command or statement (`git grep`), 
 
 ## Database schema
 
-`docs/database.md` explains the tables to someone who has not read the code. A pull request with a migration is not ready without it.
+`docs/database.md` explains the tables to someone who has not read the code. A pull request with a migration that changes what the tables mean is not ready without it.
 
 - **Each table:** what one row stands for, how it relates to other tables, and what happens to it when the row it belongs to is deleted.
 - **Columns:** only what the name and type do not say: the unit, what an empty value means, who may see it, why a constraint exists. The full list of columns is in the models.
@@ -68,5 +68,5 @@ An entry says what changed, why, from which date or version, which stored result
 ## Before the pull request
 
 - [ ] Every row of the table that fits the change is done.
-- [ ] Commands in the text were run as written, and links open.
+- [ ] Commands that you added or changed were run as written, except those that delete data. Links open.
 - [ ] `pnpm lint` passes. It also checks the formatting of Markdown, except in `.claude/skills`.
