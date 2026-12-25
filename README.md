@@ -88,6 +88,16 @@ TEST_DATABASE_URL=postgresql+psycopg://user:password@localhost:5433/postgres pnp
 
 Each run creates a database of its own and drops it at the end. It changes no other database.
 
+## Checks on GitHub
+
+Every pull request runs three jobs, defined in [`ci.yml`](.github/workflows/ci.yml):
+
+- **Python:** the steps of `pnpm check:py`, with the tests on PostgreSQL 18
+- **TypeScript:** `pnpm lint`, `pnpm typecheck` and `pnpm build`
+- **Containers:** builds and starts the whole stack, then asks the web app and `/api/ready`
+
+Actions are pinned to a commit, with the version in a comment.
+
 ## License
 
 [MIT](LICENSE)

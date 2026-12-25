@@ -14,7 +14,7 @@ They are in `apps/api/tests/conftest.py`:
 | `client`       | An `httpx2.AsyncClient` that calls `app` without a network                                 |
 
 - `TEST_DATABASE_URL` names a PostgreSQL 18 server and a role that may create databases. The database named in it is never changed, so it can be the server of `pnpm dev:api`.
-- The database has no tables yet. The task that adds the first migration runs `alembic upgrade head` in `database_url`, and the task that adds the session dependency overrides it in `client` with `session`:
+- The database has no tables yet. The task that adds the first migration runs `alembic upgrade head` in `database_url` and adds it with `alembic check`, on an empty database, to the Python job in `.github/workflows/ci.yml`, and the task that adds the session dependency overrides it in `client` with `session`:
 
 ```python
 config = Config("apps/api/alembic.ini")
