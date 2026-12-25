@@ -9,7 +9,7 @@ One application with a small core. The core owns samples, pieces, steps, files, 
 
 ## What exists today
 
-Only the skeleton: an API with one route, `/api/ready` (`domains/health`), an empty web app (`apps/web/src/app`), and no packages. PostgreSQL and the file store run in Docker Compose, still empty. The lifespan in `app/main.py` opens both: `shared/db/engine.py` holds the engine, and `shared/files/store.py` is the only code that talks to the file store. A setting is a field in `app/settings.py`, and its local value goes to `compose.yaml` and `apps/api/local.env`. There are no tables, sign-in or modules yet.
+Only the skeleton: an API with one route, `/api/ready` (`domains/health`), an empty web app (`apps/web/src/app`) with the generated API types (`shared/api`), and no packages. PostgreSQL and the file store run in Docker Compose, still empty. The lifespan in `app/main.py` opens both: `shared/db/engine.py` holds the engine, and `shared/files/store.py` is the only code that talks to the file store. A setting is a field in `app/settings.py`, and its local value goes to `compose.yaml` and `apps/api/local.env`. There are no tables, sign-in or modules yet.
 
 Everything below is the agreed target or, where marked _proposed_, a convention to follow until the task that builds it decides otherwise. Check that a file or helper exists before you import it or tell someone to use it. If your task needs one that is missing, look for its issue in the [Roadmap](https://github.com/pdasya/sample-hub/issues/157) before you build it. The pull request that builds a part updates this section and removes its _proposed_ mark.
 
@@ -24,7 +24,7 @@ Everything below is the agreed target or, where marked _proposed_, a convention 
 | "May this person do this"                  | `shared/access/` of the API (_proposed_), used by every route                                                                                                                |
 | Screen                                     | `apps/web/src/pages/<screen>`, with its route in `apps/web/src/app/routes`                                                                                                   |
 | Part of a screen                           | `widgets` for a large block, `features` for an action of the user, `entities` for how a sample, piece or step is shown, `shared` for what knows nothing about samples        |
-| API types for the web app                  | generated from OpenAPI, never written by hand                                                                                                                                |
+| API types for the web app                  | generated from OpenAPI by `pnpm api:generate`, imported from `@/shared/api`, never written by hand                                                                                                                                |
 | Step type, step template, quantity or unit | a record in the database, not a list or an enum in code                                                                                                                      |
 | Instrument file reader                     | the package of the module that understands that measurement, `packages/<module>`. See "File readers"                                                                         |
 | Formula, fit or phase analysis             | `packages/<module>`. Band fits and table parsing come from `seeband_core` of seeband-web and are not rewritten here                                                          |

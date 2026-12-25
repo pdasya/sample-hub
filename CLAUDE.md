@@ -7,7 +7,8 @@ Tracks series of samples from weighing and synthesis to measurement: what is don
 - First setup: see `README.md`
 - Run everything: `pnpm dev`, which needs Docker. In the background: `docker compose up --build --wait`, then `docker compose down`. Never add `--volumes`: it deletes the local data
 - Run the code without containers: `docker compose up --wait db files`, then `pnpm dev:api` and `pnpm dev:web`, each in its own terminal
-- TypeScript types: `pnpm typecheck`
+- TypeScript types: `pnpm typecheck`, which also fails if the API types are older than `apps/api/openapi.json`
+- After a change of a route or a schema of the API: `pnpm api:generate`, and commit `apps/api/openapi.json` and `apps/web/src/shared/api/schema.d.ts`. Never edit them or write API types by hand: use `Schema<"Name">` and `paths` from `@/shared/api`
 - Production build of the web app: `pnpm build`
 - ESLint, file names, formatting, unused code and import boundaries of the web app: `pnpm lint`; `pnpm format` fixes the formatting
 - Python linter, formatter, import boundaries, types and tests: `pnpm check:py`. The tests need PostgreSQL 18: `docker compose up --wait db`

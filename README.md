@@ -72,6 +72,16 @@ pnpm format
 
 `pnpm lint` checks the code style with ESLint, kebab-case file names, the formatting of all files that Prettier supports, unused code with knip, and the import boundaries of the web app with ESLint and Steiger. Complex functions only give a warning. `pnpm format` fixes the formatting, `pnpm exec eslint --fix .` most of the code style.
 
+## API types
+
+The web app takes the types of the API from its OpenAPI description. After changing a route or a schema of the API, update both files and commit them:
+
+```sh
+pnpm api:generate
+```
+
+It writes the description to `apps/api/openapi.json` and the types to `apps/web/src/shared/api/schema.d.ts`. Do not edit them by hand. The tests of the API fail if the description is out of date, and `pnpm typecheck` fails if the types are.
+
 ## Check the Python code
 
 ```sh
