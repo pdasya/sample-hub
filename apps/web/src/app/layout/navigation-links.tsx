@@ -1,0 +1,110 @@
+import { type ReactNode, useId } from "react";
+import { NavLink } from "react-router";
+
+import { PATHS } from "@/shared/config";
+import { cn } from "@/shared/lib/utils";
+import { Badge } from "@/shared/ui/badge";
+
+import { APP_STRINGS } from "../config/strings";
+import { MODULE_LINKS, SCREEN_LINKS } from "./navigation";
+
+const LinkGroup = ({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) => {
+  const titleId = useId();
+
+  return (
+    <nav aria-labelledby={titleId} className="flex flex-col gap-0.5">
+      <span
+        id={titleId}
+        className="px-2 pb-1 text-[11px] font-semibold tracking-wider text-(--color-zinc-600) uppercase"
+      >
+        {title}
+      </span>
+      <ul className="m-0 flex list-none flex-col gap-0.5 p-0">{children}</ul>
+    </nav>
+  );
+};
+
+const NavigationLink = ({
+  to,
+  onNavigate,
+  children,
+}: {
+  to: string;
+  onNavigate: (() => void) | undefined;
+  children: ReactNode;
+}) => (
+  <li>
+    <NavLink
+      to={to}
+      end={to === PATHS.home}
+      onClick={onNavigate}
+      className={({ isActive }) =>
+        cn(
+          "flex h-11 items-center gap-2.5 rounded-md px-2 font-medium lg:h-8.5",
+          isActive
+            ? "bg-accent text-accent-foreground"
+            : "text-(--color-zinc-700) hover:bg-accent/60 hover:text-accent-foreground",
+        )
+      }
+    >
+      {children}
+    </NavLink>
+  </li>
+);
+
+export const NavigationLinks = ({
+  onNavigate,
+}: {
+  onNavigate?: () => void;
+}) => (
+  <>
+    <LinkGroup title={APP_STRINGS.workspace}>
+      {SCREEN_LINKS.map(({ id, path, icon: Icon }) => (
+        <NavigationLink key={id} to={path} onNavigate={onNavigate}>
+          <Icon aria-hidden="true" className="size-4 flex-none" />
+          {APP_STRINGS.screens[id]}
+        </NavigationLink>
+      ))}
+    </LinkGroup>
+    <LinkGroup title={APP_STRINGS.modules}>
+      {MODULE_LINKS.map(({ id, path, icon, colorClass }) => (
+        <NavigationLink key={id} to={path} onNavigate={onNavigate}>
+          <span
+            className={cn(
+              "flex size-6 flex-none items-center justify-center rounded-md bg-[color-mix(in_srgb,currentColor_7%,var(--background))]",
+              colorClass,
+            )}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              className="size-3.5"
+            >
+              <path d={icon} />
+            </svg>
+          </span>
+          <span className="min-w-0 flex-1 truncate">
+            {APP_STRINGS.moduleNames[id]}
+          </span>
+          <Badge
+            variant="secondary"
+            className="border-border py-0 text-[11px] text-(--color-zinc-700)"
+          >
+            {APP_STRINGS.planned}
+          </Badge>
+        </NavigationLink>
+      ))}
+    </LinkGroup>
+  </>
+);

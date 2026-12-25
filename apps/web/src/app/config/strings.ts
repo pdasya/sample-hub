@@ -1,0 +1,25 @@
+import { localized } from "@/shared/config";
+
+export const APP_STRINGS = localized({
+  en: {
+    skipToContent: "Skip to content",
+    menu: "Menu",
+    closeMenu: "Close menu",
+    workspace: "Workspace",
+    screens: {
+      home: "Home",
+      series: "Series",
+      members: "Members & access",
+      samples: "Samples",
+      compare: "Compare",
+    },
+    modules: "Modules",
+    moduleNames: {
+      seeband: "Seeband",
+      thermal: "Thermal",
+      xrd: "XRD",
+      microscopy: "Microscopy",
+    },
+    planned: "Planned",
+  },
+});

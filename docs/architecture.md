@@ -44,6 +44,7 @@ Not now: a module registry, an SDK, microservices. The module contract will be d
 | Part                        | Choice                                                                     |
 | --------------------------- | -------------------------------------------------------------------------- |
 | Interface                   | React, TypeScript, Vite, Tailwind and shadcn, as in seeband-web            |
+| Navigation in the web app   | React Router, with the routes listed in code                               |
 | Matrix of samples and steps | TanStack Table                                                             |
 | API                         | Python and FastAPI                                                         |
 | API types                   | TypeScript types generated from the API's OpenAPI description              |

@@ -1,0 +1,54 @@
+import { useCallback, useEffect, useRef } from "react";
+import { Outlet, ScrollRestoration, useLocation } from "react-router";
+
+import { APP_STRINGS } from "../config/strings";
+import { HomeLink } from "./home-link";
+import { MobileHeader } from "./mobile-header";
+import { NavigationLinks } from "./navigation-links";
+
+const CONTENT_ID = "content";
+
+/** The frame of every screen: navigation on the left, the page on the right. */
+export const AppLayout = () => {
+  const { pathname } = useLocation();
+  const content = useRef<HTMLElement>(null);
+  const shownPath = useRef(pathname);
+
+  const focusPage = useCallback(() => {
+    content.current?.focus({ preventScroll: true });
+  }, []);
+
+  // The browser does this for a page load, but not when the router swaps the page. Filters, kept in
+  // the query, do not count as another page.
+  useEffect(() => {
+    if (shownPath.current !== pathname) {
+      shownPath.current = pathname;
+      focusPage();
+    }
+  }, [pathname, focusPage]);
+
+  return (
+    <div className="min-h-dvh bg-(--color-zinc-50) lg:flex">
+      <a
+        href={`#${CONTENT_ID}`}
+        className="sr-only rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50"
+      >
+        {APP_STRINGS.skipToContent}
+      </a>
+      <MobileHeader focusPage={focusPage} />
+      <div className="sticky top-0 hidden h-dvh w-58 flex-none flex-col gap-5 overflow-y-auto border-r bg-background px-3 py-4 lg:flex print:hidden">
+        <HomeLink />
+        <NavigationLinks />
+      </div>
+      <main
+        ref={content}
+        id={CONTENT_ID}
+        tabIndex={-1}
+        className="min-w-0 flex-1 px-4 pt-6 pb-10 outline-none lg:px-8"
+      >
+        <Outlet />
+      </main>
+      <ScrollRestoration />
+    </div>
+  );
+};
