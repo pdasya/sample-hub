@@ -31,7 +31,7 @@ An issue title starts with a task code: letters for the area and a number, as in
 | `S`  | series: parameters, access, choice of steps, adding samples        |
 | `MX` | matrix of samples and steps                                        |
 | `W`  | work on steps and samples: attempts, bulk changes, history         |
-| `K`  | crystals                                                           |
+| `K`  | crystals, pellets and other pieces, resynthesis                    |
 | `Q`  | queues of samples ready for a step                                 |
 | `D`  | files, and confirming that a step is done                          |
 | `IM` | import of existing tracking tables                                 |
@@ -63,7 +63,7 @@ Name a branch `<letters>-<number>-<short-summary>`: the task code with a hyphen,
 | a route or a schema of the API     | `pnpm api:generate`                |
 | Dockerfiles, Compose, dependencies | `docker compose up --build --wait` |
 
-The [README](README.md#check-the-typescript-code) explains what they need and how to fix what they find. GitHub runs the same checks on every pull request.
+The README explains what the checks of [TypeScript](README.md#check-the-typescript-code) and [Python](README.md#check-the-python-code) need and how to fix what they find. GitHub runs the same checks on every pull request.
 
 ## Pull requests
 
@@ -75,11 +75,11 @@ The [README](README.md#check-the-typescript-code) explains what they need and ho
 
 ### Merging
 
-Only the maintainer merges, always with **Squash and merge**, so that each task is one commit on `main`. The commit title is the title of the pull request, and the message describes the result of the whole branch. The branch is deleted afterwards.
+Only the maintainer merges, always with **Squash and merge**, so that each task is one commit on `main`. The commit title is the title of the pull request, and the message describes the result of the whole branch. GitHub suggests a text made from the commits, so the maintainer edits it before merging. The branch is deleted afterwards.
 
 ## Code style
 
-Linters enforce most of the style, and `pnpm format` fixes the formatting. The rules behind them, and where the rest is written down:
+Linters enforce most of the style, and the formatting can be fixed automatically: with `pnpm format`, and for Python with `uv run ruff format .`. The rules behind them, and where the rest is written down:
 
 - **Rules no linter checks:** units, visible strings and comments are covered in [`CLAUDE.md`](CLAUDE.md#code-rules-linters-cannot-check), access, events and original files in ["Data and access"](CLAUDE.md#data-and-access).
 - **Where code goes:** the [architecture skill](.claude/skills/architecture/SKILL.md) says where a table, route, screen or module belongs and what may import what. Read [`docs/architecture.md`](docs/architecture.md) before adding a dependency.
@@ -89,4 +89,4 @@ Linters enforce most of the style, and `pnpm format` fixes the formatting. The r
 - **Complexity:** long or deeply nested functions give a warning and do not fail the checks. Split such a function along its own steps when you change it.
 - **Tests:** the [testing skill](.claude/skills/testing/SKILL.md) says what to test and how.
 
-The files in `.claude/skills` are written for coding agents, but they are plain Markdown and hold for everyone.
+The files in `.claude/skills` are written for coding agents, but they are plain Markdown and useful to everyone. Many are third-party guides: where one says something else than `CLAUDE.md` or the architecture skill, the project rules win.
