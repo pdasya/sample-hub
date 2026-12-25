@@ -21,6 +21,7 @@ There is no test for TypeScript yet. The pull request that adds a command, a ski
 
 - `architecture`: where a new table, API route, screen, file reader or module goes, and the rules for attempts, shared synthesis and statuses. Load it before writing code in `apps` or `packages`.
 - `database`: tables, SQLAlchemy models, transactions and migrations. Load it before changing any of them.
+- `documentation`: which document changes together with which code, and how to write it. Load it before opening a pull request and before writing a document.
 - `testing`: what to test and how, on a real PostgreSQL. Load it before writing tests.
 - `feature-sliced-design`: whether code stays in its page or becomes a widget, feature or entity, and how slices are named and imported.
 - `vercel-react-best-practices`: React performance and hooks, for a Vite app.
@@ -28,7 +29,7 @@ There is no test for TypeScript yet. The pull request that adds a command, a ski
 - `shadcn`: components of the web app and the shadcn CLI, at a pinned version.
 - `vercel-composition-patterns`: React component APIs without piles of boolean props.
 
-All except `architecture` are third-party or adapted from third-party guides, see `.claude/skills/THIRD_PARTY.md`. Project rules win over them; `architecture` lists where FastAPI's advice does not apply.
+All except `architecture` and `documentation` are third-party or adapted from third-party guides, see `.claude/skills/THIRD_PARTY.md`. Project rules win over them; `architecture` lists where FastAPI's advice does not apply.
 
 ## Agents
 
