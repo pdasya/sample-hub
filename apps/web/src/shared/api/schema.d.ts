@@ -402,8 +402,9 @@ export interface paths {
         post?: never;
         /**
          * Remove Workspace Member
-         * @description Closes the workspace to this person at once. Their account and what they added stay, but
-         *     their open invitations are revoked.
+         * @description Closes the workspace to this person at once. Their account and what they added stay, also
+         *     the series that they own, but their roles in other series are removed and their open
+         *     invitations revoked.
          *
          *     Only for owners. 409 with `last_owner` if nobody else is an owner.
          */
@@ -544,13 +545,14 @@ export interface paths {
         };
         /**
          * List Series
-         * @description All series of the workspace, the newest first.
+         * @description The series of the workspace that this person may see, the newest first.
          */
         get: operations["list_series"];
         put?: never;
         /**
          * Create Series
-         * @description The person who creates a series is its owner. Names of series can repeat.
+         * @description The person who creates a series is its owner. Every member of the workspace sees it, and
+         *     nobody else changes it, until the owner decides otherwise. Names of series can repeat.
          */
         post: operations["create_series"];
         delete?: never;
@@ -566,7 +568,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Series */
+        /**
+         * Get Series
+         * @description 404 with `not_found` also for a series that is closed to this person.
+         */
         get: operations["get_series"];
         put?: never;
         post?: never;
@@ -628,6 +633,76 @@ export interface paths {
          *     a wrong unit is removed and added again. 409 with `name_taken` or `edit_conflict`.
          */
         patch: operations["rename_series_parameter"];
+        trace?: never;
+    };
+    "/api/workspaces/{workspace_id}/series/{series_id}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change Series Access
+         * @description Opens the series to the members of the workspace, or closes it to all who have no role of
+         *     their own in it. Only for the owner of the series. 409 with `edit_conflict` as above.
+         */
+        patch: operations["change_series_access"];
+        trace?: never;
+    };
+    "/api/workspaces/{workspace_id}/series/{series_id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Series Members
+         * @description Every member of the workspace by name, with their access to the series and where it comes
+         *     from. Closing the series takes it from those without a `direct_role`, except a `group_role` of
+         *     `owner`.
+         */
+        get: operations["list_series_members"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspace_id}/series/{series_id}/members/{account_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Series Role
+         * @description Gives a member of the workspace a role in the series, or changes it. Only for the owner of
+         *     the series, whose own role cannot change. 409 with `edit_conflict` if the person has
+         *     another role by now than `previous_role`.
+         */
+        put: operations["set_series_role"];
+        post?: never;
+        /**
+         * Remove Series Role
+         * @description The person keeps what the series allows to every member of the workspace. Only for the owner
+         *     of the series.
+         */
+        delete: operations["remove_series_role"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
 }
@@ -797,6 +872,21 @@ export interface components {
         ExternalSignInStarted: {
             /** Authorization Url */
             authorization_url: string;
+        };
+        /**
+         * GroupAccess
+         * @description What a series allows to members of the workspace who have no role of their own in it.
+         * @enum {string}
+         */
+        GroupAccess: "none" | "view" | "edit";
+        /**
+         * GroupAccessChange
+         * @description `version` is the one of the series.
+         */
+        GroupAccessChange: {
+            group_access: components["schemas"]["GroupAccess"];
+            /** Version */
+            version: number;
         };
         /** InvitationAnswer */
         InvitationAnswer: {
@@ -1019,7 +1109,9 @@ export interface components {
         };
         /**
          * Role
-         * @description The role of a person in one workspace. It says nothing about any other workspace.
+         * @description The role of a person in one workspace or one series. It says nothing about any other.
+         *
+         *     The highest comes first.
          * @enum {string}
          */
         Role: "owner" | "editor" | "viewer";
@@ -1046,6 +1138,27 @@ export interface components {
             formula: string | null;
             /** Version */
             version: number;
+        };
+        /**
+         * SeriesMemberSummary
+         * @description A member of the workspace and their access to the series.
+         *
+         *     `role` is the one that applies: the higher one of `direct_role` and `group_role`. Null means
+         *     that the series is closed to this person. `direct_role` was given in the series itself and stays
+         *     when the series is closed. `group_role` comes from the workspace. It is `owner` for the owners
+         *     of the workspace if the owner of the series has left it, and that stays too.
+         */
+        SeriesMemberSummary: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /** Name */
+            name: string;
+            role: components["schemas"]["Role"] | null;
+            direct_role: components["schemas"]["Role"] | null;
+            group_role: components["schemas"]["Role"] | null;
         };
         /** SeriesOwner */
         SeriesOwner: {
@@ -1078,11 +1191,28 @@ export interface components {
             value_count: number;
         };
         /**
+         * SeriesRoleChange
+         * @description `previous_role` is the `direct_role` that was shown before, null if there was none.
+         */
+        SeriesRoleChange: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "editor" | "viewer";
+            /** Previous Role */
+            previous_role: ("editor" | "viewer") | null;
+        };
+        /**
          * SeriesSummary
          * @description `parameters` are in the order in which they were added, and none is the main one.
          *
-         *     `can_edit` says whether this person may change the series, so that the web app shows the
-         *     buttons for it. `version` goes up with every change, also of a parameter.
+         *     `group_access` says what members of the workspace may do without a role of their own in the
+         *     series: `none` closes it to them, and `edit` lets those change it who may change data in the
+         *     workspace. `can_edit` says whether this person may change the series, and `can_manage` whether
+         *     they may decide who has access, so that the web app shows the buttons for it. The latter never
+         *     in a personal workspace, which is open to nobody else. `version` goes up with every change, also
+         *     of a parameter.
          */
         SeriesSummary: {
             /**
@@ -1097,10 +1227,13 @@ export interface components {
             owner: components["schemas"]["SeriesOwner"];
             /** Parameters */
             parameters: components["schemas"]["SeriesParameterSummary"][];
+            group_access: components["schemas"]["GroupAccess"];
             /** Version */
             version: number;
             /** Can Edit */
             can_edit: boolean;
+            /** Can Manage */
+            can_manage: boolean;
         };
         /**
          * SignInProviders
@@ -2294,8 +2427,8 @@ export interface operations {
             };
             header?: never;
             path: {
-                series_id: string;
                 parameter_id: string;
+                series_id: string;
                 workspace_id: string;
             };
             cookie?: never;
@@ -2327,8 +2460,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                series_id: string;
                 parameter_id: string;
+                series_id: string;
                 workspace_id: string;
             };
             cookie?: never;
@@ -2347,6 +2480,140 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SeriesSummary"];
                 };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    change_series_access: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                series_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupAccessChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeriesSummary"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_series_members: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                series_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeriesMemberSummary"][];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    set_series_role: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+                series_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeriesRoleChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    remove_series_role: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+                series_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Any error */
             default: {

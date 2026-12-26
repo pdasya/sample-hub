@@ -1,10 +1,11 @@
 """Series, their parameters, syntheses and samples.
 
 A sample belongs to one series, and through it to a workspace. Which people may see or change it is
-decided there.
+decided by the series, see `shared/access/series.py`.
 """
 
 from decimal import Decimal
+from enum import StrEnum, auto
 from typing import Any
 from uuid import UUID
 
@@ -15,6 +16,7 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Index,
     Numeric,
+    Text,
     UniqueConstraint,
     func,
     text,
@@ -43,6 +45,15 @@ class ExactNumeric(Numeric[Decimal]):
         return repr(x) == repr(y)
 
 
+class GroupAccess(StrEnum):
+    """What a series allows to members of the workspace who have no role of their own in it."""
+
+    NONE = auto()
+    VIEW = auto()
+    # For everyone whose role in the workspace allows it. A Viewer there still only sees the series.
+    EDIT = auto()
+
+
 class Series(TimestampMixin, Base):
     __tablename__ = "series"
     __table_args__ = (
@@ -50,6 +61,7 @@ class Series(TimestampMixin, Base):
         UniqueConstraint("id", "workspace_id"),
         CheckConstraint(NAME_CHECK, name="name"),
         CheckConstraint(one_line_check("formula", FORMULA_MAX_LENGTH), name="formula"),
+        CheckConstraint("group_access IN ('none', 'view', 'edit')", name="group_access"),
         Index(None, "workspace_id"),
         Index(None, "owner_id"),
     )
@@ -60,9 +72,39 @@ class Series(TimestampMixin, Base):
     # The general formula, with parameters in it. Empty if the samples have none in common.
     formula: Mapped[str | None]
     owner_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id", ondelete="RESTRICT"))
+    group_access: Mapped[GroupAccess] = mapped_column(Text, server_default=GroupAccess.VIEW)
     version: Mapped[int] = mapped_column(server_default=text("1"))
 
     __mapper_args__ = {**Base.__mapper_args__, "version_id_col": version}
+
+
+class SeriesMember(TimestampMixin, Base):
+    """A role that a member of the workspace was given in one series. Its owner has no row here."""
+
+    __tablename__ = "series_members"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["series_id", "workspace_id"],
+            ["series.id", "series.workspace_id"],
+            ondelete="CASCADE",
+        ),
+        # Nobody has a role in a series of a workspace that they do not belong to.
+        ForeignKeyConstraint(
+            ["workspace_id", "account_id"],
+            ["workspace_members.workspace_id", "workspace_members.account_id"],
+            ondelete="RESTRICT",
+        ),
+        UniqueConstraint("series_id", "account_id"),
+        # Names of `Role` in `shared/access/roles.py`. The owner is in the series itself.
+        CheckConstraint("role IN ('editor', 'viewer')", name="role"),
+        Index(None, "workspace_id", "account_id"),
+    )
+
+    series_id: Mapped[UUID]
+    # The one of the series, repeated here for the foreign key of the member.
+    workspace_id: Mapped[UUID]
+    account_id: Mapped[UUID]
+    role: Mapped[str]
 
 
 class SeriesParameter(TimestampMixin, Base):
