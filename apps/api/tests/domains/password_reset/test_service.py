@@ -16,6 +16,7 @@ from sample_hub_api.domains.sign_in import service as sign_in_service
 from sample_hub_api.shared.auth import credentials, sessions
 from sample_hub_api.shared.auth.codes import MAX_CODE_ATTEMPTS, CodeExpiredError, WrongCodeError
 from sample_hub_api.shared.auth.sessions import start_session
+from sample_hub_api.shared.auth.tokens import BrowserTokens
 from sample_hub_api.shared.db.accounts import (
     Account,
     AccountPassword,
@@ -53,7 +54,7 @@ async def test_simultaneous_guesses_do_not_pass_the_limit(
             async with AsyncSession(engine, expire_on_commit=False) as session:
                 try:
                     await service.finish_password_reset(
-                        session, reset_id, "000000", NEW_PASSWORD, previous_token=None
+                        session, reset_id, "000000", NEW_PASSWORD, BrowserTokens()
                     )
                 except (WrongCodeError, CodeExpiredError) as error:
                     return type(error).__name__
@@ -85,7 +86,7 @@ async def test_code_that_was_used_during_the_check_is_refused(
 
     with pytest.raises(CodeExpiredError):
         await service.finish_password_reset(
-            session, reset_id, "000000", NEW_PASSWORD, previous_token=None
+            session, reset_id, "000000", NEW_PASSWORD, BrowserTokens()
         )
     assert await session.scalar(select(AccountPassword.password_hash)) == old_hash
 
@@ -102,7 +103,7 @@ async def test_password_that_was_replaced_during_the_check_does_not_sign_in(
     monkeypatch.setattr(credentials, "check_password", accept_late)
 
     with pytest.raises(credentials.WrongCredentialsError):
-        await sign_in_service.sign_in(session, account.email, PASSWORD, previous_token=None)
+        await sign_in_service.sign_in(session, account.email, PASSWORD, BrowserTokens())
     assert await session.scalar(select(func.count()).select_from(AccountSession)) == 0
 
 
@@ -126,7 +127,7 @@ GOOGLE = FakeGoogle(
 
 
 async def sign_in_with_password(session: AsyncSession) -> None:
-    await sign_in_service.sign_in(session, EMAIL, PASSWORD, previous_token=None)
+    await sign_in_service.sign_in(session, EMAIL, PASSWORD, BrowserTokens())
 
 
 async def sign_in_with_google(session: AsyncSession) -> object:
@@ -138,7 +139,7 @@ async def sign_in_with_google(session: AsyncSession) -> object:
         provider=Provider.GOOGLE,
         code="invented",
         state=FlowSecrets(token).state,
-        previous_token=None,
+        browser=BrowserTokens(),
     )
 
 
@@ -167,11 +168,11 @@ async def test_change_waits_for_a_sign_in_that_is_under_way_and_ends_its_session
     # API, so the change stops before its commit, after it has deleted the sessions.
     seen: list[int] = []
 
-    async def count_sessions(session: AsyncSession, account_id: object) -> str:
+    async def count_sessions(session: AsyncSession, *_: object) -> None:
         seen.append(await session.scalar(select(func.count()).select_from(AccountSession)) or 0)
         raise WrongCodeError
 
-    monkeypatch.setattr(service, "start_session", count_sessions)
+    monkeypatch.setattr(service, "replace_session", count_sessions)
     try:
         async with AsyncSession(engine, expire_on_commit=False) as session:
             account = await make_account_with_password(session, email=EMAIL)
@@ -183,7 +184,7 @@ async def test_change_waits_for_a_sign_in_that_is_under_way_and_ends_its_session
             async with AsyncSession(engine, expire_on_commit=False) as session:
                 with pytest.raises(WrongCodeError):
                     await service.finish_password_reset(
-                        session, reset_id, "482913", NEW_PASSWORD, previous_token=None
+                        session, reset_id, "482913", NEW_PASSWORD, BrowserTokens()
                     )
 
         signing_in = asyncio.create_task(sign_in_elsewhere())

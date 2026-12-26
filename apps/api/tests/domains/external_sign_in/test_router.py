@@ -25,10 +25,11 @@ from sample_hub_api.shared.db.accounts import (
     AccountSession,
     ExternalAccount,
     ExternalSignIn,
+    KnownBrowser,
     Provider,
 )
 from sample_hub_api.shared.db.events import Event
-from sample_hub_api.shared.http.sign_in import SessionCookie
+from sample_hub_api.shared.http.sign_in import KnownBrowserCookie, SessionCookie
 from tests.conftest import Outbox, RunJobs
 from tests.factories import (
     PASSWORD,
@@ -41,6 +42,7 @@ from tests.factories import (
 PATH = "/api/external-sign-in"
 FLOW_COOKIE = ExternalSignInCookie(is_secure=True).name
 SESSION_COOKIE = SessionCookie(is_secure=True).name
+KNOWN_COOKIE = KnownBrowserCookie(is_secure=True).name
 CLIENT_ID = "invented-client"
 SUBJECT = "100000000000000000001"
 GMAIL = "Invented.Person@gmail.com"
@@ -238,6 +240,36 @@ async def test_guessing_the_password_while_linking_has_the_limit_of_signing_in(
 
     assert (refused.status_code, refused.json()["code"]) == (429, "too_many_attempts")
     await assert_nobody_signed_in(client, session)
+
+
+async def test_strangers_do_not_keep_a_known_browser_from_linking(
+    client: AsyncClient, session: AsyncSession, google: FakeGoogle
+) -> None:
+    await make_account_with_password(session, email=GMAIL)
+    credentials = {"email": GMAIL, "password": PASSWORD}
+    known = (await client.post("/api/session", json=credentials)).cookies[KNOWN_COOKIE]
+    client.cookies.clear()
+    for _ in range(SIGN_IN_LIMIT.max_attempts):
+        await client.post("/api/session", json={**credentials, "password": "another-password"})
+    client.cookies.set(KNOWN_COOKIE, known)
+    await sign_in(client, google)
+
+    linked = await client.post(f"{PATH}/link", json=credentials)
+
+    assert linked.status_code == 200
+
+
+async def test_browser_that_signed_in_with_google_is_known(
+    client: AsyncClient, session: AsyncSession, google: FakeGoogle
+) -> None:
+    account = await make_account_with_password(session, email=GMAIL)
+    await make_external_account(session, account, subject=SUBJECT)
+    await sign_in(client, google)
+
+    # Counted for the browser and not for the address.
+    await client.post("/api/session", json={"email": GMAIL, "password": "another-password"})
+
+    assert await session.scalar(select(KnownBrowser.attempts)) == 1
 
 
 async def test_account_without_a_password_says_so(

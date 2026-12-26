@@ -11,9 +11,11 @@ from sample_hub_api.shared.auth.attempts import TooManyAttemptsError
 from sample_hub_api.shared.auth.credentials import WrongCredentialsError
 from sample_hub_api.shared.http.session import DatabaseSession
 from sample_hub_api.shared.http.sign_in import (
+    Browser,
     CurrentAccount,
     SessionCookie,
     SessionToken,
+    SetSignInCookies,
     SignedInAccount,
     get_session_cookie,
     too_many_attempts,
@@ -28,27 +30,29 @@ async def sign_in(
     credentials: Credentials,
     response: Response,
     session: DatabaseSession,
-    cookie: Annotated[SessionCookie, Depends(get_session_cookie)],
-    previous_token: SessionToken,
+    cookies: SetSignInCookies,
+    browser: Browser,
 ) -> CurrentAccount:
     """Starts a session and sets its cookie.
 
     A wrong address and a wrong password get the same answer, 401 with `wrong_credentials`. After
     10 failed attempts with one address within 15 minutes, the answer is 429 with
     `too_many_attempts`, also for the right password and for an address without an account.
+    A browser that has signed in to the account within the last year is not blocked by the attempts
+    of others: it has 10 of its own.
     """
     try:
-        account, token = await service.sign_in(
+        account, tokens = await service.sign_in(
             session,
             credentials.email,
             credentials.password.get_secret_value(),
-            previous_token=previous_token,
+            browser,
         )
     except WrongCredentialsError as error:
         raise wrong_credentials() from error
     except TooManyAttemptsError as error:
         raise too_many_attempts(error) from error
-    cookie.set(response, token)
+    cookies.set(response, tokens)
     return CurrentAccount.model_validate(account)
 
 

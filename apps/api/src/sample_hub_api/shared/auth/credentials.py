@@ -1,9 +1,12 @@
 """Checking an email address and a password, with a limit on attempts."""
 
+from collections.abc import Sequence
+
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sample_hub_api.shared.auth.attempts import SIGN_IN_LIMIT, count_attempt, delete_attempts
+from sample_hub_api.shared.auth.known_browsers import count_known_browser_attempt
 from sample_hub_api.shared.auth.passwords import check_password
 from sample_hub_api.shared.db.accounts import Account, AccountPassword
 
@@ -12,13 +15,19 @@ class WrongCredentialsError(Exception):
     """Says neither whether the address has an account nor whether that account has a password."""
 
 
-async def check_credentials(session: AsyncSession, email: str, password: str) -> Account:
+async def check_credentials(
+    session: AsyncSession, email: str, password: str, *, known_tokens: Sequence[str]
+) -> Account:
     """Commits the attempt before the check.
+
+    A browser that has signed in to the account before has a count of its own.
 
     Afterwards the password cannot change until the caller commits, so a session that is started
     before that is ended by the change.
     """
-    await count_attempt(session, SIGN_IN_LIMIT, email)
+    is_known = await count_known_browser_attempt(session, email, known_tokens)
+    if not is_known:
+        await count_attempt(session, SIGN_IN_LIMIT, email)
     found = (
         await session.execute(
             select(Account, AccountPassword.password_hash)
@@ -45,5 +54,6 @@ async def check_credentials(session: AsyncSession, email: str, password: str) ->
     if current_id is None:
         raise WrongCredentialsError
 
-    await delete_attempts(session, SIGN_IN_LIMIT, email)
+    # The attempts of strangers go on counting when a known browser signs in.
+    await delete_attempts(session, SIGN_IN_LIMIT, None if is_known else email)
     return account

@@ -7,7 +7,6 @@ If it already has one, nothing is linked until the person has signed in to it.
 A sign-in that is under way writes no events. A created account and a linked one do.
 """
 
-import hashlib
 import secrets
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -41,6 +40,12 @@ from sample_hub_api.shared.auth.codes import (
 from sample_hub_api.shared.auth.credentials import check_credentials
 from sample_hub_api.shared.auth.passwords import check_password, hash_in_thread
 from sample_hub_api.shared.auth.sessions import replace_session
+from sample_hub_api.shared.auth.tokens import (
+    BrowserTokens,
+    SignedInTokens,
+    hash_token,
+    new_token,
+)
 from sample_hub_api.shared.db.accounts import (
     Account,
     AccountPassword,
@@ -63,7 +68,7 @@ class ExternalSignInEndedError(Exception):
 @dataclass(frozen=True, slots=True)
 class SignedIn:
     account: Account
-    token: str
+    tokens: SignedInTokens
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,14 +84,9 @@ class AddressTaken:
     has_password: bool
 
 
-def _hash_token(token: str) -> bytes:
-    # A fast hash is enough for 256 random bits, as for sessions.
-    return hashlib.sha256(token.encode()).digest()
-
-
 def _is_open(token: str) -> ColumnElement[bool]:
     return and_(
-        ExternalSignIn.token_hash == _hash_token(token),
+        ExternalSignIn.token_hash == hash_token(token),
         ExternalSignIn.created_at > func.now() - EXTERNAL_SIGN_IN_LIFETIME,
     )
 
@@ -95,13 +95,13 @@ async def start(
     session: AsyncSession, provider: Provider, client: ProviderClient
 ) -> tuple[str, str]:
     """Returns the address of the other service, and the token for the cookie of this browser."""
-    token = secrets.token_urlsafe(32)
+    token = new_token()
     await session.execute(
         delete(ExternalSignIn).where(
             ExternalSignIn.created_at <= func.now() - EXTERNAL_SIGN_IN_LIFETIME
         )
     )
-    session.add(ExternalSignIn(token_hash=_hash_token(token), provider=provider))
+    session.add(ExternalSignIn(token_hash=hash_token(token), provider=provider))
     await session.commit()
     return client.authorization_url(FlowSecrets(token)), token
 
@@ -114,7 +114,7 @@ async def take_answer(
     provider: Provider,
     code: str,
     state: str,
-    previous_token: str | None,
+    browser: BrowserTokens,
 ) -> SignedIn | CodeSent | AddressTaken:
     flow_secrets = FlowSecrets(token)
     client = clients.get(provider)
@@ -141,11 +141,11 @@ async def take_answer(
 
     account = await _find_account(session, provider, identity.subject)
     if account is not None:
-        return await _sign_in(session, token, account, previous_token)
+        return await _sign_in(session, token, account, browser)
     if not identity.is_email_confirmed:
         return CodeSent(await _ask_for_code(session, token, identity))
     flow = await _save_identity(session, token, identity)
-    return await _use_confirmed_address(session, token, flow, previous_token)
+    return await _use_confirmed_address(session, token, flow, browser)
 
 
 async def renew_code(session: AsyncSession, token: str) -> Email:
@@ -163,7 +163,7 @@ async def renew_code(session: AsyncSession, token: str) -> Email:
 
 
 async def confirm_address(
-    session: AsyncSession, token: str, code: str, *, previous_token: str | None
+    session: AsyncSession, token: str, code: str, *, browser: BrowserTokens
 ) -> SignedIn | AddressTaken:
     # Counted before the code is checked, so simultaneous attempts cannot pass the limit.
     code_hash = await session.scalar(
@@ -197,11 +197,11 @@ async def confirm_address(
     )
     if flow is None:
         raise CodeExpiredError
-    return await _use_confirmed_address(session, token, flow, previous_token)
+    return await _use_confirmed_address(session, token, flow, browser)
 
 
 async def link_account(
-    session: AsyncSession, token: str, email: str, password: str, *, previous_token: str | None
+    session: AsyncSession, token: str, email: str, password: str, *, browser: BrowserTokens
 ) -> SignedIn:
     """Signs in to the account that has the address, and links the other service to it.
 
@@ -217,7 +217,7 @@ async def link_account(
     )
     if flow_id is None:
         raise ExternalSignInEndedError
-    account = await check_credentials(session, email, password)
+    account = await check_credentials(session, email, password, known_tokens=browser.known)
 
     # It can have been finished in another tab while the password was checked.
     flow = await session.scalar(
@@ -244,7 +244,7 @@ async def link_account(
         owner = await _find_account(session, flow.provider, flow.subject or "")
         if owner is None or owner.id != account.id:
             raise ExternalSignInEndedError
-    return await _sign_in(session, token, account, previous_token)
+    return await _sign_in(session, token, account, browser)
 
 
 async def _find_account(session: AsyncSession, provider: str, subject: str) -> Account | None:
@@ -330,7 +330,7 @@ async def _check_waits_for_code(session: AsyncSession, token: str) -> None:
 
 
 async def _use_confirmed_address(
-    session: AsyncSession, token: str, flow: ExternalSignIn, previous_token: str | None
+    session: AsyncSession, token: str, flow: ExternalSignIn, browser: BrowserTokens
 ) -> SignedIn | AddressTaken:
     """Creates the account, unless the address already has one."""
     # The database lets no identity be saved in parts.
@@ -346,18 +346,18 @@ async def _use_confirmed_address(
     # A simultaneous sign-in of the same person can have created it.
     account = account or await _find_account(session, flow.provider, flow.subject)
     if account is not None:
-        return await _sign_in(session, token, account, previous_token)
+        return await _sign_in(session, token, account, browser)
     ways = await find_sign_in_ways(session, flow.email)
     await session.commit()
     return AddressTaken(email=flow.email, has_password=ways is not None and ways.has_password)
 
 
 async def _sign_in(
-    session: AsyncSession, token: str, account: Account, previous_token: str | None
+    session: AsyncSession, token: str, account: Account, browser: BrowserTokens
 ) -> SignedIn:
     await session.execute(
-        delete(ExternalSignIn).where(ExternalSignIn.token_hash == _hash_token(token))
+        delete(ExternalSignIn).where(ExternalSignIn.token_hash == hash_token(token))
     )
-    session_token = await replace_session(session, account.id, previous_token=previous_token)
+    tokens = await replace_session(session, account.id, browser)
     await session.commit()
-    return SignedIn(account, session_token)
+    return SignedIn(account, tokens)

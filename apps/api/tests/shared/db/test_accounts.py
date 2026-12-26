@@ -14,6 +14,7 @@ from sample_hub_api.shared.db.accounts import (
     AccountPassword,
     AccountSession,
     EmailAttempts,
+    KnownBrowser,
     PasswordResetAttempts,
 )
 from sample_hub_api.shared.db.base import Base
@@ -148,12 +149,49 @@ async def test_two_sessions_cannot_share_a_token(session: AsyncSession) -> None:
         await add(session, second)
 
 
-async def test_deleting_an_account_deletes_its_password_and_sessions(session: AsyncSession) -> None:
+@pytest.mark.parametrize(
+    ("values", "constraint"),
+    [
+        ({"token_hash": b"invented-token"}, "known_browsers_token_hash_check"),
+        ({"expires_at": datetime(2026, 1, 1, tzinfo=UTC)}, "known_browsers_expires_at_check"),
+        ({"attempts": 1}, "known_browsers_attempts_check"),
+        ({"attempts": -1, "attempts_reset_at": in_an_hour()}, "known_browsers_attempts_check"),
+        ({"attempts_reset_at": in_an_hour()}, "known_browsers_attempts_check"),
+        ({"account_id": uuid4()}, "known_browsers_account_id_fkey"),
+    ],
+)
+async def test_database_refuses_a_wrong_known_browser(
+    session: AsyncSession, values: dict[str, Any], constraint: str
+) -> None:
+    account = await make_account(session)
+    valid = {"account_id": account.id, "token_hash": TOKEN_HASH, "expires_at": in_an_hour()}
+
+    with pytest.raises(IntegrityError, match=constraint):
+        await add(session, KnownBrowser(**{**valid, **values}))
+
+
+async def test_two_known_browsers_cannot_share_a_token(session: AsyncSession) -> None:
+    for_two = [await make_account(session), await make_account(session)]
+    first, second = (
+        KnownBrowser(account_id=account.id, token_hash=TOKEN_HASH, expires_at=in_an_hour())
+        for account in for_two
+    )
+    await add(session, first)
+
+    with pytest.raises(IntegrityError, match="known_browsers_token_hash_key"):
+        await add(session, second)
+
+
+async def test_deleting_an_account_deletes_what_signs_in_to_it(session: AsyncSession) -> None:
     account = await make_account(session)
     await add(session, AccountPassword(account_id=account.id, password_hash=hash_password("one")))
     await add(
         session,
         AccountSession(account_id=account.id, token_hash=TOKEN_HASH, expires_at=in_an_hour()),
+    )
+    await add(
+        session,
+        KnownBrowser(account_id=account.id, token_hash=TOKEN_HASH, expires_at=in_an_hour()),
     )
 
     await session.delete(account)
@@ -161,6 +199,7 @@ async def test_deleting_an_account_deletes_its_password_and_sessions(session: As
 
     assert await session.scalar(select(func.count()).select_from(AccountPassword)) == 0
     assert await session.scalar(select(func.count()).select_from(AccountSession)) == 0
+    assert await session.scalar(select(func.count()).select_from(KnownBrowser)) == 0
 
 
 @pytest.mark.parametrize(

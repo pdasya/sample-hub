@@ -16,11 +16,12 @@ from sample_hub_api.shared.db.accounts import (
     AccountSession,
     EmailAttempts,
     ExternalAccount,
+    KnownBrowser,
     PasswordReset,
     PasswordResetAttempts,
 )
 from sample_hub_api.shared.db.events import Event
-from sample_hub_api.shared.http.sign_in import SessionCookie
+from sample_hub_api.shared.http.sign_in import KnownBrowserCookie, SessionCookie
 from tests.conftest import Outbox, RunJobs
 from tests.factories import (
     PASSWORD,
@@ -31,6 +32,7 @@ from tests.factories import (
 )
 
 COOKIE = SessionCookie(is_secure=True).name
+KNOWN_COOKIE = KnownBrowserCookie(is_secure=True).name
 EMAIL = "Invented.Person@example.com"
 NEW_PASSWORD = "another invented phrase"
 
@@ -96,6 +98,30 @@ async def test_old_sessions_stop_working_and_those_of_others_stay(
         client.cookies.clear()
         client.cookies.set(COOKIE, token)
         assert (await client.get("/api/session")).status_code == status
+
+
+async def test_only_the_browser_of_the_new_password_stays_known(
+    client: AsyncClient, session: AsyncSession, outbox: Outbox, start: StartReset
+) -> None:
+    await make_account_with_password(session, email=EMAIL)
+    old = (await sign_in(client, PASSWORD)).cookies[KNOWN_COOKIE]
+    client.cookies.clear()
+    of_other = await make_account_with_password(session)
+    await sign_in(client, PASSWORD, of_other.email)
+    client.cookies.clear()
+
+    finished = await finish(client, await start(), outbox.last_code())
+    new = finished.cookies[KNOWN_COOKIE]
+
+    client.cookies.clear()
+    for _ in range(SIGN_IN_LIMIT.max_attempts):
+        await sign_in(client, "another-password")
+    for known, status in ((old, 429), (new, 200)):
+        client.cookies.clear()
+        client.cookies.set(KNOWN_COOKIE, known)
+        assert (await sign_in(client, NEW_PASSWORD)).status_code == status
+    # One is of the other account.
+    assert await number_of(session, KnownBrowser) == 2
 
 
 async def test_session_of_another_account_in_this_browser_is_replaced(

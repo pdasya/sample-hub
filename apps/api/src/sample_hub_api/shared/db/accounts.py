@@ -1,4 +1,5 @@
-"""Accounts, the ways of signing in to them, sessions, signing up, and resetting a password.
+"""Accounts, the ways of signing in to them, sessions, known browsers, signing up, and resetting a
+password.
 
 An account knows nothing about how its person signs in. The password is in one table that points at
 the account, and the accounts at other services, such as Google, are in another.
@@ -176,6 +177,31 @@ class AccountSession(Base):
     expires_at: Mapped[datetime]
 
 
+class KnownBrowser(Base):
+    """One browser that has signed in to one account before, and its attempts since then."""
+
+    __tablename__ = "known_browsers"
+    __table_args__ = (
+        UniqueConstraint("token_hash"),
+        CheckConstraint("octet_length(token_hash) = 32", name="token_hash"),
+        CheckConstraint("expires_at > created_at", name="expires_at"),
+        CheckConstraint(
+            "(attempts = 0 AND attempts_reset_at IS NULL)"
+            " OR (attempts > 0 AND attempts_reset_at IS NOT NULL)",
+            name="attempts",
+        ),
+        Index(None, "account_id"),
+    )
+
+    account_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"))
+    # SHA-256 of the token in the cookie: a copy of the database makes no browser known.
+    token_hash: Mapped[bytes]
+    attempts: Mapped[int] = mapped_column(server_default=text("0"))
+    attempts_reset_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    expires_at: Mapped[datetime]
+
+
 class SignUp(Base):
     """Someone who asked for an account and has not yet entered the code sent to the address.
 
@@ -236,7 +262,10 @@ class AttemptsMixin:
 
 
 class SignInAttempts(AttemptsMixin, Base):
-    """How often someone tried to sign in with one address since the last success."""
+    """How often someone tried to sign in with one address since the last success.
+
+    Without the attempts of browsers that are known for the account.
+    """
 
     __tablename__ = "sign_in_attempts"
     __table_args__ = (

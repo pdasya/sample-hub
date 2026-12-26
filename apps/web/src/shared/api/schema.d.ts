@@ -44,6 +44,8 @@ export interface paths {
          *     A wrong address and a wrong password get the same answer, 401 with `wrong_credentials`. After
          *     10 failed attempts with one address within 15 minutes, the answer is 429 with
          *     `too_many_attempts`, also for the right password and for an address without an account.
+         *     A browser that has signed in to the account within the last year is not blocked by the attempts
+         *     of others: it has 10 of its own.
          */
         post: operations["sign_in"];
         /**

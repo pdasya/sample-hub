@@ -10,7 +10,12 @@ from fastapi import Depends, HTTPException, Request, Response
 from pydantic import ConfigDict
 
 from sample_hub_api.shared.auth.attempts import TooManyAttemptsError
+from sample_hub_api.shared.auth.known_browsers import (
+    KNOWN_BROWSER_LIFETIME,
+    MAX_ACCOUNTS_PER_BROWSER,
+)
 from sample_hub_api.shared.auth.sessions import SESSION_LIFETIME, find_signed_in_account
+from sample_hub_api.shared.auth.tokens import BrowserTokens, SignedInTokens
 from sample_hub_api.shared.db.accounts import Account
 from sample_hub_api.shared.errors import ApiError, ErrorCode
 from sample_hub_api.shared.http.session import DatabaseSession
@@ -88,6 +93,21 @@ class SessionCookie(TokenCookie):
     lifetime = SESSION_LIFETIME
 
 
+class KnownBrowserCookie(TokenCookie):
+    """The cookie of a browser that has signed in before. It stays after signing out.
+
+    One token for each account, separated by dots, which a token never contains.
+    """
+
+    base_name = "sample_hub_known_browser"
+    lifetime = KNOWN_BROWSER_LIFETIME
+
+    def read_all(self, request: Request) -> tuple[str, ...]:
+        tokens = (self.read(request) or "").split(".")
+        # Anyone can send more than were ever set.
+        return tuple(token for token in tokens if token)[:MAX_ACCOUNTS_PER_BROWSER]
+
+
 def get_session_cookie(request: Request) -> SessionCookie:
     cookie: SessionCookie = request.app.state.session_cookie
     return cookie
@@ -100,6 +120,40 @@ def get_session_token(
 
 
 SessionToken = Annotated[str | None, Depends(get_session_token)]
+
+
+@dataclass(frozen=True, slots=True)
+class SignInCookies:
+    """All cookies that signing in reads and sets, whatever the way of signing in."""
+
+    session: SessionCookie
+    known_browser: KnownBrowserCookie
+
+    def read(self, request: Request) -> BrowserTokens:
+        return BrowserTokens(
+            session=self.session.read(request), known=self.known_browser.read_all(request)
+        )
+
+    def set(self, response: Response, tokens: SignedInTokens) -> None:
+        self.session.set(response, tokens.session)
+        self.known_browser.set(response, ".".join(tokens.known))
+
+
+def get_sign_in_cookies(
+    cookie: Annotated[SessionCookie, Depends(get_session_cookie)],
+) -> SignInCookies:
+    return SignInCookies(cookie, KnownBrowserCookie(is_secure=cookie.is_secure))
+
+
+# A route that signs in takes both.
+SetSignInCookies = Annotated[SignInCookies, Depends(get_sign_in_cookies)]
+
+
+def get_browser_tokens(request: Request, cookies: SetSignInCookies) -> BrowserTokens:
+    return cookies.read(request)
+
+
+Browser = Annotated[BrowserTokens, Depends(get_browser_tokens)]
 
 
 async def get_signed_in_account(session: DatabaseSession, token: SessionToken) -> Account:

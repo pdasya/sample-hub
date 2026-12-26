@@ -8,6 +8,7 @@ from sqlalchemy.pool import NullPool
 
 from sample_hub_api.domains.sign_up import service
 from sample_hub_api.shared.auth.codes import MAX_CODE_ATTEMPTS, CodeExpiredError, WrongCodeError
+from sample_hub_api.shared.auth.tokens import BrowserTokens
 from sample_hub_api.shared.db.accounts import EmailAttempts, SignUp
 
 
@@ -30,9 +31,7 @@ async def test_simultaneous_guesses_do_not_pass_the_limit(
         async def guess() -> str:
             async with AsyncSession(engine, expire_on_commit=False) as session:
                 try:
-                    await service.confirm_sign_up(
-                        session, sign_up_id, "000000", previous_token=None
-                    )
+                    await service.confirm_sign_up(session, sign_up_id, "000000", BrowserTokens())
                 except (WrongCodeError, CodeExpiredError) as error:
                     return type(error).__name__
             return "signed up"
@@ -62,7 +61,7 @@ async def test_code_that_was_replaced_during_the_check_is_refused(
     monkeypatch.setattr(service, "check_password", accept_late)
 
     with pytest.raises(CodeExpiredError):
-        await service.confirm_sign_up(session, sign_up_id, "000000", previous_token=None)
+        await service.confirm_sign_up(session, sign_up_id, "000000", BrowserTokens())
     assert await session.scalar(select(func.count()).select_from(SignUp)) == 1
 
 

@@ -13,6 +13,7 @@ erDiagram
     accounts ||--o| account_passwords : "signs in with"
     accounts ||--o{ external_accounts : "signs in with"
     accounts ||--o{ account_sessions : "is signed in through"
+    accounts ||--o{ known_browsers : "has signed in before from"
 ```
 
 `sign_ups`, `external_sign_ins`, `password_resets`, `sign_in_attempts`, `email_attempts` and `password_reset_attempts` are not in the diagram because they refer to no other table. The reasons for this structure are in ["Accounts and sign-in"](architecture.md#accounts-and-sign-in).
@@ -43,9 +44,18 @@ One row is one signed-in browser. A session ends when its row is deleted or when
 - `token_hash` is the SHA-256 hash of the token that the browser gets. The token itself is not stored.
 - `expires_at` is the moment from which the session is no longer valid.
 
+### `known_browsers`
+
+One row is one browser that has signed in to one account before, and counts its attempts since then. It gives no access. A browser where several people have signed in has a row for each of their accounts. The next sign-in of the browser replaces the row, also after signing out in between. A new password and deleting the account delete all rows of the account. Expired rows are deleted when someone signs in. The API can change only the count.
+
+- `token_hash` is the SHA-256 hash of the token in the cookie of the browser. The token itself is not stored.
+- `attempts` stops at the limit, as in `sign_in_attempts`.
+- `attempts_reset_at` is the moment from which the count starts anew. It is empty as long as there are no attempts.
+- `expires_at` is the moment from which the browser is no longer known.
+
 ### `sign_in_attempts`
 
-One row counts the attempts to sign in with one address, whether it has an account or not. It is deleted when that address signs in or gets a new password, or when anyone signs in or gets a new password after `resets_at`.
+One row counts the attempts to sign in with one address, whether it has an account or not. Attempts from a browser that is known for the account are counted in `known_browsers` instead. The row is deleted when that address signs in from a browser that was not known, or gets a new password, or when anyone signs in or gets a new password after `resets_at`.
 
 - `email_hash` is the SHA-256 hash of the address in lower case. The address itself is not stored, because it may belong to a stranger.
 - `attempts` stops at the limit: refused attempts are not counted.

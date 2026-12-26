@@ -79,7 +79,7 @@ These rules win over anything below.
 
 ## Not a finding
 
-- A missing event for a sign-in session, a count of attempts, a sign-up that is not confirmed yet, a request for a new password or the record of a background job, see `CLAUDE.md`, or for `updated_at`. What a job changes still needs one.
+- A missing event for a sign-in session, a browser that is known from an earlier sign-in, a count of attempts, a sign-up that is not confirmed yet, a request for a new password or the record of a background job, see `CLAUDE.md`, or for `updated_at`. What a job changes still needs one.
 - Reference rows such as units that a migration inserts without an event.
 - A missing lock timeout, `NOT VALID` or concurrent index while nobody works in Sample Hub yet. The database skill says when they start to matter.
 - A missing access check or event for a table or helper that no route, job or script reaches yet. Say in one line what the first one needs. Migrations, constraints, cascades, grants and file keys are still checked in full.
