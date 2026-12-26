@@ -1,6 +1,6 @@
 """The invented series hold every case that screens and calculations have to deal with."""
 
-from collections import Counter
+from collections import Counter, defaultdict
 
 import pytest
 from sqlalchemy import func, select
@@ -38,20 +38,34 @@ async def invented(session: AsyncSession) -> InventedSeries:
     return await add_invented_series(session)
 
 
-async def _attempts(
-    session: AsyncSession, series: Series, code: str, sample: str
-) -> list[tuple[str, str, bool]]:
-    """The piece, the state and whether it is history, in the order in which they were added."""
+type Attempts = dict[tuple[str | None, str], list[tuple[str, str, bool]]]
+
+
+async def _attempts(session: AsyncSession, series: Series) -> Attempts:
+    """By sample or synthesis and step: the piece, the state and whether it is history, in the order
+    in which they were added.
+    """
     query = (
-        select(Piece.label, Attempt.state, Attempt.is_in_history)
-        .join(Sample, Sample.id == Attempt.sample_id)
-        .join(Piece, Piece.id == Attempt.piece_id)
+        select(
+            func.coalesce(Sample.label, Synthesis.label),
+            StepType.code,
+            func.coalesce(Piece.label, ""),
+            Attempt.state,
+            Attempt.is_in_history,
+        )
+        .select_from(Attempt)
+        .outerjoin(Synthesis, Synthesis.id == Attempt.synthesis_id)
+        .outerjoin(Sample, Sample.id == Attempt.sample_id)
+        .outerjoin(Piece, Piece.id == Attempt.piece_id)
         .join(SeriesStep, SeriesStep.id == Attempt.series_step_id)
         .join(StepType, StepType.id == SeriesStep.step_type_id)
-        .where(Sample.series_id == series.id, Sample.label == sample, StepType.code == code)
+        .where(Attempt.series_id == series.id)
         .order_by(Attempt.id)
     )
-    return [(row[0], row[1], row[2]) for row in await session.execute(query)]
+    found: Attempts = defaultdict(list)
+    for subject, code, piece, state, is_in_history in await session.execute(query):
+        found[subject, code].append((piece.removeprefix("INVENTED-"), state, is_in_history))
+    return found
 
 
 async def test_crystals_are_100_samples_from_20_syntheses(
@@ -130,37 +144,96 @@ async def test_every_step_state_occurs(session: AsyncSession, invented: Invented
     assert hidden.one() == 5
 
 
-async def test_repeated_attempts_stay_in_order(
+async def test_batches_have_come_differently_far(
     session: AsyncSession, invented: InventedSeries
 ) -> None:
-    crystals, sintered = invented.crystals, invented.sintered
-    measurement = "seebeck_resistivity"
+    attempts = await _attempts(session, invented.crystals)
 
-    assert await _attempts(session, crystals, measurement, "INVENTED-032") == [
-        ("INVENTED-032-C1", "redo", False),
-        ("INVENTED-032-C1", "done", False),
-    ]
-    assert await _attempts(session, crystals, measurement, "INVENTED-035") == [
-        ("INVENTED-035-C1", "redo", False),
-        ("INVENTED-035-C1", "in_progress", False),
-    ]
-    # Annealed and measured, then annealed again.
-    assert await _attempts(session, crystals, "annealing", "INVENTED-036") == [
-        ("INVENTED-036-C1", "done", True),
-        ("INVENTED-036-C1", "done", False),
-    ]
-    assert await _attempts(session, crystals, measurement, "INVENTED-036") == [
-        ("INVENTED-036-C1", "done", True)
-    ]
-    # A crystal that was moved here with its attempts.
-    assert await _attempts(session, crystals, "annealing", "INVENTED-039") == [
-        ("INVENTED-040-C2", "done", True),
-        ("INVENTED-040-C2", "done", False),
-    ]
-    assert await _attempts(session, sintered, "sintering", "INVENTED-SPS-02") == [
-        ("INVENTED-SPS-02-T1", "done", True),
-        ("INVENTED-SPS-02-T2", "done", False),
-    ]
+    def states(code: str) -> list[list[str]]:
+        labels = [f"INVENTED-SYN-{number:02}" for number in range(1, 21)]
+        return [[state for _, state, _ in attempts[label, code]] for label in labels]
+
+    done, redo, in_progress = ["done"], ["redo"], ["in_progress"]
+    assert states("weighing") == [*[done] * 17, redo, in_progress, []]
+    assert states("synthesis") == [*[done] * 15, in_progress, *[[]] * 4]
+    assert states("xrd") == [*[done] * 10, ["redo", "done"], in_progress, redo, *[[]] * 7]
+
+
+async def test_samples_show_the_cases_that_the_plan_describes(
+    session: AsyncSession, invented: InventedSeries
+) -> None:
+    crystals = await _attempts(session, invented.crystals)
+    sintered = await _attempts(session, invented.sintered)
+
+    assert {
+        number: crystals[f"INVENTED-{number:03}", "seebeck_resistivity"]
+        for number in (21, *range(31, 42), 46, 56, 61)
+    } == {
+        21: [],
+        31: [("031-C1", "redo", False)],
+        32: [("032-C1", "redo", False), ("032-C1", "done", False)],
+        33: [("033-C1", "redo", False), ("033-C2", "done", False)],
+        34: [("034-C1", "redo", False), ("034-C2", "in_progress", False)],
+        35: [("035-C1", "redo", False), ("035-C1", "in_progress", False)],
+        36: [("036-C1", "done", True)],
+        37: [("037-C1", "done", True), ("037-C1", "done", False)],
+        38: [],
+        39: [("040-C2", "done", True)],
+        40: [],
+        41: [("041-C1", "in_progress", False)],
+        46: [],
+        56: [],
+        61: [],
+    }
+    assert {
+        number: crystals[f"INVENTED-{number:03}", "annealing"]
+        for number in (*range(36, 41), 57, 61)
+    } == {
+        36: [("036-C1", "done", True), ("036-C1", "done", False)],
+        37: [("037-C1", "done", True), ("037-C1", "done", False)],
+        38: [("038-C1", "redo", False)],
+        39: [("040-C2", "done", True), ("040-C2", "done", False)],
+        40: [("040-C1", "done", False)],
+        57: [("057-C1", "in_progress", False), ("057-C2", "in_progress", False)],
+        61: [],
+    }
+    assert {
+        number: {
+            code: [
+                (piece.removeprefix(f"SPS-0{number}-"), state, old) for piece, state, old in made
+            ]
+            for (label, code), made in sintered.items()
+            if label == f"INVENTED-SPS-0{number}"
+        }
+        for number in range(1, 9)
+    } == {
+        1: {
+            "sintering": [("T1", "done", False)],
+            "density": [("T1", "done", False)],
+            "cutting": [("T1", "done", False)],
+            "seebeck_resistivity": [("T1-B1", "done", False)],
+            "thermal": [("T1-D1", "done", False)],
+        },
+        2: {
+            "sintering": [("T1", "done", True), ("T2", "done", False)],
+            "density": [("T1", "done", True), ("T2", "done", False)],
+            "cutting": [("T1", "done", True)],
+            "seebeck_resistivity": [("T1-B1", "done", True)],
+            "thermal": [("T1-D1", "done", True)],
+        },
+        3: {"sintering": [("T1", "done", False)], "density": [("T1", "redo", False)]},
+        4: {"sintering": [("T1", "redo", False)]},
+        5: {
+            "sintering": [("T1", "done", False)],
+            "density": [("T1", "done", False)],
+            "cutting": [("T1", "done", False)],
+            "seebeck_resistivity": [("T1-B1", "done", False)],
+            "thermal": [("T1-D1", "in_progress", False)],
+        },
+        6: {"sintering": [("T1", "done", False)]},
+        7: {},
+        8: {},
+    }
 
 
 async def test_some_samples_are_dropped(session: AsyncSession, invented: InventedSeries) -> None:
@@ -174,7 +247,14 @@ async def test_everything_is_marked_as_invented(
     session: AsyncSession, invented: InventedSeries
 ) -> None:
     names = [invented.workspace.name or "", invented.crystals.name, invented.sintered.name]
-    for column in (Synthesis.label, Sample.label, Piece.label, Attempt.redo_reason):
+    for column in (
+        Synthesis.label,
+        Sample.label,
+        Sample.storage_place,
+        Sample.drop_reason,
+        Piece.label,
+        Attempt.redo_reason,
+    ):
         names += [name for name in await session.scalars(select(column)) if name is not None]
     assert [name for name in names if not name.lower().startswith("invented")] == []
 
@@ -232,9 +312,10 @@ async def test_second_run_adds_another_workspace_for_the_same_people(
     assert await session.scalar(shared) == 2
 
 
-def test_refuses_a_database_that_is_not_local() -> None:
+@pytest.mark.parametrize("address", ["hub.example.com/hub", "localhost/hub?host=hub.example.com"])
+def test_refuses_a_database_that_is_not_local(address: str) -> None:
     check_is_local("postgresql+psycopg://invented:invented-secret@localhost:5432/hub")
 
-    with pytest.raises(SystemExit, match=r"hub\.example\.com") as error:
-        check_is_local("postgresql+psycopg://invented:invented-secret@hub.example.com/hub")
+    with pytest.raises(SystemExit, match="only for a local database") as error:
+        check_is_local(f"postgresql+psycopg://invented:invented-secret@{address}")
     assert "invented-secret" not in str(error.value)

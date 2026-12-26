@@ -5,9 +5,10 @@ alumina were chosen because nobody would take them for samples of a real thermoe
 Each run adds a new workspace with both series.
 
 "Invented crystals" has 100 samples: 20 compositions, each from one batch, annealed at 5
-temperatures. The batches have come differently far, see `_crystal_work()`. "Invented sintered
-samples" has 8, see `_sintered_work()`. Both functions list the attempts of each sample in the order
-in which they were made, so the status of a cell can be worked out from them by hand.
+temperatures. The batches have come differently far, see `_crystal_batch_work()` for the steps on a
+whole batch and `_crystal_work()` for those on its crystals. "Invented sintered samples" has 8, see
+`_plan_sintered_batch()` and `_sintered_work()`. These functions list the attempts in the order in
+which they were made, so the status of a cell can be worked out from them by hand.
 """
 
 import asyncio
@@ -315,7 +316,7 @@ def _repeated_annealing(place: int) -> list[_Work]:
     """1: annealed twice, the measurement in between is history and is to do again.
     2: the same, measured again. 3: Redo of the annealing, not repeated yet.
     4: like 1 with a crystal that came from sample 5 and was annealed there first.
-    5: the sample that the crystal left, with the others only annealed.
+    5: the sample that the crystal left. One of the two others is annealed.
     """
     done, redo, history = _Outcome.DONE, _Outcome.REDO, _Outcome.HISTORY
     crystal = "moved" if place == 4 else "C1"
@@ -659,9 +660,10 @@ def _created(row: Base) -> Change:
 
 
 def check_is_local(database_url: str) -> None:
-    host = make_url(database_url).host
-    if host not in _LOCAL_HOSTS:
-        raise SystemExit(f"Invented data is only for a local database, and {host} is not one")
+    url = make_url(database_url)
+    # The driver prefers an address after the question mark to the one before it.
+    if url.host not in _LOCAL_HOSTS or {"host", "hostaddr", "service"} & url.query.keys():
+        raise SystemExit(f"Invented data is only for a local database, and not for {url.host}")
 
 
 async def main() -> None:
@@ -678,7 +680,8 @@ async def main() -> None:
         invented = await add_invented_series(session)
     sys.stdout.write(
         f'Added the workspace "{invented.workspace.name}" with two invented series.'
-        f" Sign in as {OWNER_EMAIL} or {COLLEAGUE_EMAIL} with {PASSWORD}\n"
+        f" Sign in as {OWNER_EMAIL} or {COLLEAGUE_EMAIL} with {PASSWORD}."
+        " An account that existed before keeps its own password.\n"
     )
 
 
