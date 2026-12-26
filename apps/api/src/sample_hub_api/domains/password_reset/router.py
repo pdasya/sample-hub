@@ -16,6 +16,7 @@ from sample_hub_api.domains.password_reset.schemas import (
 from sample_hub_api.shared.auth.attempts import TooManyAttemptsError
 from sample_hub_api.shared.auth.codes import CodeExpiredError, WrongCodeError
 from sample_hub_api.shared.email.mailer import Mailer, get_mailer
+from sample_hub_api.shared.errors import ApiError
 from sample_hub_api.shared.http.codes import refused_code
 from sample_hub_api.shared.http.session import DatabaseSession
 from sample_hub_api.shared.http.sign_in import (
@@ -39,12 +40,13 @@ async def start_password_reset(
 
     The answer is the same if it has none; then no email is sent. A new code is one more request
     here. After 5 emails to one address within an hour, the ones of signing up included: 429 with
-    `too_many_attempts`.
+    `too_many_attempts`. After 10 wrong codes for one address within a day no code works for it, so
+    none is sent: 429 with `too_many_codes`, also without an account.
     """
     try:
         reset_id, email = await service.start_password_reset(session, request.email)
     except TooManyAttemptsError as error:
-        raise too_many_attempts(error) from error
+        raise _too_many(error) from error
     if email is not None:
         mailer.send_soon(email)
     return PasswordResetStarted(id=reset_id)
@@ -63,8 +65,8 @@ async def finish_password_reset(
     """Sets the new password, ends all sessions of the account and signs in to it.
 
     A code works for 15 minutes. A wrong one: 400 with `wrong_code`. After 5 wrong ones, and for a
-    code that is too old or used: 410 with `code_expired`. After 10 wrong ones for one address
-    within a day: 429 with `too_many_attempts`, also for the right code. A password against the
+    code that is too old or used: 410 with `code_expired`. From the 10th wrong one for one
+    address within a day: 429 with `too_many_codes`, also for the right code. A password against the
     rules does not count as an attempt: 422, and `details` has the code `weak_password`.
     """
     try:
@@ -88,7 +90,12 @@ async def finish_password_reset(
     except (WrongCodeError, CodeExpiredError) as error:
         raise refused_code(error) from error
     except TooManyAttemptsError as error:
-        raise too_many_attempts(error) from error
+        raise _too_many(error) from error
     mailer.send_soon(email)
     cookie.set(response, token)
     return CurrentAccount.model_validate(account)
+
+
+def _too_many(error: TooManyAttemptsError) -> ApiError:
+    is_about_codes = error.limit is service.CODES_LIMIT
+    return too_many_attempts(error, "too_many_codes" if is_about_codes else "too_many_attempts")

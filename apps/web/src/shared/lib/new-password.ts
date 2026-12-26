@@ -2,6 +2,7 @@ import { readDetails } from "../api";
 
 export enum PasswordProblem {
   TooShort,
+  TooLong,
   TooEasy,
   Invalid,
 }
@@ -12,6 +13,7 @@ enum DetailCode {
 }
 
 const PASSWORD_MIN_LENGTH = 15;
+const PASSWORD_MAX_LENGTH = 1024;
 
 /** Counts like the API: devices send "é" as one character or as two, and an emoji has two units. */
 export const passwordLength = (password: string) =>
@@ -19,9 +21,18 @@ export const passwordLength = (password: string) =>
 
 export const isLongEnough = (length: number) => length >= PASSWORD_MIN_LENGTH;
 
+export const isTooLong = (length: number) => length > PASSWORD_MAX_LENGTH;
+
 /** What can be seen without the API, which checks everything again and more. */
-export const findPasswordProblem = (password: string) =>
-  isLongEnough(passwordLength(password)) ? undefined : PasswordProblem.TooShort;
+export const findPasswordProblem = (password: string) => {
+  const length = passwordLength(password);
+
+  if (!isLongEnough(length)) {
+    return PasswordProblem.TooShort;
+  }
+
+  return isTooLong(length) ? PasswordProblem.TooLong : undefined;
+};
 
 /** What the API refused about the password. Undefined if it did not refuse it. */
 export const readPasswordProblem = (error: Error | null) => {

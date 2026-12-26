@@ -1,9 +1,11 @@
 import { type SubmitEvent, useEffect, useRef, useState } from "react";
 
+import { ApiError, ApiErrorCode } from "@shared/api";
 import { SHARED_STRINGS } from "@shared/config";
 import { CODE_LENGTH } from "@shared/lib/code-digits";
 import { codeProblem } from "@shared/lib/code-problem";
 import { Button } from "@shared/ui/button";
+import { ClosedForm } from "@shared/ui/closed-form";
 import { CodeField } from "@shared/ui/code-field";
 import { FailureAlert } from "@shared/ui/failure-alert";
 import { NewCodeButton, NoEmailHelp } from "@shared/ui/new-code";
@@ -14,6 +16,9 @@ import { failureTexts } from "../model/failure-texts";
 import type { PendingSignUp } from "../model/pending-sign-up";
 
 const STRINGS = SIGN_UP_STRINGS.confirm;
+
+const isGone = (error: Error | null) =>
+  error instanceof ApiError && error.code === ApiErrorCode.NotFound;
 
 export const ConfirmForm = ({
   signUp: { id, email },
@@ -77,6 +82,15 @@ export const ConfirmForm = ({
       renew.mutate();
     }
   };
+
+  if (isGone(renew.error)) {
+    return (
+      <ClosedForm
+        texts={SIGN_UP_STRINGS.failed.signUpGone}
+        onAction={onChangeEmail}
+      />
+    );
+  }
 
   const problem = isIncomplete
     ? SHARED_STRINGS.emailCode.incomplete

@@ -78,13 +78,13 @@ export const SignInForm = () => {
     };
     setInvalid(nowInvalid);
 
-    if (nowInvalid.email) {
-      email.current?.focus();
-    } else if (nowInvalid.password) {
-      password.current?.focus();
-    } else {
+    if (!nowInvalid.email && !nowInvalid.password) {
       signIn.mutate(credentials);
+
+      return;
     }
+    signIn.reset();
+    (nowInvalid.email ? email : password).current?.focus();
   };
 
   return (

@@ -140,7 +140,8 @@ export interface paths {
          *
          *     The answer is the same if it has none; then no email is sent. A new code is one more request
          *     here. After 5 emails to one address within an hour, the ones of signing up included: 429 with
-         *     `too_many_attempts`.
+         *     `too_many_attempts`. After 10 wrong codes for one address within a day no code works for it, so
+         *     none is sent: 429 with `too_many_codes`, also without an account.
          */
         post: operations["start_password_reset"];
         delete?: never;
@@ -163,8 +164,8 @@ export interface paths {
          * @description Sets the new password, ends all sessions of the account and signs in to it.
          *
          *     A code works for 15 minutes. A wrong one: 400 with `wrong_code`. After 5 wrong ones, and for a
-         *     code that is too old or used: 410 with `code_expired`. After 10 wrong ones for one address
-         *     within a day: 429 with `too_many_attempts`, also for the right code. A password against the
+         *     code that is too old or used: 410 with `code_expired`. From the 10th wrong one for one
+         *     address within a day: 429 with `too_many_codes`, also for the right code. A password against the
          *     rules does not count as an attempt: 422, and `details` has the code `weak_password`.
          */
         post: operations["finish_password_reset"];
@@ -318,6 +319,8 @@ export interface components {
          *     - `not_signed_in`: the request needs a session, and there is none or it has ended.
          *     - `wrong_credentials`: the address or the password is wrong. It is not said which.
          *     - `too_many_attempts`: refused for now. The header `Retry-After` says for how many seconds.
+         *     - `too_many_codes`: too many wrong codes were entered for this address, so none works for now.
+         *       `Retry-After` as above.
          *     - `wrong_code`: the code from the email is wrong and can be entered again.
          *     - `code_expired`: no code works any more: it is too old, was used, or was entered wrongly too
          *       often. A new one can be requested.
@@ -333,7 +336,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "not_signed_in" | "wrong_credentials" | "too_many_attempts" | "wrong_code" | "code_expired" | "forbidden" | "not_found" | "edit_conflict" | "last_owner" | "validation_error" | "http_error" | "internal_error";
+            code: "not_signed_in" | "wrong_credentials" | "too_many_attempts" | "too_many_codes" | "wrong_code" | "code_expired" | "forbidden" | "not_found" | "edit_conflict" | "last_owner" | "validation_error" | "http_error" | "internal_error";
             /** Message */
             message: string;
             /** Details */

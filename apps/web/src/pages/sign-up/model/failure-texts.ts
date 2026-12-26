@@ -9,8 +9,6 @@ export const failureTexts = (error: Error) => {
   switch (error instanceof ApiError ? error.code : undefined) {
     case ApiErrorCode.TooManyAttempts:
       return SHARED_STRINGS.tooManyEmails;
-    case ApiErrorCode.NotFound:
-      return FAILED.signUpGone;
     case ApiErrorCode.NetworkError:
       return SHARED_STRINGS.states.lostConnection;
     default:

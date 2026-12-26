@@ -8,7 +8,7 @@ import math
 from dataclasses import dataclass
 from datetime import timedelta
 
-from sqlalchemy import Interval, case, delete, func, or_, type_coerce
+from sqlalchemy import Interval, case, delete, func, or_, select, type_coerce
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,17 +19,18 @@ from sample_hub_api.shared.db.accounts import (
 )
 
 
-class TooManyAttemptsError(Exception):
-    def __init__(self, retry_after_s: int) -> None:
-        super().__init__("Too many attempts with this address")
-        self.retry_after_s = retry_after_s
-
-
 @dataclass(frozen=True, slots=True)
 class Limit:
     table: type[SignInAttempts | EmailAttempts | PasswordResetAttempts]
     max_attempts: int
     window: timedelta
+
+
+class TooManyAttemptsError(Exception):
+    def __init__(self, limit: Limit, remaining: timedelta) -> None:
+        super().__init__("Too many attempts with this address")
+        self.limit = limit
+        self.retry_after_s = math.ceil(remaining.total_seconds())
 
 
 SIGN_IN_LIMIT = Limit(SignInAttempts, max_attempts=10, window=timedelta(minutes=15))
@@ -63,7 +64,21 @@ async def count_attempt(session: AsyncSession, limit: Limit, email: str) -> None
     ).one()
     if attempts > limit.max_attempts:
         # Not committed, so attempts during the block neither count nor prolong it.
-        raise TooManyAttemptsError(math.ceil(remaining.total_seconds()))
+        raise TooManyAttemptsError(limit, remaining)
+
+
+async def check_attempts_left(session: AsyncSession, limit: Limit, email: str) -> None:
+    """Refuses what would be useless because the next attempt is blocked. Counts nothing."""
+    table = limit.table
+    remaining = await session.scalar(
+        select(type_coerce(table.resets_at - func.now(), Interval)).where(
+            table.email_hash == _hash_email(email),
+            table.attempts >= limit.max_attempts,
+            table.resets_at > func.now(),
+        )
+    )
+    if remaining is not None:
+        raise TooManyAttemptsError(limit, remaining)
 
 
 async def delete_attempts(session: AsyncSession, limit: Limit, email: str | None = None) -> None:

@@ -260,6 +260,21 @@ test("after a wrong password the next one can be typed straight away", async () 
   ]);
 });
 
+test("the message about the last attempt goes away when the next one is not sent", async () => {
+  server.signInAnswer = () => refusal(401, ApiErrorCode.WrongCredentials);
+  await open(PATHS.signIn);
+  await signIn();
+  await screen.findByRole("alert");
+
+  await signIn(PERSON.email, "");
+
+  expect(screen.getByText(SIGN_IN_STRINGS.passwordMissing)).toBeTruthy();
+  await waitFor(() => {
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+  expect(document.activeElement).toBe(passwordField());
+});
+
 test("a lost connection is explained", async () => {
   await open(PATHS.signIn);
   await emailField();

@@ -277,6 +277,19 @@ describe("the form", () => {
     expect(server.received).toEqual([]);
   });
 
+  test("names the limit for a password that is too long", async () => {
+    await openForm();
+    await sendForm({ password: "invented".repeat(129) });
+
+    expect(screen.getByText(PASSWORD_STRINGS.tooLong)).toBeTruthy();
+    expect(screen.queryByText(PASSWORD_STRINGS.longEnough)).toBeNull();
+    expect(server.received).toEqual([]);
+
+    type(await field(SIGN_UP_STRINGS.password), VALUES.password);
+    expect(screen.queryByText(PASSWORD_STRINGS.tooLong)).toBeNull();
+    expect(screen.getByText(PASSWORD_STRINGS.longEnough)).toBeTruthy();
+  });
+
   test("shows what the API refuses next to its field and keeps what was typed", async () => {
     server.refusals.set(SIGN_UP_PATH, () =>
       refusal(422, ApiErrorCode.ValidationError, [
@@ -288,6 +301,7 @@ describe("the form", () => {
     await sendForm();
 
     expect(await screen.findByText(PASSWORD_STRINGS.tooEasy)).toBeTruthy();
+    expect(screen.queryByText(PASSWORD_STRINGS.longEnough)).toBeNull();
     expect(screen.getByText(SHARED_STRINGS.emailInvalid)).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
     const email = await field(SIGN_UP_STRINGS.email);
@@ -426,19 +440,34 @@ describe("the code", () => {
     expect(server.received.at(-1)?.path).toBe(NEW_CODE_PATH);
   });
 
-  test.each([
-    [ApiErrorCode.TooManyAttempts, 429, SHARED_STRINGS.tooManyEmails],
-    [ApiErrorCode.NotFound, 404, FAILED.signUpGone],
-  ])(
-    "is not sent again after %s, and it says why",
-    async (reason, status, { title }) => {
-      server.refusals.set(NEW_CODE_PATH, () => refusal(status, reason));
-      await openCode();
-      click(CODE_STRINGS.sendNew);
+  test("is not sent again after too many emails, and it says why", async () => {
+    server.refusals.set(NEW_CODE_PATH, () =>
+      refusal(429, ApiErrorCode.TooManyAttempts),
+    );
+    await openCode();
+    click(CODE_STRINGS.sendNew);
 
-      await findAlert(title);
-    },
-  );
+    await findAlert(SHARED_STRINGS.tooManyEmails.title);
+  });
+
+  test("is no longer asked for when the sign-up is closed", async () => {
+    server.refusals.set(NEW_CODE_PATH, () =>
+      refusal(404, ApiErrorCode.NotFound),
+    );
+    await openCode();
+    click(CODE_STRINGS.sendNew);
+
+    await findAlert(FAILED.signUpGone.title);
+    const button = screen.getByRole("button", {
+      name: FAILED.signUpGone.action,
+    });
+    expect(screen.getAllByRole("button")).toEqual([button]);
+    expect(document.activeElement).toBe(button);
+    expect(screen.queryByLabelText(CODE_STRINGS.label)).toBeNull();
+
+    fireEvent.click(button);
+    expect((await field(SIGN_UP_STRINGS.name)).value).toBe(VALUES.name);
+  });
 
   test("can go to another address, without filling in the rest again", async () => {
     await openCode();

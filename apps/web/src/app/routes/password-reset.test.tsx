@@ -213,6 +213,14 @@ describe("the request", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  test("explains that no code works for now", async () => {
+    server.refuse = () => refusal(429, ApiErrorCode.TooManyCodes);
+    await openRequest();
+    await sendEmail();
+
+    await findAlert(FAILED.tooManyCodes.explanation);
+  });
+
   test("explains too many emails and a lost connection", async () => {
     server.refuse = () => refusal(429, ApiErrorCode.TooManyAttempts);
     await openRequest();
@@ -278,16 +286,32 @@ describe("the new password", () => {
     expect((await passwordField()).value).toBe(PASSWORD);
   });
 
-  test.each([
-    [ApiErrorCode.TooManyAttempts, 429, FAILED.tooManyCodes],
-    [ApiErrorCode.InternalError, 500, FAILED.other],
-  ])("explains %s", async (reason, status, { title }) => {
+  test("explains another failure", async () => {
     await openChange();
-    server.refuse = () => refusal(status, reason);
+    server.refuse = () => refusal(500, ApiErrorCode.InternalError);
     await save();
 
-    await findAlert(title);
+    await findAlert(FAILED.other.title);
   });
+
+  test.each([CHANGE.submit, CODE_STRINGS.sendNew])(
+    "is no longer asked for when no code works, after pressing %s",
+    async (button) => {
+      await openChange();
+      server.refuse = () => refusal(429, ApiErrorCode.TooManyCodes);
+      type(await codeField(), CODE);
+      type(await passwordField(), PASSWORD);
+      click(button);
+
+      await findAlert(FAILED.tooManyCodes.title);
+      const other = screen.getByRole("button");
+      expect(other.textContent).toBe(FAILED.tooManyCodes.action);
+      expect(document.activeElement).toBe(other);
+
+      fireEvent.click(other);
+      expect((await emailField()).value).toBe(EMAIL);
+    },
+  );
 });
 
 test("a lost answer says that the password may already be changed", async () => {

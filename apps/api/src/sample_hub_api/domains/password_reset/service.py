@@ -7,6 +7,7 @@ Requests write no events: the address may belong to a stranger. The changed pass
 """
 
 from datetime import timedelta
+from typing import NoReturn
 from uuid import UUID
 
 from sqlalchemy import delete, func, select, update
@@ -17,6 +18,7 @@ from sample_hub_api.shared.auth.attempts import (
     EMAIL_LIMIT,
     SIGN_IN_LIMIT,
     Limit,
+    check_attempts_left,
     count_attempt,
     count_email,
     delete_attempts,
@@ -51,6 +53,8 @@ class WeakPasswordError(Exception):
 
 async def start_password_reset(session: AsyncSession, email: str) -> tuple[UUID, Email | None]:
     """Returns the id of the reset and the email to send, if there is an account to send it to."""
+    # Before the email is counted. The answer is the same without an account.
+    await check_attempts_left(session, CODES_LIMIT, email)
     await count_email(session, email)
     code = new_code()
     code_hash = await hash_in_thread(code)
@@ -83,7 +87,7 @@ async def finish_password_reset(
     """
     email, code_hash = await _count_code(session, reset_id, password)
     if not await check_password(code, code_hash):
-        raise WrongCodeError
+        await _refuse_wrong_code(session, email)
     password_hash = await hash_in_thread(password)
 
     found = (
@@ -96,7 +100,7 @@ async def finish_password_reset(
     ).one_or_none()
     if found is None:
         # The code was guessed. The answers go on as for any wrong code.
-        raise WrongCodeError
+        await _refuse_wrong_code(session, email)
     account, stored_password = found
     # The code can have been used while it was checked.
     used_id = await session.scalar(
@@ -145,6 +149,11 @@ async def _count_code(session: AsyncSession, reset_id: UUID, password: str) -> t
         )
     ).one_or_none()
     if reset is None:
+        spent_for = await session.scalar(
+            select(PasswordReset.email).where(PasswordReset.id == reset_id)
+        )
+        if spent_for is not None:
+            await check_attempts_left(session, CODES_LIMIT, spent_for)
         raise CodeExpiredError
     email, code_hash = reset
     if is_weak_password(password, email=email):
@@ -153,3 +162,9 @@ async def _count_code(session: AsyncSession, reset_id: UUID, password: str) -> t
     await count_attempt(session, CODES_LIMIT, email)
     await session.commit()
     return email, code_hash
+
+
+async def _refuse_wrong_code(session: AsyncSession, email: str) -> NoReturn:
+    """After the last attempt "try again" would be wrong, so that one is told about the block."""
+    await check_attempts_left(session, CODES_LIMIT, email)
+    raise WrongCodeError
