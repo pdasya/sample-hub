@@ -16,6 +16,10 @@ PASSWORD = "invented-password"
 _numbers = count(1)
 
 
+def another_code(code: str) -> str:
+    return f"{(int(code) + 1) % 1_000_000:06}"
+
+
 async def make_account(session: AsyncSession, **values: Any) -> Account:
     number = next(_numbers)
     defaults = {"name": f"Invented Person {number}", "email": f"person-{number}@example.com"}

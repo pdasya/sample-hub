@@ -1,0 +1,154 @@
+"""Resetting a forgotten password.
+
+An address without an account, or whose account has no password, goes through the same steps, with
+the same answers and the same work. It only gets no email.
+
+Requests write no events: the address may belong to a stranger. The changed password writes one.
+"""
+
+from datetime import timedelta
+from uuid import UUID
+
+from sqlalchemy import delete, func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from sample_hub_api.domains.password_reset.emails import code_email, password_changed_email
+from sample_hub_api.shared.auth.attempts import (
+    EMAIL_LIMIT,
+    SIGN_IN_LIMIT,
+    Limit,
+    count_attempt,
+    count_email,
+    delete_attempts,
+)
+from sample_hub_api.shared.auth.codes import (
+    CODE_LIFETIME,
+    CODE_LIFETIME_MINUTES,
+    MAX_CODE_ATTEMPTS,
+    CodeExpiredError,
+    WrongCodeError,
+    new_code,
+)
+from sample_hub_api.shared.auth.passwords import check_password, hash_in_thread, is_weak_password
+from sample_hub_api.shared.auth.sessions import end_all_sessions, end_session, start_session
+from sample_hub_api.shared.db.accounts import (
+    Account,
+    AccountPassword,
+    PasswordReset,
+    PasswordResetAttempts,
+)
+from sample_hub_api.shared.email.mailer import Email
+from sample_hub_api.shared.events import Change, record_event
+
+# A guessed code opens someone's account. The limits on emails and on each code alone would allow
+# 25 guesses an hour, a chance of 20 % within a year.
+CODES_LIMIT = Limit(PasswordResetAttempts, max_attempts=10, window=timedelta(days=1))
+
+
+class WeakPasswordError(Exception):
+    pass
+
+
+async def start_password_reset(session: AsyncSession, email: str) -> tuple[UUID, Email | None]:
+    """Returns the id of the reset and the email to send, if there is an account to send it to."""
+    await count_email(session, email)
+    code = new_code()
+    code_hash = await hash_in_thread(code)
+
+    await session.execute(delete(PasswordReset).where(PasswordReset.code_expires_at <= func.now()))
+    await delete_attempts(session, EMAIL_LIMIT)
+    await delete_attempts(session, CODES_LIMIT)
+    reset = PasswordReset(
+        email=email, code_hash=code_hash, code_expires_at=func.now() + CODE_LIFETIME
+    )
+    session.add(reset)
+    # Not the address as it was typed: a mailbox can depend on the letter case.
+    account_email = await session.scalar(
+        select(Account.email)
+        .join(AccountPassword, AccountPassword.account_id == Account.id)
+        .where(func.lower(Account.email) == email.lower())
+    )
+    await session.commit()
+    if account_email is None:
+        return reset.id, None
+    return reset.id, code_email(account_email, code, valid_minutes=CODE_LIFETIME_MINUTES)
+
+
+async def finish_password_reset(
+    session: AsyncSession, reset_id: UUID, code: str, password: str, *, previous_token: str | None
+) -> tuple[Account, str, Email]:
+    """Changes the password, ends all sessions of the account and signs in to it.
+
+    Returns the account, the token of the new session and an email that tells the owner.
+    """
+    email, code_hash = await _count_code(session, reset_id, password)
+    if not await check_password(code, code_hash):
+        raise WrongCodeError
+    password_hash = await hash_in_thread(password)
+
+    found = (
+        await session.execute(
+            select(Account, AccountPassword)
+            .join(AccountPassword, AccountPassword.account_id == Account.id)
+            .where(func.lower(Account.email) == email.lower())
+            .with_for_update(of=AccountPassword)
+        )
+    ).one_or_none()
+    if found is None:
+        # The code was guessed. The answers go on as for any wrong code.
+        raise WrongCodeError
+    account, stored_password = found
+    # The code can have been used while it was checked.
+    used_id = await session.scalar(
+        delete(PasswordReset).where(PasswordReset.id == reset_id).returning(PasswordReset.id)
+    )
+    if used_id is None:
+        raise CodeExpiredError
+    # No other code that was sent to this address changes the password again.
+    await session.execute(
+        delete(PasswordReset).where(func.lower(PasswordReset.email) == email.lower())
+    )
+
+    stored_password.password_hash = password_hash
+    record_event(
+        session,
+        actor_id=account.id,
+        action="account_password.changed",
+        changes=[Change(kind="account_password", id=stored_password.id, old={}, new={})],
+    )
+    await end_all_sessions(session, account.id)
+    if previous_token:
+        await end_session(session, previous_token)
+    await delete_attempts(session, CODES_LIMIT, email)
+    await delete_attempts(session, SIGN_IN_LIMIT, email)
+    token = await start_session(session, account.id)
+    await session.commit()
+    return account, token, password_changed_email(account.email)
+
+
+async def _count_code(session: AsyncSession, reset_id: UUID, password: str) -> tuple[str, str]:
+    """Returns the address and the hash of the code.
+
+    Counted before the code is checked, so simultaneous attempts cannot pass the limits.
+    """
+    reset = (
+        await session.execute(
+            update(PasswordReset)
+            .where(
+                PasswordReset.id == reset_id,
+                PasswordReset.code_attempts < MAX_CODE_ATTEMPTS,
+                PasswordReset.code_expires_at > func.now(),
+            )
+            .values(code_attempts=PasswordReset.code_attempts + 1)
+            .returning(PasswordReset.email, PasswordReset.code_hash)
+        )
+    ).one_or_none()
+    if reset is None:
+        raise CodeExpiredError
+    email, code_hash = reset
+    if is_weak_password(password, email=email):
+        # Not committed, so the attempt does not count.
+        raise WeakPasswordError
+    await count_attempt(session, CODES_LIMIT, email)
+    await session.commit()
+    return email, code_hash

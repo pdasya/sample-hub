@@ -125,6 +125,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/password-resets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Password Reset
+         * @description Sends an email with a code of 6 digits, if the address has an account with a password.
+         *
+         *     The answer is the same if it has none; then no email is sent. A new code is one more request
+         *     here. After 5 emails to one address within an hour, the ones of signing up included: 429 with
+         *     `too_many_attempts`.
+         */
+        post: operations["start_password_reset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/password-resets/{reset_id}/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish Password Reset
+         * @description Sets the new password, ends all sessions of the account and signs in to it.
+         *
+         *     A code works for 15 minutes. A wrong one: 400 with `wrong_code`. After 5 wrong ones, and for a
+         *     code that is too old or used: 410 with `code_expired`. After 10 wrong ones for one address
+         *     within a day: 429 with `too_many_attempts`, also for the right code. A password against the
+         *     rules does not count as an attempt: 422, and `details` has the code `weak_password`.
+         */
+        post: operations["finish_password_reset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workspaces": {
         parameters: {
             query?: never;
@@ -280,6 +329,35 @@ export interface components {
             message: string;
             /** Details */
             details: components["schemas"]["ErrorDetail"][];
+        };
+        /**
+         * NewPassword
+         * @description The rules for the password are the ones of `SignUpRequest`.
+         */
+        NewPassword: {
+            /** Code */
+            code: string;
+            /**
+             * Password
+             * Format: password
+             */
+            password: string;
+        };
+        /** PasswordResetRequest */
+        PasswordResetRequest: {
+            /** Email */
+            email: string;
+        };
+        /**
+         * PasswordResetStarted
+         * @description `id` names this reset in the next request. An address without an account gets one too.
+         */
+        PasswordResetStarted: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
         };
         /** Readiness */
         Readiness: {
@@ -597,6 +675,74 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentAccount"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    start_password_reset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordResetRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordResetStarted"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    finish_password_reset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPassword"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

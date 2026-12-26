@@ -2,7 +2,9 @@
 
 from typing import Annotated
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, SecretStr
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, SecretStr, StringConstraints
+
+from sample_hub_api.shared.db.accounts import EMAIL_MAX_LENGTH
 
 
 class ResponseModel(BaseModel):
@@ -24,7 +26,23 @@ def _check_unicode(password: SecretStr) -> SecretStr:
     return password
 
 
-# Any password that can be hashed. The rules for a new one are in `domains/sign_up`.
+# Any password that can be hashed. A new one also has to pass `is_weak_password()`.
 PasswordText = Annotated[
     SecretStr, Field(min_length=1, max_length=1024), AfterValidator(_check_unicode)
 ]
+
+# Narrower than what the database accepts. Mail programs read "(x)a@b.org" and "<a@b.org>" as
+# a@b.org, and "=?utf-8?q?a?=@b.org" too, so with such spellings one mailbox would get past the
+# limit on emails.
+_ADDRESS_PATTERN = (
+    r"^[A-Za-z0-9!#$%&'*+/=^_`{|}~-]+(\.[A-Za-z0-9!#$%&'*+/=^_`{|}~-]+)*"
+    r"@[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?"
+    r"(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$"
+)
+# An address that an email is sent to.
+EmailAddress = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, max_length=EMAIL_MAX_LENGTH, pattern=_ADDRESS_PATTERN),
+]
+
+CodeText = Annotated[str, StringConstraints(strip_whitespace=True, pattern="^[0-9]{6}$")]

@@ -2,6 +2,7 @@ import { createBrowserRouter } from "react-router";
 
 import { NotBuiltPage } from "@pages/not-built";
 import { NotFoundPage } from "@pages/not-found";
+import { PasswordResetPage } from "@pages/password-reset";
 import { SignInPage } from "@pages/sign-in";
 import { SignUpPage } from "@pages/sign-up";
 import { UnexpectedErrorPage } from "@pages/unexpected-error";
@@ -24,6 +25,11 @@ const pageError = (
 export const router = createBrowserRouter([
   { path: PATHS.signIn, element: <SignInPage />, errorElement: pageError },
   { path: PATHS.signUp, element: <SignUpPage />, errorElement: pageError },
+  {
+    path: PATHS.resetPassword,
+    element: <PasswordResetPage />,
+    errorElement: pageError,
+  },
   {
     element: (
       <SignedInOnly>

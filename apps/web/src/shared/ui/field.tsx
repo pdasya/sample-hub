@@ -18,11 +18,14 @@ export const FieldError = ({
 /** An input with its label, the rules for it and, if it was filled in wrongly, what to correct. */
 export const Field = ({
   label,
+  labelAction,
   hint,
   error,
   ...input
 }: {
   label: string;
+  /** On the line of the label, such as a link for a forgotten password. */
+  labelAction?: ReactNode;
   hint?: ReactNode;
   error: string | undefined;
 } & ComponentProps<typeof Input>) => {
@@ -36,9 +39,12 @@ export const Field = ({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-[13px] font-medium">
-        {label}
-      </label>
+      <div className="flex items-baseline justify-between gap-3 text-[13px]">
+        <label htmlFor={id} className="font-medium">
+          {label}
+        </label>
+        {labelAction}
+      </div>
       <Input
         id={id}
         className="h-10 bg-background"

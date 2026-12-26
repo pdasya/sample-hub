@@ -14,7 +14,7 @@ erDiagram
     accounts ||--o{ account_sessions : "is signed in through"
 ```
 
-`sign_ups`, `sign_in_attempts` and `email_attempts` are not in the diagram because they refer to no other table. The reasons for this structure are in ["Accounts and sign-in"](architecture.md#accounts-and-sign-in).
+`sign_ups`, `password_resets`, `sign_in_attempts`, `email_attempts` and `password_reset_attempts` are not in the diagram because they refer to no other table. The reasons for this structure are in ["Accounts and sign-in"](architecture.md#accounts-and-sign-in).
 
 ### `accounts`
 
@@ -37,7 +37,7 @@ One row is one signed-in browser. A session ends when its row is deleted or when
 
 ### `sign_in_attempts`
 
-One row counts the attempts to sign in with one address, whether it has an account or not. It is deleted when that address signs in, or when anyone signs in after `resets_at`.
+One row counts the attempts to sign in with one address, whether it has an account or not. It is deleted when that address signs in or gets a new password, or when anyone signs in after `resets_at`.
 
 - `email_hash` is the SHA-256 hash of the address in lower case. The address itself is not stored, because it may belong to a stranger.
 - `attempts` stops at the limit: refused attempts are not counted.
@@ -52,11 +52,22 @@ One row is one person who filled in the sign-up form and has not entered the cod
 - `code_attempts` counts the codes entered since the latest one was sent, the right one included.
 - `code_expires_at` is the moment from which the code no longer works. A new one can still be requested.
 
+### `password_resets`
+
+One row is one request for a new password whose code has not been entered yet. The right code changes the password and deletes all rows of the address. Rows whose code has expired are deleted when someone asks for a new password. Several rows can have the same address, each with a code of its own. An address without an account, or whose account has no password, gets a row too, so that the answers do not differ, but its code is never sent.
+
+- `email` is kept as typed. The email goes to the address in `accounts`.
+- `code_hash`, `code_attempts` and `code_expires_at` are as in `sign_ups`.
+
 ### `email_attempts`
 
-One row counts the emails that were requested for one mailbox, whether it has an account or not. It has the same columns as `sign_in_attempts`, and is deleted when someone signs up after `resets_at`.
+One row counts the emails that were requested for one mailbox, whether it has an account or not. It has the same columns as `sign_in_attempts`, and is deleted when someone signs up or asks for a new password after `resets_at`.
 
 - `email_hash` is the SHA-256 hash of the address in lower case, without dots and without a part after `+` in front of the `@`. Many providers deliver such spellings to one mailbox.
+
+### `password_reset_attempts`
+
+One row counts the codes for a new password that were entered for one address, whether it has an account or not. It has the same columns as `sign_in_attempts`, with the same hash of the address. It is deleted when the right code is entered, or when anyone asks for a new password after `resets_at`.
 
 ## Workspaces
 
@@ -93,6 +104,7 @@ erDiagram
 The rules behind it are in ["Event log"](architecture.md#event-log). So far there are these:
 
 - `account.created`, with the account, its password and its personal workspace
+- `account_password.changed`, when a forgotten password was replaced
 - `workspace.created`, for the accounts that were older than workspaces
 - `workspace_member.role_changed` and `workspace_member.removed`, both with the workspace, the account and the role
 

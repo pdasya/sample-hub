@@ -12,7 +12,11 @@ from sqlalchemy import Interval, case, delete, func, or_, type_coerce
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from sample_hub_api.shared.db.accounts import EmailAttempts, SignInAttempts
+from sample_hub_api.shared.db.accounts import (
+    EmailAttempts,
+    PasswordResetAttempts,
+    SignInAttempts,
+)
 
 
 class TooManyAttemptsError(Exception):
@@ -23,9 +27,13 @@ class TooManyAttemptsError(Exception):
 
 @dataclass(frozen=True, slots=True)
 class Limit:
-    table: type[SignInAttempts | EmailAttempts]
+    table: type[SignInAttempts | EmailAttempts | PasswordResetAttempts]
     max_attempts: int
     window: timedelta
+
+
+SIGN_IN_LIMIT = Limit(SignInAttempts, max_attempts=10, window=timedelta(minutes=15))
+EMAIL_LIMIT = Limit(EmailAttempts, max_attempts=5, window=timedelta(hours=1))
 
 
 def _hash_email(email: str) -> bytes:
@@ -64,3 +72,13 @@ async def delete_attempts(session: AsyncSession, limit: Limit, email: str | None
     is_over = table.resets_at <= func.now()
     condition = or_(is_over, table.email_hash == _hash_email(email)) if email else is_over
     await session.execute(delete(table).where(condition))
+
+
+async def count_email(session: AsyncSession, email: str) -> None:
+    """Call it before every email that anyone can have sent to an address. It commits."""
+    # Many providers deliver "a.b+x@" and "ab@" to one mailbox. Where they are two mailboxes, these
+    # only share the count.
+    local, _, domain = email.partition("@")
+    mailbox = f"{local.partition('+')[0].replace('.', '')}@{domain}"
+    await count_attempt(session, EMAIL_LIMIT, mailbox)
+    await session.commit()

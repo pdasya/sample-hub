@@ -9,6 +9,32 @@ export const SHARED_STRINGS = localized({
     emailInvalid: "Enter an email like name@university.edu",
     tryAgainOrTell:
       "Try again. If it keeps happening, tell the person who runs Sample Hub.",
+    tooManyEmails: {
+      title: "Too many emails to this address",
+      explanation:
+        "We send at most 5 within an hour. Try again later, up to an hour from now.",
+    },
+    newPassword: {
+      length: "At least 15 characters. A phrase of a few words works well.",
+      longEnough: "Long enough",
+      notEmail: "Not your email address.",
+      tooShort: (length: number) =>
+        `Use at least 15 characters. Now it has ${String(length)}.`,
+      tooEasy:
+        "This password is too easy to guess: it is your email address, one part repeated or a sequence.",
+      invalid: "This password cannot be used. Choose another one.",
+    },
+    emailCode: {
+      label: "Code from the email",
+      incomplete: "Enter all 6 digits.",
+      wrong: "This code is wrong. Check the email and try again.",
+      expired: "This code no longer works. Send a new one.",
+      sendNew: "Send a new code",
+      sendingNew: "Sending a new code…",
+      newSent: "We sent a new code. The old one no longer works.",
+      noEmail: "No email? Check the spam folder, or",
+      changeEmail: "use a different email",
+    },
     states: {
       loading: "Loading…",
       error: {

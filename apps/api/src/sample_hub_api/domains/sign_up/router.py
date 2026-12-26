@@ -9,8 +9,9 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from sample_hub_api.domains.sign_up import service
 from sample_hub_api.domains.sign_up.schemas import SignUpCode, SignUpRequest, SignUpStarted
 from sample_hub_api.shared.auth.attempts import TooManyAttemptsError
+from sample_hub_api.shared.auth.codes import CodeExpiredError, WrongCodeError
 from sample_hub_api.shared.email.mailer import Mailer, get_mailer
-from sample_hub_api.shared.errors import ApiError
+from sample_hub_api.shared.http.codes import refused_code
 from sample_hub_api.shared.http.session import DatabaseSession
 from sample_hub_api.shared.http.sign_in import (
     CurrentAccount,
@@ -82,9 +83,7 @@ async def confirm_sign_up(
         account, token = await service.confirm_sign_up(
             session, sign_up_id, body.code, previous_token=previous_token
         )
-    except service.WrongCodeError as error:
-        raise ApiError(HTTPStatus.BAD_REQUEST, "wrong_code", "Wrong code") from error
-    except service.CodeExpiredError as error:
-        raise ApiError(HTTPStatus.GONE, "code_expired", "The code no longer works") from error
+    except (WrongCodeError, CodeExpiredError) as error:
+        raise refused_code(error) from error
     cookie.set(response, token)
     return CurrentAccount.model_validate(account)

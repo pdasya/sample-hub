@@ -10,18 +10,19 @@ from httpx2 import AsyncClient, Response
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from sample_hub_api.domains.sign_up.service import (
-    CODE_LIFETIME,
-    EMAILS_WINDOW,
-    MAX_CODE_ATTEMPTS,
-    MAX_EMAILS,
-    SIGN_UP_LIFETIME,
-)
+from sample_hub_api.domains.sign_up.service import SIGN_UP_LIFETIME
+from sample_hub_api.shared.auth.attempts import EMAIL_LIMIT
+from sample_hub_api.shared.auth.codes import CODE_LIFETIME, MAX_CODE_ATTEMPTS
 from sample_hub_api.shared.db.accounts import Account, AccountSession, EmailAttempts, SignUp
 from sample_hub_api.shared.db.events import Event
 from sample_hub_api.shared.http.sign_in import SessionCookie
 from tests.conftest import Outbox
-from tests.factories import make_account, make_account_with_password, make_personal_workspace
+from tests.factories import (
+    another_code,
+    make_account,
+    make_account_with_password,
+    make_personal_workspace,
+)
 
 COOKIE = SessionCookie(is_secure=True).name
 EMAIL = "Invented.Person@example.com"
@@ -37,16 +38,6 @@ def start(client: AsyncClient) -> StartSignUp:
         return await client.post("/api/sign-ups", json=body)
 
     return send
-
-
-def last_code(outbox: Outbox) -> str:
-    codes = re.findall(r"\b\d{6}\b", outbox.emails[-1].text)
-    assert len(codes) == 1
-    return str(codes[0])
-
-
-def another(code: str) -> str:
-    return f"{(int(code) + 1) % 1_000_000:06}"
 
 
 async def enter(client: AsyncClient, sign_up: Response, code: str) -> Response:
@@ -67,7 +58,7 @@ async def test_code_from_the_email_creates_the_account_and_signs_in(
     assert started.json().keys() == {"id"}
     assert outbox.emails[0].to == EMAIL
 
-    confirmed = await enter(client, started, last_code(outbox))
+    confirmed = await enter(client, started, outbox.last_code())
 
     assert confirmed.status_code == 201
     assert (confirmed.json()["name"], confirmed.json()["email"]) == ("Invented Person", EMAIL)
@@ -94,7 +85,7 @@ async def test_created_account_is_one_event_without_secrets(
 ) -> None:
     started = await start()
     assert await number_of(session, Event) == 0
-    account_id = (await enter(client, started, last_code(outbox))).json()["id"]
+    account_id = (await enter(client, started, outbox.last_code())).json()["id"]
 
     event = (await session.scalars(select(Event))).one()
 
@@ -115,7 +106,7 @@ async def test_new_account_has_one_personal_workspace(
     client: AsyncClient, session: AsyncSession, outbox: Outbox, start: StartSignUp
 ) -> None:
     await make_personal_workspace(session, await make_account(session))
-    await enter(client, await start(), last_code(outbox))
+    await enter(client, await start(), outbox.last_code())
 
     (workspace,) = (await client.get("/api/workspaces")).json()
 
@@ -133,7 +124,7 @@ async def test_database_holds_neither_the_code_nor_the_password(
 
     assert row.code_hash.startswith("$argon2id$")
     assert row.password_hash.startswith("$argon2id$")
-    assert last_code(outbox) != row.code_hash
+    assert outbox.last_code() != row.code_hash
 
 
 async def test_known_address_gets_the_same_answers_and_another_email(
@@ -142,9 +133,9 @@ async def test_known_address_gets_the_same_answers_and_another_email(
     await make_account_with_password(session, email=EMAIL.lower())
 
     known, unknown = await start(), await start("nobody@example.com")
-    code = last_code(outbox)
-    known_guess = await enter(client, known, another(code))
-    unknown_guess = await enter(client, unknown, another(code))
+    code = outbox.last_code()
+    known_guess = await enter(client, known, another_code(code))
+    unknown_guess = await enter(client, unknown, another_code(code))
     known_id = known.json()["id"]
     known_renewed = await client.post(f"/api/sign-ups/{known_id}/code")
 
@@ -165,7 +156,7 @@ async def test_guessed_code_does_not_open_an_existing_account(
     start: StartSignUp,
 ) -> None:
     started = await start()
-    code = last_code(outbox)
+    code = outbox.last_code()
     # The account appears after the code was sent: the only way for a test to know the right code.
     await make_account(session, email=EMAIL.lower(), name="Another Invented Person")
 
@@ -182,9 +173,9 @@ async def test_each_sign_up_has_its_own_password_and_code(
 ) -> None:
     """Someone else signs up with the same address, before and after its owner."""
     first = await start(password="Another-Password-1")
-    first_code = last_code(outbox)
+    first_code = outbox.last_code()
     own = await start()
-    own_code = last_code(outbox)
+    own_code = outbox.last_code()
     await start(password="Another-Password-2")
 
     if first_code != own_code:
@@ -198,7 +189,7 @@ async def test_each_sign_up_has_its_own_password_and_code(
 
 async def test_code_works_once(client: AsyncClient, outbox: Outbox, start: StartSignUp) -> None:
     started = await start()
-    code = last_code(outbox)
+    code = outbox.last_code()
     await enter(client, started, code)
 
     again = await enter(client, started, code)
@@ -210,9 +201,9 @@ async def test_code_stops_working_after_too_many_wrong_ones(
     client: AsyncClient, outbox: Outbox, start: StartSignUp
 ) -> None:
     started = await start()
-    code = last_code(outbox)
+    code = outbox.last_code()
     for _ in range(MAX_CODE_ATTEMPTS):
-        assert (await enter(client, started, another(code))).json()["code"] == "wrong_code"
+        assert (await enter(client, started, another_code(code))).json()["code"] == "wrong_code"
 
     refused = await enter(client, started, code)
 
@@ -223,7 +214,7 @@ async def test_new_code_replaces_an_expired_one(
     client: AsyncClient, session: AsyncSession, outbox: Outbox, start: StartSignUp
 ) -> None:
     started = await start()
-    old_code = last_code(outbox)
+    old_code = outbox.last_code()
     lifetime = await session.scalar(select(SignUp.code_expires_at - SignUp.created_at))
     assert lifetime == CODE_LIFETIME
     await session.execute(
@@ -234,7 +225,7 @@ async def test_new_code_replaces_an_expired_one(
     renewed = await client.post(f"/api/sign-ups/{started.json()['id']}/code")
 
     assert renewed.status_code == 204
-    new_code = last_code(outbox)
+    new_code = outbox.last_code()
     if new_code != old_code:
         assert (await enter(client, started, old_code)).json()["code"] == "wrong_code"
     assert (await enter(client, started, new_code)).status_code == 201
@@ -279,18 +270,18 @@ async def test_mailbox_cannot_be_flooded(
     for answer in refused:
         assert (answer.status_code, answer.json()["code"]) == (429, "too_many_attempts")
         assert answer.headers["retry-after"] == str(60 * 60)
-    assert len(outbox.emails) == MAX_EMAILS
+    assert len(outbox.emails) == EMAIL_LIMIT.max_attempts
     assert (await start("nobody@example.com")).status_code == 202
     await session.execute(update(EmailAttempts).values(resets_at=func.now()))
     assert (await start()).status_code == 202
-    assert EMAILS_WINDOW == timedelta(hours=1)
+    assert EMAIL_LIMIT.window == timedelta(hours=1)
 
 
 async def test_signing_up_replaces_the_session_of_the_browser(
     client: AsyncClient, session: AsyncSession, outbox: Outbox, start: StartSignUp
 ) -> None:
-    await enter(client, await start(), last_code(outbox))
-    await enter(client, await start("nobody@example.com"), last_code(outbox))
+    await enter(client, await start(), outbox.last_code())
+    await enter(client, await start("nobody@example.com"), outbox.last_code())
 
     assert (await client.get("/api/session")).json()["email"] == "nobody@example.com"
     assert await number_of(session, AccountSession) == 1
