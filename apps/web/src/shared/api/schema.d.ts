@@ -283,6 +283,8 @@ export interface paths {
         /**
          * List Workspace Invitations
          * @description The invitations that nobody has answered or revoked. Empty for a personal workspace.
+         *
+         *     Without those that expired more than 30 days ago.
          */
         get: operations["list_workspace_invitations"];
         put?: never;
