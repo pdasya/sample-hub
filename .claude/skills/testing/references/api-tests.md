@@ -13,6 +13,8 @@ They are in `apps/api/tests/conftest.py`:
 | `session`      | An `AsyncSession` in a transaction that is rolled back, also after `commit()` in a service |
 | `app`          | A new application                                                                          |
 | `client`       | An `httpx2.AsyncClient` that calls `app` without a network, on the database of `session`   |
+| `outbox`       | The emails that were sent instead of a mail server                                         |
+| `run_jobs`     | A function that runs the stored jobs which the test has added so far                        |
 
 - `TEST_DATABASE_URL` names a PostgreSQL 18 server and a superuser. The database named in it is never changed, so it can be the server of `pnpm dev:api`.
 - To send requests as a signed-in person, create one with `make_account_with_password()` and post its address and `PASSWORD` to `/api/session`. The client keeps the cookie.

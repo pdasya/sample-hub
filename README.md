@@ -62,7 +62,7 @@ The containers of the web app and the API are not built there: the image builds 
 pnpm dev
 ```
 
-This starts the web app, the API, PostgreSQL, the file store and a mail server for tests in Docker, brings the tables of the database up to date, and passes every change of the code to them. The first start downloads the images and takes a few minutes. Ctrl+C stops everything.
+This starts the web app, the API, the worker that runs stored jobs, PostgreSQL, the file store and a mail server for tests in Docker, brings the tables of the database up to date, and passes every change of the code to them. The first start downloads the images and takes a few minutes. Ctrl+C stops everything.
 
 - Web app: http://localhost:5173
 - API description: http://localhost:5173/api/docs
@@ -89,10 +89,11 @@ To run the API and the web app directly, for example with a debugger, start each
 docker compose up --wait db files mail
 pnpm db:migrate
 pnpm dev:api
+pnpm dev:worker
 pnpm dev:web
 ```
 
-The API then uses port 8000 and reads its settings from `apps/api/local.env`. It signs in to the database as `sample_hub_api`, which cannot change the tables. Run `pnpm db:migrate` again if the database refuses its password: that sets it anew. Migrations sign in as the owner of the tables, with the address in `apps/api/local-migrate.env`.
+The API then uses port 8000 and reads its settings from `apps/api/local.env`, as the worker does. Without the worker, only the emails of signing up and with a code are sent. It does not reload changed code: start it again. It signs in to the database as `sample_hub_api`, which cannot change the tables. Run `pnpm db:migrate` again if the database refuses its password: that sets it anew. Migrations sign in as the owner of the tables, with the address in `apps/api/local-migrate.env`.
 
 ## Check everything
 
@@ -148,7 +149,7 @@ Every pull request runs three jobs, defined in [`ci.yml`](.github/workflows/ci.y
 
 - **Python:** the steps of `pnpm check:py`, with the tests on PostgreSQL 18, and the migrations on an empty database
 - **TypeScript:** `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build`
-- **Containers:** builds and starts the whole stack, then asks the web app and `/api/ready`
+- **Containers:** builds and starts the whole stack, then asks the web app and `/api/ready`, and looks in the log whether the worker has started
 
 Actions are pinned to a commit, with the version in a comment.
 

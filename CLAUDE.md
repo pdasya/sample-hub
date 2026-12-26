@@ -7,7 +7,7 @@ Tracks series of samples from weighing and synthesis to measurement: what is don
 - First setup: see `README.md`. In a cloud session of Claude Code run `sh scripts/setup-cloud.sh` before the first check, and again if the database does not answer
 - Every check at once: `pnpm check`. It needs the database
 - Run everything: `pnpm dev`, which needs Docker. In the background: `docker compose up --build --wait`, then `docker compose down`. Never add `--volumes`: it deletes the local data
-- Run the code without containers: `docker compose up --wait db files mail`, `pnpm db:migrate`, then `pnpm dev:api` and `pnpm dev:web`, each in its own terminal
+- Run the code without containers: `docker compose up --wait db files mail`, `pnpm db:migrate`, then `pnpm dev:api`, `pnpm dev:worker` (stored jobs, such as some emails) and `pnpm dev:web`, each in its own terminal
 - An account to sign in with locally: `docker compose exec -T db psql --username sample_hub < scripts/add-local-account.sql`, see `README.md`
 - Database migrations: `pnpm db:migrate` applies them to the local database and sets the password that the API signs in with. `pnpm dev` and `docker compose up` do it by themselves. Writing one: see the `database` skill
 - TypeScript types: `pnpm typecheck`, which also fails if the API types are older than `apps/api/openapi.json`

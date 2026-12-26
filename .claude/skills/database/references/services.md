@@ -103,7 +103,7 @@ async def load_samples(session: AsyncSession) -> list[Sample]:
 
 - **The router checks the right to do this before it calls the service,** through `shared/access/`.
 - **`flush()`** when a generated `id` is needed before the commit.
-- **Nothing slow between the first write and `commit()`:** no file store, email or calculation. Rows stay locked for that time. A file is stored before the transaction, a job is queued in it if the queue is in the same database, otherwise after the commit.
+- **Nothing slow between the first write and `commit()`:** no file store, email or calculation. Rows stay locked for that time. A file is stored before the transaction, a job is added in it with `queue_job()`.
 - **`IntegrityError` can mean several constraints.** If a service can break more than one, tell them apart by `error.orig.diag.constraint_name`.
 - **A bulk action** changes all rows and adds one event with the list of samples.
 

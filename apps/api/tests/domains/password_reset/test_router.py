@@ -19,7 +19,7 @@ from sample_hub_api.shared.db.accounts import (
 )
 from sample_hub_api.shared.db.events import Event
 from sample_hub_api.shared.http.sign_in import SessionCookie
-from tests.conftest import Outbox
+from tests.conftest import Outbox, RunJobs
 from tests.factories import PASSWORD, another_code, make_account, make_account_with_password
 
 COOKIE = SessionCookie(is_secure=True).name
@@ -104,13 +104,18 @@ async def test_session_of_another_account_in_this_browser_is_replaced(
 
 
 async def test_changed_password_is_one_event_without_secrets_and_the_owner_is_told(
-    client: AsyncClient, session: AsyncSession, outbox: Outbox, start: StartReset
+    client: AsyncClient,
+    session: AsyncSession,
+    outbox: Outbox,
+    start: StartReset,
+    run_jobs: RunJobs,
 ) -> None:
     account = await make_account_with_password(session, email=EMAIL)
     started = await start()
     assert await number_of(session, Event) == 0
 
     await finish(client, started, outbox.last_code())
+    await run_jobs()
 
     event = (await session.scalars(select(Event))).one()
     (change,) = event.changes

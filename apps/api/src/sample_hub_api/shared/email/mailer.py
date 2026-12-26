@@ -11,8 +11,6 @@ from email.message import EmailMessage
 from email.utils import formatdate, make_msgid, parseaddr
 from typing import Literal
 
-from fastapi import Request
-
 _logger = logging.getLogger(__name__)
 
 _TIMEOUT_S = 10
@@ -28,10 +26,31 @@ class Email:
     text: str
 
 
-def _smtp_status(error: Exception) -> object:
-    if isinstance(error, smtplib.SMTPRecipientsRefused):
-        return [code for code, _ in error.recipients.values()]
-    return getattr(error, "smtp_code", None)
+# No such mailbox, not a valid address, moved, takes no email (RFC 3463 and 7505). The three digits
+# before them do not tell: 550 can also mean that our own settings are wrong.
+_WRONG_ADDRESS_STATUSES = (b"5.1.1 ", b"5.1.3 ", b"5.1.6 ", b"5.1.10 ")
+
+
+class EmailNotSentError(Exception):
+    """Holds the kind of the failure and not the text of an SMTP error, which can hold the address.
+
+    `is_permanent` if the address itself was refused for good, so that sending again is useless.
+    """
+
+    def __init__(self, error: Exception) -> None:
+        status: object = getattr(error, "smtp_code", None)
+        self.is_permanent = isinstance(error, _NotPlainAddressError)
+        if isinstance(error, smtplib.SMTPRecipientsRefused):
+            refusals = error.recipients.values()
+            self.is_permanent = all(
+                text.startswith(_WRONG_ADDRESS_STATUSES) for _, text in refusals
+            )
+            status = [code for code, _ in refusals]
+        super().__init__(f"{type(error).__name__}, SMTP status {status}")
+
+
+class _NotPlainAddressError(ValueError):
+    pass
 
 
 class Mailer:
@@ -59,11 +78,24 @@ class Mailer:
         """Returns at once, so that the time of an answer does not show whether an email was sent.
 
         A failure is only logged, and a restart of the API can lose the email. Use it only for an
-        email that the person can request again, or a notice that nothing depends on.
+        email that the person can request again. Any other one is sent by a job, see
+        `shared/jobs.py`.
         """
         task = asyncio.create_task(self._send_or_log(email))
         self._tasks.add(task)  # The event loop itself keeps only a weak reference.
         task.add_done_callback(self._tasks.discard)
+
+    async def send(self, email: Email) -> None:
+        """Returns once the mail server has taken the email. Raises EmailNotSentError otherwise.
+
+        For jobs, which are repeated after a failure.
+        """
+        try:
+            async with self._free_connections:
+                await asyncio.to_thread(self._send, email)
+        except Exception as error:
+            # `from None`, or the log of the job would show the original error with the address.
+            raise EmailNotSentError(error) from None
 
     async def finish(self) -> None:
         """Gives emails on their way a moment. The rest is lost, as `send_soon` says."""
@@ -77,15 +109,9 @@ class Mailer:
 
     async def _send_or_log(self, email: Email) -> None:
         try:
-            async with self._free_connections:
-                await asyncio.to_thread(self._send, email)
-        except Exception as error:
-            # Not the text of an SMTP error, which can hold the address.
-            _logger.error(
-                "An email was not sent: %s, SMTP status %s",
-                type(error).__name__,
-                _smtp_status(error),
-            )
+            await self.send(email)
+        except EmailNotSentError as error:
+            _logger.error("An email was not sent: %s", error)
 
     def _send(self, email: Email) -> None:
         message = EmailMessage()
@@ -93,7 +119,7 @@ class Mailer:
         message["To"] = email.to
         # The library decodes some spellings and would then send to another mailbox.
         if [address.addr_spec for address in message["To"].addresses] != [email.to]:
-            raise ValueError("Not a plain address")
+            raise _NotPlainAddressError
         message["Subject"] = email.subject
         message["Date"] = formatdate()
         # Without a domain it would contain the name of the server.
@@ -144,8 +170,3 @@ async def open_mailer(
         yield mailer
     finally:
         await mailer.finish()
-
-
-def get_mailer(request: Request) -> Mailer:
-    mailer: Mailer = request.app.state.mailer
-    return mailer

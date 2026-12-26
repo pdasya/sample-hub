@@ -110,6 +110,18 @@ forbidden_modules = [
     "sample_hub_api.domains.*.router",
 ]
 
+[[tool.importlinter.contracts]]
+name = "The process that runs the jobs loads neither"
+type = "forbidden"
+source_modules = ["sample_hub_api.app.worker"]
+forbidden_modules = [
+    "fastapi",
+    "starlette",
+    "uvicorn",
+    "sample_hub_api.app.main",
+    "sample_hub_api.domains.*.router",
+]
+
 [tool.pytest.ini_options]
 testpaths = ["apps/api/tests"]
 addopts = "--import-mode=importlib"

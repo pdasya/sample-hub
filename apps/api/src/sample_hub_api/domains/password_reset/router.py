@@ -15,9 +15,9 @@ from sample_hub_api.domains.password_reset.schemas import (
 )
 from sample_hub_api.shared.auth.attempts import TooManyAttemptsError
 from sample_hub_api.shared.auth.codes import CodeExpiredError, WrongCodeError
-from sample_hub_api.shared.email.mailer import Mailer, get_mailer
 from sample_hub_api.shared.errors import ApiError
 from sample_hub_api.shared.http.codes import refused_code
+from sample_hub_api.shared.http.mailer import RequestMailer
 from sample_hub_api.shared.http.session import DatabaseSession
 from sample_hub_api.shared.http.sign_in import (
     CurrentAccount,
@@ -34,7 +34,7 @@ router = APIRouter(prefix="/password-resets", tags=["password-reset"])
 async def start_password_reset(
     request: PasswordResetRequest,
     session: DatabaseSession,
-    mailer: Annotated[Mailer, Depends(get_mailer)],
+    mailer: RequestMailer,
 ) -> PasswordResetStarted:
     """Sends an email with a code of 6 digits, if the address has an account with a password.
 
@@ -60,7 +60,6 @@ async def finish_password_reset(
     session: DatabaseSession,
     cookie: Annotated[SessionCookie, Depends(get_session_cookie)],
     previous_token: SessionToken,
-    mailer: Annotated[Mailer, Depends(get_mailer)],
 ) -> CurrentAccount:
     """Sets the new password, ends all sessions of the account and signs in to it.
 
@@ -70,7 +69,7 @@ async def finish_password_reset(
     rules does not count as an attempt: 422, and `details` has the code `weak_password`.
     """
     try:
-        account, token, email = await service.finish_password_reset(
+        account, token = await service.finish_password_reset(
             session,
             reset_id,
             body.code,
@@ -91,7 +90,6 @@ async def finish_password_reset(
         raise refused_code(error) from error
     except TooManyAttemptsError as error:
         raise _too_many(error) from error
-    mailer.send_soon(email)
     cookie.set(response, token)
     return CurrentAccount.model_validate(account)
 

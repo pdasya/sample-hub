@@ -3,7 +3,6 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import Request
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -29,11 +28,6 @@ async def open_engine(database_url: str) -> AsyncIterator[AsyncEngine]:
 def create_sessionmaker(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
     # With the default, reading an attribute after commit() queries again and fails under async.
     return async_sessionmaker(engine, expire_on_commit=False)
-
-
-def get_engine(request: Request) -> AsyncEngine:
-    engine: AsyncEngine = request.app.state.engine
-    return engine
 
 
 async def ping_database(engine: AsyncEngine) -> None:
