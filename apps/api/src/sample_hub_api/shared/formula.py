@@ -17,7 +17,8 @@ ELEMENTS = frozenset(
 
 # One character for one, so that a position in the result is also one in the typed text.
 _PLAIN = str.maketrans(
-    "₀₁₂₃₄₅₆₇₈₉₊₋₍₎ₓ−–\u2010\u2011\u00a0\u2009\u202f•∙⋅", "0123456789+-()x----   ···"
+    "₀₁₂₃₄₅₆₇₈₉₊₋₍₎ₓ−–—\u2010\u2011\u2012\u00a0\u2009\u202f•∙⋅",
+    "0123456789+-()x------   ···",
 )
 
 _CLOSING = {"(": ")", "[": "]"}
@@ -30,9 +31,16 @@ _GREEK = "Δα-ωϕϵ"
 _VARIABLE = re.compile(f"[xyz{_GREEK}]")
 _MARKED_VARIABLE = re.compile(f"[a-z{_GREEK}]")
 _BRACKETED_AMOUNT = re.compile(f"\\(+[0-9a-z{_GREEK}]")
-_PERCENT = re.compile(r" *(?:(?:wt|at|mol|vol)\.? ?)?%")
-# A sign and then a share: +1wt%Cu. There is no element between them.
-_SHARE_AHEAD = re.compile(r"[+-][^A-Z%]*%")
+_COEFFICIENT = rf"(?:\([^()]*\)|[0-9xyz{_GREEK}./])+"
+_UNIT_OF_SHARE = r"(?:(?:wt|weight|mass|at|mol|vol)\.? ?)?%"
+_PERCENT = re.compile(rf" *{_UNIT_OF_SHARE}")
+# A sign and then a share, as in +1wt%Cu.
+_SHARE_AHEAD = re.compile(rf"[+-]{_COEFFICIENT} *{_UNIT_OF_SHARE}")
+# A sign and then a substance with a number before it, as in -xSrTe.
+_SUBSTANCE_AHEAD = re.compile(rf"[+-]({_COEFFICIENT})[A-Z(\[]")
+_LETTER = re.compile(f"[a-z{_GREEK}]")
+# The name of a phase, as in β-Zn4Sb3.
+_PHASE = re.compile(r"[α-ω]'?-(?=[A-Z(\[])")
 # Far above real use. Without a limit, a row of brackets would exhaust the stack of calls.
 _MAX_DEPTH = 10
 
@@ -67,8 +75,9 @@ def check_formula(formula: str) -> list[str]:
 
     A substance can have a number or a share before it, and follows the one before it after a plus,
     a minus, a dot as in CuSO4·5H2O, or a colon for doping. Between amounts, 3-x is part of the
-    amount in Bi2Te3-xSex. It separates two substances if there is a space before the sign or a
-    number before the first substance, as in (1-x)Bi2Te3-xSb2Te3, or if a percentage follows.
+    amount in Bi2Te3-xSex. It separates two substances if there is a space before the sign, if an
+    element or a percentage follows, or if x is also in the number before the first substance, as
+    in (1-x)Bi2Te3-xSb2Te3. Spaces inside brackets mean nothing.
     """
     cyrillic = _CYRILLIC.search(formula)
     if cyrillic:
@@ -77,8 +86,26 @@ def check_formula(formula: str) -> list[str]:
             cyrillic.start(),
             f"{cyrillic[0]!r} is a Cyrillic letter",
         )
-    spans = _Reader(formula.translate(_PLAIN)).read()
-    return [formula[start:end] for start, end in spans]
+    text, positions = _without_spaces_in_brackets(formula.translate(_PLAIN))
+    try:
+        spans = _Reader(text).read()
+    except FormulaError as error:
+        raise FormulaError(error.problem, positions[error.position], str(error)) from None
+    return [formula[positions[start] : positions[end - 1] + 1] for start, end in spans]
+
+
+def _without_spaces_in_brackets(text: str) -> tuple[str, list[int]]:
+    """Also the position in `text` of each character that is left, and of the end."""
+    depth = 0
+    positions = []
+    for position, character in enumerate(text):
+        if character in "([{":
+            depth += 1
+        elif character in ")]}":
+            depth -= 1
+        if character != " " or depth <= 0:
+            positions.append(position)
+    return "".join(text[position] for position in positions), [*positions, len(text)]
 
 
 class _Reader:
@@ -91,7 +118,9 @@ class _Reader:
         self.variable = _VARIABLE
         # Inside a substance a sign can also start the next one, see `check_formula()`.
         self.is_in_substance = False
-        self.has_coefficient = False
+        # The number before the substance, unless it is a share, and all variables in such numbers.
+        self.coefficient = ""
+        self.coefficient_variables: set[str] = set()
 
     def read(self) -> list[tuple[int, int]]:
         """Where each substance starts and ends."""
@@ -113,19 +142,26 @@ class _Reader:
 
     def _read_substance(self, before: int) -> tuple[int, int]:
         """Such as PbTe, xSrTe, (1-x)PbTe or 1 wt% Cu. `before` is what comes before it."""
-        self.has_coefficient = self._starts_factor()
-        if self.has_coefficient:
+        self.coefficient = ""
+        if self._starts_factor() and not _PHASE.match(self.text, self.position):
             before = self.position
             self._read_sum(before)
             percent = _PERCENT.match(self.text, self.position)
             if percent:
                 self.position = percent.end()
+            else:
+                self.coefficient = self.text[before : self.position]
+                self.coefficient_variables.update(_LETTER.findall(self.coefficient))
             self._skip_spaces()
         start = self.position
+        phase = _PHASE.match(self.text, self.position)
+        if phase:
+            self.position = phase.end()
+        first = self.position
         self.is_in_substance = True
         self._read_parts()
         self.is_in_substance = False
-        if self.position == start:
+        if self.position == first:
             if self._next():
                 raise self._unexpected()
             raise self._error(FormulaProblem.MISSING_SUBSTANCE, "A substance is missing", before)
@@ -233,14 +269,19 @@ class _Reader:
         if not self.is_in_substance or self.depth:
             return False
         after = self.text[self.position + 1 : self.position + 2]
-        return self._next() != "±" and (
-            self.has_coefficient
-            or not after
-            or after in " ["
-            or (after.isascii() and after.isupper())
-            or (after == "(" and not _BRACKETED_AMOUNT.match(self.text, self.position + 1))
-            or _SHARE_AHEAD.match(self.text, self.position) is not None
-        )
+        if self._next() == "±":
+            return False
+        if after in {"", " ", "["} or (after.isascii() and after.isupper()):
+            return True
+        if after == "(" and not _BRACKETED_AMOUNT.match(self.text, self.position + 1):
+            return True
+        if _SHARE_AHEAD.match(self.text, self.position):
+            return True
+        ahead = _SUBSTANCE_AHEAD.match(self.text, self.position)
+        if not self.coefficient or not ahead:
+            return False
+        variables = set(_LETTER.findall(ahead[1]))
+        return not variables or not variables.isdisjoint(self.coefficient_variables)
 
     def _read_product(self, before: int) -> None:
         """Such as 3, 0.2x, 2(1-x), x(1-y) or (1-x)/2."""
@@ -286,6 +327,12 @@ class _Reader:
         character = self._next()
         if character in {")", "]"}:
             return self._error(FormulaProblem.BRACKET, f"No open bracket for {character!r}")
+        # Right after an element, as in PbmTe.
+        if _LETTER.match(character) and self.text[: self.position][-1:].isalpha():
+            return self._error(
+                FormulaProblem.UNKNOWN_VARIABLE,
+                f"The variable {character!r} needs an underscore before it",
+            )
         if character in {"+", "-", "±", "_", ".", "/"} and self.position > 0:
             return self._error(
                 FormulaProblem.AMOUNT, f"{character!r} is not part of an amount here"
