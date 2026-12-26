@@ -10,6 +10,7 @@ from sample_hub_api.app.settings import Settings
 from sample_hub_api.domains.health.router import router as health_router
 from sample_hub_api.domains.sign_in.router import router as sign_in_router
 from sample_hub_api.domains.sign_up.router import router as sign_up_router
+from sample_hub_api.domains.workspaces.router import router as workspaces_router
 from sample_hub_api.shared.db.engine import create_sessionmaker, open_engine
 from sample_hub_api.shared.email.mailer import open_mailer
 from sample_hub_api.shared.errors import ERROR_RESPONSES, add_error_handlers
@@ -70,4 +71,5 @@ def create_app() -> FastAPI:
     app.include_router(health_router, prefix="/api")
     app.include_router(sign_in_router, prefix="/api")
     app.include_router(sign_up_router, prefix="/api")
+    app.include_router(workspaces_router, prefix="/api")
     return app

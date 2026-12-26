@@ -20,6 +20,7 @@ from sample_hub_api.shared.auth.attempts import Limit, count_attempt, delete_att
 from sample_hub_api.shared.auth.passwords import check_password, hash_in_thread
 from sample_hub_api.shared.auth.sessions import end_session, start_session
 from sample_hub_api.shared.db.accounts import Account, AccountPassword, EmailAttempts, SignUp
+from sample_hub_api.shared.db.workspaces import Workspace
 from sample_hub_api.shared.email.mailer import Email
 from sample_hub_api.shared.events import Change, record_event
 
@@ -144,7 +145,7 @@ async def confirm_sign_up(
 
 
 async def _create_account(session: AsyncSession, sign_up: SignUp) -> Account | None:
-    """Returns None if the address already has an account."""
+    """Creates it with its personal workspace. None if the address already has an account."""
     account: Account | None = await session.scalar(
         insert(Account)
         .values(name=sign_up.name, email=sign_up.email)
@@ -154,7 +155,8 @@ async def _create_account(session: AsyncSession, sign_up: SignUp) -> Account | N
     if account is None:
         return None
     password = AccountPassword(account_id=account.id, password_hash=sign_up.password_hash)
-    session.add(password)
+    workspace = Workspace(personal_account_id=account.id)
+    session.add_all([password, workspace])
     await session.flush()
     record_event(
         session,
@@ -168,6 +170,12 @@ async def _create_account(session: AsyncSession, sign_up: SignUp) -> Account | N
                 new={"name": account.name, "email": account.email},
             ),
             Change(kind="account_password", id=password.id, old={}, new={}),
+            Change(
+                kind="workspace",
+                id=workspace.id,
+                old=None,
+                new={"personal_account_id": account.id},
+            ),
         ],
     )
     return account

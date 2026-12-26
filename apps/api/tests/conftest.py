@@ -7,6 +7,7 @@ What stays on the server is the role `sample_hub_api`, which the migrations crea
 
 import os
 from collections.abc import AsyncIterator, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
 
@@ -55,12 +56,9 @@ def alembic_config(database_url: URL) -> Config:
     return config
 
 
-@pytest.fixture(scope="session")
-def owner_url() -> Iterator[URL]:
-    """A database that only this run uses, with the tables that the migrations create.
-
-    This address signs in as the owner of the tables, whom no grant limits.
-    """
+@contextmanager
+def new_database() -> Iterator[URL]:
+    """An empty database of its own, dropped at the end."""
     server_url = make_url(os.environ.get("TEST_DATABASE_URL") or DEFAULT_SERVER_URL)
     name = f"sample_hub_test_{uuid4().hex}"
     with _connect(server_url) as server:
@@ -69,12 +67,21 @@ def owner_url() -> Iterator[URL]:
             pytest.exit(f"The tests need PostgreSQL {POSTGRES_MAJOR}, found {major}.", returncode=1)
         server.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
         try:
-            url = server_url.set(database=name)
-            command.upgrade(alembic_config(url), "head")
-            yield url
+            yield server_url.set(database=name)
         finally:
             # FORCE also closes connections that a failed test left open.
             server.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name)))
+
+
+@pytest.fixture(scope="session")
+def owner_url() -> Iterator[URL]:
+    """A database that only this run uses, with the tables that the migrations create.
+
+    This address signs in as the owner of the tables, whom no grant limits.
+    """
+    with new_database() as url:
+        command.upgrade(alembic_config(url), "head")
+        yield url
 
 
 @pytest.fixture(scope="session")

@@ -4,7 +4,7 @@ Alembic compares the database with the tables it finds here. It would propose to
 module is missing.
 """
 
-from sample_hub_api.shared.db import accounts, events
+from sample_hub_api.shared.db import accounts, events, workspaces
 from sample_hub_api.shared.db.base import Base
 
-__all__ = ["Base", "accounts", "events"]
+__all__ = ["Base", "accounts", "events", "workspaces"]
