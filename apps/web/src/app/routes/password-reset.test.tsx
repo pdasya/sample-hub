@@ -305,15 +305,18 @@ describe("the new password", () => {
     expect(screen.queryByText(PASSWORD_STRINGS.confirmDifferent)).toBeNull();
   });
 
-  test("that the API finds too easy is explained, and the code stays", async () => {
+  test.each([
+    ["weak_password", PASSWORD_STRINGS.tooEasy],
+    ["known_password", PASSWORD_STRINGS.wellKnown],
+  ])("with %s is explained, and the code stays", async (code, text) => {
     await openChange();
     server.refuse = () =>
       refusal(422, ApiErrorCode.ValidationError, [
-        { location: ["body", "password"], code: "weak_password", message: "" },
+        { location: ["body", "password"], code, message: "" },
       ]);
     await save();
 
-    expect(await screen.findByText(PASSWORD_STRINGS.tooEasy)).toBeTruthy();
+    expect(await screen.findByText(text)).toBeTruthy();
     const focused = await passwordField();
     expect(document.activeElement).toBe(focused);
     expect((await codeField()).value).toBe(CODE);

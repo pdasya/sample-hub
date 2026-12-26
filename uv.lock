@@ -367,6 +367,15 @@ wheels = [
 ]
 
 [[package]]
+name = "bad-passwords"
+version = "1.1.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/ad/70/ec7008ffd0da0408c397d7d96346f329e7efce86b4c2b39d8d24da4b9ace/bad_passwords-1.1.0.tar.gz", hash = "sha256:2c9654c17773932619d9be4aa7d0e96d270dd3dca0c04b4b46c8683b2add1050", size = 30957526, upload-time = "2026-10-15T15:32:05.024Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/6d/f4/c3d758612e4282c936720284007a40266715570618dcc004b64522426ba8/bad_passwords-1.1.0-py3-none-any.whl", hash = "sha256:6604eb9326f1f58f15627d0bf11f93be7bed94f31beabf33456164a292468aaa", size = 31562300, upload-time = "2026-10-15T15:32:01.611Z" },
+]
+
+[[package]]
 name = "botocore"
 version = "1.43.117"
 source = { registry = "https://pypi.org/simple" }
@@ -1666,6 +1675,7 @@ dependencies = [
     { name = "aiobotocore" },
     { name = "alembic" },
     { name = "argon2-cffi" },
+    { name = "bad-passwords" },
     { name = "fastapi" },
     { name = "procrastinate" },
     { name = "psycopg", extra = ["binary"] },
@@ -1679,6 +1689,7 @@ requires-dist = [
     { name = "aiobotocore", specifier = ">=3.10" },
     { name = "alembic", specifier = ">=1.20" },
     { name = "argon2-cffi", specifier = ">=25.1" },
+    { name = "bad-passwords", specifier = ">=1.1" },
     { name = "fastapi", specifier = ">=0.168" },
     { name = "procrastinate", specifier = ">=3.12" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3" },

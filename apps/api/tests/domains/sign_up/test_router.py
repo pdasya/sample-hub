@@ -347,6 +347,15 @@ async def test_weak_password_is_named_as_the_problem(start: StartSignUp, passwor
     assert password not in response.text
 
 
+async def test_known_password_is_named_as_the_problem(start: StartSignUp) -> None:
+    response = await start(password="Password1234567")
+
+    assert response.status_code == 422
+    (detail,) = response.json()["details"]
+    assert (detail["location"], detail["code"]) == (["body", "password"], "known_password")
+    assert "Password1234567" not in response.text
+
+
 @pytest.mark.parametrize("password", ["fifteen letters", "пример пароля и"])
 async def test_password_needs_no_kinds_of_characters(start: StartSignUp, password: str) -> None:
     assert (await start(password=password)).status_code == 202

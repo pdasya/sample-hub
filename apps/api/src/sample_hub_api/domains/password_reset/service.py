@@ -32,7 +32,12 @@ from sample_hub_api.shared.auth.codes import (
     WrongCodeError,
     new_code,
 )
-from sample_hub_api.shared.auth.passwords import check_password, hash_in_thread, is_weak_password
+from sample_hub_api.shared.auth.passwords import (
+    PasswordWeakness,
+    check_password,
+    find_password_weakness,
+    hash_in_thread,
+)
 from sample_hub_api.shared.auth.sessions import end_all_sessions, end_session, start_session
 from sample_hub_api.shared.db.accounts import (
     Account,
@@ -50,7 +55,9 @@ CODES_LIMIT = Limit(PasswordResetAttempts, max_attempts=10, window=timedelta(day
 
 
 class WeakPasswordError(Exception):
-    pass
+    def __init__(self, weakness: PasswordWeakness) -> None:
+        super().__init__(weakness.value)
+        self.weakness = weakness
 
 
 async def start_password_reset(session: AsyncSession, email: str) -> tuple[UUID, Email | None]:
@@ -160,9 +167,10 @@ async def _count_code(session: AsyncSession, reset_id: UUID, password: str) -> t
             await check_attempts_left(session, CODES_LIMIT, spent_for)
         raise CodeExpiredError
     email, code_hash = reset
-    if is_weak_password(password, email=email):
+    weakness = find_password_weakness(password, email=email)
+    if weakness is not None:
         # Not committed, so the attempt does not count.
-        raise WeakPasswordError
+        raise WeakPasswordError(weakness)
     await count_attempt(session, CODES_LIMIT, email)
     await session.commit()
     return email, code_hash
