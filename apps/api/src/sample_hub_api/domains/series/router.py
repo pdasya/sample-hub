@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from decimal import Decimal
 from http import HTTPStatus
 from uuid import UUID
 
@@ -9,11 +10,14 @@ from fastapi import APIRouter, HTTPException
 from fastapi.exceptions import RequestValidationError
 
 from sample_hub_api.domains.series import access as series_access
+from sample_hub_api.domains.series import samples as series_samples
 from sample_hub_api.domains.series import service
 from sample_hub_api.domains.series.schemas import (
     AddedParameter,
+    CreatedSampleSummary,
     GroupAccessChange,
     NewParameter,
+    NewSamples,
     NewSeries,
     ParameterRenaming,
     SeriesChange,
@@ -28,7 +32,7 @@ from sample_hub_api.shared.access.roles import Action, Role, may
 from sample_hub_api.shared.db.accounts import Account
 from sample_hub_api.shared.db.steps import DoneOn
 from sample_hub_api.shared.db.workspaces import Workspace
-from sample_hub_api.shared.errors import ApiError
+from sample_hub_api.shared.errors import ApiError, ErrorDetail
 from sample_hub_api.shared.http.series import EditableSeries, ManagedSeries, OpenSeries
 from sample_hub_api.shared.http.session import DatabaseSession
 from sample_hub_api.shared.http.sign_in import SignedInAccount
@@ -175,6 +179,39 @@ async def remove_series_parameter(
         return await _load(session, actor, access.workspace, access.series_id)
 
 
+@router.post("/{series_id}/samples", status_code=HTTPStatus.CREATED)
+async def create_samples(
+    body: NewSamples,
+    access: EditableSeries,
+    actor: SignedInAccount,
+    session: DatabaseSession,
+) -> list[CreatedSampleSummary]:
+    """Creates all samples of the grid or none, and answers in the order of their numbers. The same
+    combination can be created again in another request, for a repeated synthesis. 409 with
+    `labels_taken` if samples of the workspace have some of the IDs, whatever the letter case. They
+    can belong to a series that this person does not see. 409 with `edit_conflict` as above.
+    """
+    with _refusals(), _sample_refusals():
+        created = await series_samples.create_samples(
+            session,
+            actor.id,
+            access.workspace.id,
+            access.series_id,
+            parameters=[
+                series_samples.GridParameter(
+                    parameter.parameter_id, [Decimal(value) for value in parameter.values]
+                )
+                for parameter in body.parameters
+            ],
+            left_out={tuple(indexes) for indexes in body.left_out},
+            label_pattern=body.split_label_pattern(),
+            first_number=body.first_number,
+            copy_from_sample_id=body.copy_from_sample_id,
+            version=body.version,
+        )
+        return [CreatedSampleSummary.of(sample) for sample in created]
+
+
 @router.patch("/{series_id}/access")
 async def change_series_access(
     body: GroupAccessChange,
@@ -307,17 +344,12 @@ def _new_parameter(body: NewParameter) -> service.NewParameter:
     return service.NewParameter(name=body.name, quantity=body.quantity, unit=body.unit)
 
 
-def _unit_mismatch(*parents: tuple[str | int, ...]) -> RequestValidationError:
-    """Points at the unit of each wrong parameter, like any other wrong field of the request."""
+def _wrong_fields(
+    code: str, message: str, *places: tuple[str | int, ...]
+) -> RequestValidationError:
+    """Points at each place in the body, like any other wrong field of the request."""
     return RequestValidationError(
-        [
-            {
-                "type": "unit_mismatch",
-                "loc": ("body", *parent, "unit"),
-                "msg": "There is no such quantity, or it is not measured in this unit",
-            }
-            for parent in parents
-        ]
+        [{"type": code, "loc": ("body", *place), "msg": message} for place in places]
     )
 
 
@@ -336,6 +368,51 @@ def _wrong_added_steps(error: service.AddedStepsError) -> RequestValidationError
             for index, problem in error.problems.items()
         ]
     )
+
+
+def _unit_mismatch(*parents: tuple[str | int, ...]) -> RequestValidationError:
+    return _wrong_fields(
+        "unit_mismatch",
+        "There is no such quantity, or it is not measured in this unit",
+        *((*parent, "unit") for parent in parents),
+    )
+
+
+@contextmanager
+def _sample_refusals() -> Iterator[None]:
+    try:
+        yield
+    except series_samples.UnknownParametersError as error:
+        raise _wrong_fields(
+            "unknown_parameter",
+            "The series has no such parameter",
+            *(("parameters", index, "parameter_id") for index in error.indexes),
+        ) from error
+    except series_samples.ValueRangeError as error:
+        raise _wrong_fields(
+            "value_out_of_range",
+            "The value is too large or too small",
+            *(("parameters", index, "values", value) for index, value in error.places),
+        ) from error
+    except series_samples.SourceSampleNotFoundError as error:
+        raise _wrong_fields(
+            "unknown_sample", "There is no such sample", ("copy_from_sample_id",)
+        ) from error
+    except series_samples.LabelsTakenError as error:
+        raise ApiError(
+            HTTPStatus.CONFLICT,
+            "labels_taken",
+            "Samples of the workspace have these IDs",
+            details=[
+                ErrorDetail(
+                    location=["body", "label_pattern"],
+                    code="label_taken",
+                    message="A sample has this ID",
+                    label=label,
+                )
+                for label in error.labels
+            ],
+        ) from error
 
 
 @contextmanager
