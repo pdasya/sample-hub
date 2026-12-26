@@ -5,6 +5,10 @@ export const SHARED_STRINGS = localized({
   en: {
     appName: "Sample Hub",
     goHome: "Go to Home",
+    emailPlaceholder: "name@university.edu",
+    emailInvalid: "Enter an email like name@university.edu",
+    tryAgainOrTell:
+      "Try again. If it keeps happening, tell the person who runs Sample Hub.",
     states: {
       loading: "Loading…",
       error: {

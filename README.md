@@ -2,7 +2,7 @@
 
 Sample Hub tracks series of samples from weighing and synthesis to measurement: what is done, what is not, and which files and results belong to each sample. The first version is for one research group that works mostly with crystals.
 
-The project has just started: the web app, the API, the database and the file store run, and people can sign up through the API and sign in, but there is nothing to use yet. The [Roadmap](https://github.com/pdasya/sample-hub/issues/157) lists the tasks.
+The project has just started: the web app, the API, the database and the file store run, and people can sign up and sign in, but there is nothing to use yet. The [Roadmap](https://github.com/pdasya/sample-hub/issues/157) lists the tasks.
 
 - [Architecture and stack](docs/architecture.md)
 - [Database](docs/database.md)
@@ -71,7 +71,7 @@ This starts the web app, the API, PostgreSQL, the file store and a mail server f
 
 If another project uses port 5173, choose a different one: `SAMPLE_HUB_PORT=5174 pnpm dev`. PostgreSQL uses port 5432, the file store 8333, and the mail server 1025 and 8025. All ports are open only to your own computer.
 
-The sign-up screen is not built yet. While the application runs, this adds an invented person to the local database, who signs in with `person@example.com` and `invented-password`:
+To get an account, sign up at http://localhost:5173/sign-up with an invented address and take the code from http://localhost:8025. Or, while the application runs, add an invented person to the local database, who signs in with `person@example.com` and `invented-password`:
 
 ```sh
 docker compose exec -T db psql --username sample_hub < scripts/add-local-account.sql
