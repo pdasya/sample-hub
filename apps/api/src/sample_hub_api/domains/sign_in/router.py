@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Response
 from sample_hub_api.domains.sign_in import service
 from sample_hub_api.domains.sign_in.schemas import Credentials
 from sample_hub_api.shared.auth.attempts import TooManyAttemptsError
-from sample_hub_api.shared.errors import ApiError
+from sample_hub_api.shared.auth.credentials import WrongCredentialsError
 from sample_hub_api.shared.http.session import DatabaseSession
 from sample_hub_api.shared.http.sign_in import (
     CurrentAccount,
@@ -17,6 +17,7 @@ from sample_hub_api.shared.http.sign_in import (
     SignedInAccount,
     get_session_cookie,
     too_many_attempts,
+    wrong_credentials,
 )
 
 router = APIRouter(prefix="/session", tags=["sign-in"])
@@ -43,10 +44,8 @@ async def sign_in(
             credentials.password.get_secret_value(),
             previous_token=previous_token,
         )
-    except service.WrongCredentialsError as error:
-        raise ApiError(
-            HTTPStatus.UNAUTHORIZED, "wrong_credentials", "Wrong address or password"
-        ) from error
+    except WrongCredentialsError as error:
+        raise wrong_credentials() from error
     except TooManyAttemptsError as error:
         raise too_many_attempts(error) from error
     cookie.set(response, token)

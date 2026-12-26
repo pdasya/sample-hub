@@ -11,22 +11,30 @@ The API signs in as the role `sample_hub_api`, which owns no table and gets its 
 ```mermaid
 erDiagram
     accounts ||--o| account_passwords : "signs in with"
+    accounts ||--o{ external_accounts : "signs in with"
     accounts ||--o{ account_sessions : "is signed in through"
 ```
 
-`sign_ups`, `password_resets`, `sign_in_attempts`, `email_attempts` and `password_reset_attempts` are not in the diagram because they refer to no other table. The reasons for this structure are in ["Accounts and sign-in"](architecture.md#accounts-and-sign-in).
+`sign_ups`, `external_sign_ins`, `password_resets`, `sign_in_attempts`, `email_attempts` and `password_reset_attempts` are not in the diagram because they refer to no other table. The reasons for this structure are in ["Accounts and sign-in"](architecture.md#accounts-and-sign-in).
 
 ### `accounts`
 
-One row is one person. It is created when the code sent to the address is entered, so the address is confirmed.
+One row is one person. It is created when the address is confirmed: by the code sent to it, or by a service such as Google that runs the mailbox.
 
 - `email` is kept as typed. Two addresses that differ only in upper and lower case count as the same.
 
 ### `account_passwords`
 
-The password of an account, at most one. An account that signs in another way has no row here. Deleted together with the account.
+The password of an account, at most one. An account that was created with Google has no row here. Deleted together with the account.
 
 - `password_hash` is an Argon2id hash. A text that does not start with `$argon2id$` is refused.
+
+### `external_accounts`
+
+One row is one account at another service that opens an account here. An account can have several, also of one service. Deleted together with the account. A new password deletes them. The API can read, add and delete rows, but not change them.
+
+- `provider` is `google`.
+- `subject` is the permanent identifier at the service, unique within it. The address there is not stored, because it can change.
 
 ### `account_sessions`
 
@@ -52,6 +60,16 @@ One row is one person who filled in the sign-up form and has not entered the cod
 - `code_attempts` counts the codes entered since the latest one was sent, the right one included.
 - `code_expires_at` is the moment from which the code no longer works. A new one can still be requested.
 
+### `external_sign_ins`
+
+One row is one browser that signs in with another service and is not finished. It is deleted when the person is signed in. Rows older than a day are deleted when someone starts such a sign-in.
+
+- `token_hash` is the SHA-256 hash of the token in the cookie of the browser. The token itself is not stored.
+- `is_answered` is set as soon as the service has answered, so that the answer works once.
+- `subject`, `name` and `email` are what the service said. They are empty until then, and also if the answer was refused.
+- `is_email_confirmed` means that the service runs the mailbox or that the right code was entered. If the row still exists then, the address has an account, and its password is awaited.
+- `code_hash`, `code_attempts` and `code_expires_at` are as in `sign_ups`. The hash is empty if no code was needed.
+
 ### `password_resets`
 
 One row is one request for a new password whose code has not been entered yet. The right code changes the password and deletes all rows of the address. Rows whose code has expired are deleted when someone asks for a new password. Several rows can have the same address, each with a code of its own. An address without an account, or whose account has no password, gets a row too, so that the answers do not differ, but its code is never sent.
@@ -61,7 +79,7 @@ One row is one request for a new password whose code has not been entered yet. T
 
 ### `email_attempts`
 
-One row counts the emails that were requested for one mailbox, whether it has an account or not. It has the same columns as `sign_in_attempts`, and is deleted when someone signs up or asks for a new password after `resets_at`.
+One row counts the emails that were requested for one mailbox, whether it has an account or not. It has the same columns as `sign_in_attempts`, and is deleted when someone asks for a code by email, for signing up, a new password or a sign-in with Google, after `resets_at`.
 
 - `email_hash` is the SHA-256 hash of the address in lower case, without dots and without a part after `+` in front of the `@`. Many providers deliver such spellings to one mailbox.
 
@@ -126,8 +144,9 @@ erDiagram
 
 The rules behind it are in ["Event log"](architecture.md#event-log). So far there are these:
 
-- `account.created`, with the account, its password and its personal workspace
-- `account_password.changed`, when a forgotten password was replaced
+- `account.created`, with the account, its password or its account at another service, and its personal workspace
+- `external_account.linked`, when an account got another way of signing in
+- `account_password.changed`, when a forgotten password was replaced, with the accounts at other services that were disconnected
 - `workspace.created`, for a shared workspace with its owner as the first member. The migration also wrote one, for the personal workspaces of accounts that were older than workspaces
 - `workspace.renamed`
 - `invitation.created`, `invitation.accepted`, `invitation.declined` and `invitation.revoked`. The first one also names the invitation that was replaced, and the second one the new member. They leave out the address, because an event cannot be deleted

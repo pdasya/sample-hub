@@ -1,6 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
+from sample_hub_api.app import main
 from sample_hub_api.app.settings import Settings
 
 
@@ -44,14 +45,39 @@ def test_error_about_a_missing_setting_shows_no_passwords(monkeypatch: pytest.Mo
 
 
 @pytest.mark.usefixtures("required")
-@pytest.mark.parametrize("name", ["SMTP_USERNAME", "SMTP_PASSWORD"])
-def test_half_a_login_to_the_mail_server_is_refused(
-    monkeypatch: pytest.MonkeyPatch, name: str
+@pytest.mark.parametrize(
+    ("pair", "name"),
+    [
+        (pair, name)
+        for pair in (
+            ("SMTP_USERNAME", "SMTP_PASSWORD"),
+            ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"),
+        )
+        for name in pair
+    ],
+)
+def test_half_a_login_to_another_service_is_refused(
+    monkeypatch: pytest.MonkeyPatch, pair: tuple[str, str], name: str
 ) -> None:
-    for each in ("SMTP_USERNAME", "SMTP_PASSWORD"):
+    for each in pair:
         monkeypatch.setenv(f"SAMPLE_HUB_{each}", "invented-secret" if each == name else "")
 
     with pytest.raises(ValidationError, match="Set both") as error:
         Settings()  # pyright: ignore[reportCallIssue]
 
     assert "invented-secret" not in str(error.value)
+
+
+@pytest.mark.usefixtures("required")
+@pytest.mark.parametrize("is_set", [True, False])
+def test_google_is_connected_only_with_its_settings(
+    monkeypatch: pytest.MonkeyPatch, is_set: bool
+) -> None:
+    for name in ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"):
+        monkeypatch.setenv(f"SAMPLE_HUB_{name}", "invented" if is_set else "")
+
+    providers = main._configured_providers(Settings())  # pyright: ignore[reportCallIssue]
+
+    assert [client.redirect_uri for client in providers.values()] == (
+        ["https://hub.example.com/sign-in/google"] if is_set else []
+    )

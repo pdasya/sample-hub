@@ -76,6 +76,9 @@ services:
       SAMPLE_HUB_SMTP_PORT: "1025"
       SAMPLE_HUB_SMTP_SECURITY: none
       SAMPLE_HUB_EMAIL_FROM: Sample Hub <sample-hub@example.com>
+      # From the file `.env`, which git ignores. Empty means that nobody can sign in with Google.
+      SAMPLE_HUB_GOOGLE_CLIENT_ID: ${SAMPLE_HUB_GOOGLE_CLIENT_ID:-}
+      SAMPLE_HUB_GOOGLE_CLIENT_SECRET: ${SAMPLE_HUB_GOOGLE_CLIENT_SECRET:-}
     depends_on:
       db:
         condition: service_healthy

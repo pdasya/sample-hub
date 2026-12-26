@@ -27,7 +27,6 @@ vi.hoisted(() => {
   });
 });
 
-const CONFIRM = SIGN_UP_STRINGS.confirm;
 const FAILED = SIGN_UP_STRINGS.failed;
 const CODE_STRINGS = SHARED_STRINGS.emailCode;
 const PASSWORD_STRINGS = SHARED_STRINGS.newPassword;
@@ -166,7 +165,7 @@ const openCode = async () => {
 
 const sendCode = async (code = CODE) => {
   type(await codeField(), code);
-  click(CONFIRM.submit);
+  click(CODE_STRINGS.submit);
 };
 
 const findAlert = async (text: string) => {
@@ -481,7 +480,7 @@ describe("the code", () => {
 
     click(CODE_STRINGS.sendNew);
 
-    expect(await screen.findByText(CONFIRM.newCodeSent)).toBeTruthy();
+    expect(await screen.findByText(CODE_STRINGS.newCodeSent)).toBeTruthy();
     expect(screen.queryByText(CODE_STRINGS.expired)).toBeNull();
     expect(code.value).toBe("");
     expect(document.activeElement).toBe(code);

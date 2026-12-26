@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 
+import { ProviderButtons, useProviders } from "@features/external-sign-in";
 import { type Schema, sessionQuery } from "@shared/api";
 import { PATHS } from "@shared/config";
 import { readReturnState } from "@shared/lib/return-state";
@@ -18,6 +19,7 @@ export const SignUpPage = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { data: account, isFetched } = useQuery(sessionQuery);
+  const { isReady: areProvidersKnown } = useProviders();
   const returning = readReturnState(location.state);
   // Kept here for the way back from the code to the form.
   const [typed, setTyped] = useState<Schema<"SignUpRequest">>({
@@ -35,7 +37,7 @@ export const SignUpPage = () => {
 
   // A signed-in person who comes back here in the history must not see the form for a moment. Not
   // `isPending`: it is true again during every later check, and the form would lose what was typed.
-  if (!isFetched) {
+  if (!isFetched || !areProvidersKnown) {
     return (
       <BarePage>
         <LoadingState />
@@ -52,7 +54,10 @@ export const SignUpPage = () => {
 
   const renderForm = () =>
     pending === undefined ? (
-      <SignUpForm initialValues={typed} onCodeSent={askForCode} />
+      <>
+        <ProviderButtons returning={returning} />
+        <SignUpForm initialValues={typed} onCodeSent={askForCode} />
+      </>
     ) : (
       <ConfirmForm
         key={pending.id}

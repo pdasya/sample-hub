@@ -26,6 +26,8 @@ ErrorCode = Literal[
     "wrong_account",
     "invitation_ended",
     "too_many_invitations",
+    "external_sign_in_ended",
+    "provider_failed",
     "validation_error",
     "http_error",
     "internal_error",
@@ -61,6 +63,10 @@ class ErrorResponse(ResponseModel):
     - `invitation_ended`: it was answered, revoked, replaced by a newer one, or has expired.
     - `too_many_invitations`: this person has invited too many people for now. `Retry-After` as
       above.
+    - `external_sign_in_ended`: signing in with another service cannot go on: it was finished, is
+      too old, or belongs to another browser. The person starts again.
+    - `provider_failed`: the other service, such as Google, did not confirm who the person is, or
+      did not answer.
     - `validation_error`: `details` lists what is wrong in the request.
     """
 

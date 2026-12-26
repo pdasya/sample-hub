@@ -4,6 +4,9 @@ export const PATHS = {
   home: "/",
   signIn: "/sign-in",
   signUp: "/sign-up",
+  /** Another service sends the browser here. Google knows this address letter by letter. */
+  externalAnswer: "/sign-in/:provider",
+  finishExternalSignIn: "/sign-in/finish",
   resetPassword: "/reset-password",
   /** The API writes this address into the email. */
   invitation: "/invitations/:invitationId",

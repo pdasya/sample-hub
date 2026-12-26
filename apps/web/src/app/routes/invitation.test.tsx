@@ -221,7 +221,7 @@ test("a person without an account signs up and comes back to the invitation", as
   await type(SHARED_STRINGS.newPassword.confirm, PASSWORD);
   await click("button", SIGN_UP_STRINGS.submit);
   await type(SHARED_STRINGS.emailCode.label, "482913");
-  await click("button", SIGN_UP_STRINGS.confirm.submit);
+  await click("button", SHARED_STRINGS.emailCode.submit);
 
   await accept();
 });

@@ -39,10 +39,22 @@ class Settings(BaseSettings):
     smtp_password: SecretStr | None = None
     email_from: str
 
+    # Without both, nobody can sign in with Google and the button is not shown.
+    google_client_id: str | None = None
+    google_client_secret: SecretStr | None = None
+
     @model_validator(mode="after")
     def _has_whole_smtp_login(self) -> Self:
         if (self.smtp_username is None) != (self.smtp_password is None):
             raise ValueError("Set both SAMPLE_HUB_SMTP_USERNAME and SAMPLE_HUB_SMTP_PASSWORD")
+        return self
+
+    @model_validator(mode="after")
+    def _has_whole_google_client(self) -> Self:
+        if (self.google_client_id is None) != (self.google_client_secret is None):
+            raise ValueError(
+                "Set both SAMPLE_HUB_GOOGLE_CLIENT_ID and SAMPLE_HUB_GOOGLE_CLIENT_SECRET"
+            )
         return self
 
 

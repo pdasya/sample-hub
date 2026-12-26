@@ -275,13 +275,272 @@
         }
       }
     },
+    "/api/external-sign-in/providers": {
+      "get": {
+        "tags": [
+          "external-sign-in"
+        ],
+        "summary": "List Sign In Providers",
+        "description": "The services to offer a button for.",
+        "operationId": "list_sign_in_providers",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInProviders"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/external-sign-in": {
+      "post": {
+        "tags": [
+          "external-sign-in"
+        ],
+        "summary": "Start External Sign In",
+        "description": "Starts a sign-in in this browser and says where it continues.\n\nA service that this installation is not connected to: 404 with `not_found`.",
+        "operationId": "start_external_sign_in",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExternalSignInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExternalSignInStarted"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/external-sign-in/answer": {
+      "post": {
+        "tags": [
+          "external-sign-in"
+        ],
+        "summary": "Answer External Sign In",
+        "description": "Takes what the service sent back. `step` says what comes next.\n\nA known person is signed in, and a new one gets an account. An answer works once and only in the\nbrowser that asked for it: otherwise 410 with `external_sign_in_ended`. If the service does not\nconfirm who the person is: 502 with `provider_failed`. After 5 emails to one address within an\nhour: 429 with `too_many_attempts`.",
+        "operationId": "answer_external_sign_in",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExternalSignInAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/SignedInStep"
+                    },
+                    {
+                      "$ref": "#/components/schemas/EnterCodeStep"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LinkAccountStep"
+                    }
+                  ],
+                  "title": "Response Answer External Sign In",
+                  "discriminator": {
+                    "propertyName": "step",
+                    "mapping": {
+                      "signed_in": "#/components/schemas/SignedInStep",
+                      "enter_code": "#/components/schemas/EnterCodeStep",
+                      "link_account": "#/components/schemas/LinkAccountStep"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/external-sign-in/code": {
+      "post": {
+        "tags": [
+          "external-sign-in"
+        ],
+        "summary": "Send New External Sign In Code",
+        "description": "Sends a new code, and the old one stops working.\n\nA sign-in is kept for a day. After that, or once its address is confirmed: 410 with\n`external_sign_in_ended`. The limit on emails is the one of signing up.",
+        "operationId": "send_new_external_sign_in_code",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/external-sign-in/confirmation": {
+      "post": {
+        "tags": [
+          "external-sign-in"
+        ],
+        "summary": "Confirm External Sign In",
+        "description": "Confirms the address, and creates the account and signs in to it if the address has none.\n\nIf it has one, `step` is `link_account`. A code works for 15 minutes. A wrong one: 400 with\n`wrong_code`. After 5 wrong ones, and for a code that is too old: 410 with `code_expired`. A\nsign-in that no longer waits for a code: 410 with `external_sign_in_ended`.",
+        "operationId": "confirm_external_sign_in",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExternalSignInCode"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/SignedInStep"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LinkAccountStep"
+                    }
+                  ],
+                  "title": "Response Confirm External Sign In",
+                  "discriminator": {
+                    "propertyName": "step",
+                    "mapping": {
+                      "signed_in": "#/components/schemas/SignedInStep",
+                      "link_account": "#/components/schemas/LinkAccountStep"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/external-sign-in/link": {
+      "post": {
+        "tags": [
+          "external-sign-in"
+        ],
+        "summary": "Link External Account",
+        "description": "Links the other service to the account that has the address, and signs in to it.\n\nThe password is checked as when signing in, with the same answers and the same limit. The owner\ngets an email. If the sign-in was finished, is too old, or its address is another one or not\nconfirmed yet: 410 with `external_sign_in_ended`.",
+        "operationId": "link_external_account",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExternalAccountLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedInStep"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/password-resets": {
       "post": {
         "tags": [
           "password-reset"
         ],
         "summary": "Start Password Reset",
-        "description": "Sends an email with a code of 6 digits, if the address has an account with a password.\n\nThe answer is the same if it has none; then no email is sent. A new code is one more request\nhere. After 5 emails to one address within an hour, the ones of signing up included: 429 with\n`too_many_attempts`. After 10 wrong codes for one address within a day no code works for it, so\nnone is sent: 429 with `too_many_codes`, also without an account.",
+        "description": "Sends an email with a code of 6 digits, if the address has an account.\n\nAn account without a password gets an email that says how it signs in. The answer is the same\nif there is no account; then no email is sent. A new code is one more request here. After 5\nemails to one address within an hour, the ones of signing up and of signing in with another\nservice included: 429 with `too_many_attempts`. After 10 wrong codes for one address within a\nday no code works for it, so none is sent: 429 with `too_many_codes`, also without an account.",
         "operationId": "start_password_reset",
         "requestBody": {
           "content": {
@@ -323,7 +582,7 @@
           "password-reset"
         ],
         "summary": "Finish Password Reset",
-        "description": "Sets the new password, ends all sessions of the account and signs in to it.\n\nA code works for 15 minutes. A wrong one: 400 with `wrong_code`. After 5 wrong ones, and for a\ncode that is too old or used: 410 with `code_expired`. From the 10th wrong one for one\naddress within a day: 429 with `too_many_codes`, also for the right code. A password against the\nrules does not count as an attempt: 422, and `details` has the code `weak_password`, or\n`known_password` if it is on the list of common and leaked passwords.",
+        "description": "Sets the new password, ends all sessions of the account and signs in to it.\n\nOther services such as Google are disconnected, and can be connected again afterwards.\n\nA code works for 15 minutes. A wrong one: 400 with `wrong_code`. After 5 wrong ones, and for a\ncode that is too old or used: 410 with `code_expired`. From the 10th wrong one for one\naddress within a day: 429 with `too_many_codes`, also for the right code. A password against the\nrules does not count as an attempt: 422, and `details` has the code `weak_password`, or\n`known_password` if it is on the list of common and leaked passwords.",
         "operationId": "finish_password_reset",
         "parameters": [
           {
@@ -999,6 +1258,27 @@
         "title": "CurrentAccount",
         "description": "The person who is signed in."
       },
+      "EnterCodeStep": {
+        "properties": {
+          "step": {
+            "type": "string",
+            "const": "enter_code",
+            "title": "Step",
+            "default": "enter_code"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step",
+          "email"
+        ],
+        "title": "EnterCodeStep",
+        "description": "A code was sent to `email`, because the service does not vouch for this address."
+      },
       "ErrorDetail": {
         "properties": {
           "location": {
@@ -1052,6 +1332,8 @@
               "wrong_account",
               "invitation_ended",
               "too_many_invitations",
+              "external_sign_in_ended",
+              "provider_failed",
               "validation_error",
               "http_error",
               "internal_error"
@@ -1077,7 +1359,102 @@
           "details"
         ],
         "title": "ErrorResponse",
-        "description": "The web app chooses its text by `code`. `message` is English text for developers.\n\n- `not_signed_in`: the request needs a session, and there is none or it has ended.\n- `wrong_credentials`: the address or the password is wrong. It is not said which.\n- `too_many_attempts`: refused for now. The header `Retry-After` says for how many seconds.\n- `too_many_codes`: too many wrong codes were entered for this address, so none works for now.\n  `Retry-After` as above.\n- `wrong_code`: the code from the email is wrong and can be entered again.\n- `code_expired`: no code works any more: it is too old, was used, or was entered wrongly too\n  often. A new one can be requested.\n- `forbidden`: the record is visible, but this person may not change it.\n- `not_found`: the record does not exist, or this person may not see it.\n- `edit_conflict`: someone else changed the record after it was loaded.\n- `last_owner`: the workspace would be left without an owner. Someone else has to become one\n  first.\n- `already_member`: the invited address belongs to a member of the workspace.\n- `wrong_account`: the invitation is for another address than the one of this account.\n- `invitation_ended`: it was answered, revoked, replaced by a newer one, or has expired.\n- `too_many_invitations`: this person has invited too many people for now. `Retry-After` as\n  above.\n- `validation_error`: `details` lists what is wrong in the request."
+        "description": "The web app chooses its text by `code`. `message` is English text for developers.\n\n- `not_signed_in`: the request needs a session, and there is none or it has ended.\n- `wrong_credentials`: the address or the password is wrong. It is not said which.\n- `too_many_attempts`: refused for now. The header `Retry-After` says for how many seconds.\n- `too_many_codes`: too many wrong codes were entered for this address, so none works for now.\n  `Retry-After` as above.\n- `wrong_code`: the code from the email is wrong and can be entered again.\n- `code_expired`: no code works any more: it is too old, was used, or was entered wrongly too\n  often. A new one can be requested.\n- `forbidden`: the record is visible, but this person may not change it.\n- `not_found`: the record does not exist, or this person may not see it.\n- `edit_conflict`: someone else changed the record after it was loaded.\n- `last_owner`: the workspace would be left without an owner. Someone else has to become one\n  first.\n- `already_member`: the invited address belongs to a member of the workspace.\n- `wrong_account`: the invitation is for another address than the one of this account.\n- `invitation_ended`: it was answered, revoked, replaced by a newer one, or has expired.\n- `too_many_invitations`: this person has invited too many people for now. `Retry-After` as\n  above.\n- `external_sign_in_ended`: signing in with another service cannot go on: it was finished, is\n  too old, or belongs to another browser. The person starts again.\n- `provider_failed`: the other service, such as Google, did not confirm who the person is, or\n  did not answer.\n- `validation_error`: `details` lists what is wrong in the request."
+      },
+      "ExternalAccountLink": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "pattern": "^[A-Za-z0-9!#$%&'*+/=^_`{|}~-]+(\\.[A-Za-z0-9!#$%&'*+/=^_`{|}~-]+)*@[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$",
+            "title": "Email"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "format": "password",
+            "title": "Password",
+            "writeOnly": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "ExternalAccountLink",
+        "description": "`email` is the address from the step before, and `password` the one of its account here."
+      },
+      "ExternalSignInAnswer": {
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/Provider"
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Code"
+          },
+          "state": {
+            "type": "string",
+            "maxLength": 2048,
+            "title": "State"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provider",
+          "code",
+          "state"
+        ],
+        "title": "ExternalSignInAnswer",
+        "description": "What the other service added to the address of the web app."
+      },
+      "ExternalSignInCode": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "title": "Code"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "ExternalSignInCode"
+      },
+      "ExternalSignInRequest": {
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/Provider"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provider"
+        ],
+        "title": "ExternalSignInRequest"
+      },
+      "ExternalSignInStarted": {
+        "properties": {
+          "authorization_url": {
+            "type": "string",
+            "title": "Authorization Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "authorization_url"
+        ],
+        "title": "ExternalSignInStarted",
+        "description": "The browser goes to `authorization_url`, a page of the other service."
       },
       "InvitationAnswer": {
         "properties": {
@@ -1185,6 +1562,32 @@
         ],
         "title": "InvitationView",
         "description": "What the link in the email shows. `details` is null unless the state is `open`.\n\n`replaced` means that a newer invitation was sent to the same address."
+      },
+      "LinkAccountStep": {
+        "properties": {
+          "step": {
+            "type": "string",
+            "const": "link_account",
+            "title": "Step",
+            "default": "link_account"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "has_password": {
+            "type": "boolean",
+            "title": "Has Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step",
+          "email",
+          "has_password"
+        ],
+        "title": "LinkAccountStep",
+        "description": "`email` already has an account, which first has to be signed in to.\n\n`has_password` is false if that account signs in only with another service."
       },
       "NewInvitation": {
         "properties": {
@@ -1321,6 +1724,14 @@
         "title": "PasswordResetStarted",
         "description": "`id` names this reset in the next request. An address without an account gets one too."
       },
+      "Provider": {
+        "type": "string",
+        "enum": [
+          "google"
+        ],
+        "title": "Provider",
+        "description": "A service that people can sign in with instead of a password."
+      },
       "Readiness": {
         "properties": {
           "status": {
@@ -1397,6 +1808,23 @@
         "title": "RoleChange",
         "description": "`version` is the one of the member that the new role was chosen for."
       },
+      "SignInProviders": {
+        "properties": {
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/Provider"
+            },
+            "type": "array",
+            "title": "Providers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "providers"
+        ],
+        "title": "SignInProviders",
+        "description": "The services that this installation is connected to."
+      },
       "SignUpCode": {
         "properties": {
           "code": {
@@ -1459,6 +1887,26 @@
         ],
         "title": "SignUpStarted",
         "description": "`id` names this sign-up in the next requests. An address with an account gets one too."
+      },
+      "SignedInStep": {
+        "properties": {
+          "step": {
+            "type": "string",
+            "const": "signed_in",
+            "title": "Step",
+            "default": "signed_in"
+          },
+          "account": {
+            "$ref": "#/components/schemas/CurrentAccount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step",
+          "account"
+        ],
+        "title": "SignedInStep",
+        "description": "Done. The answer also sets the cookie of the session."
       },
       "WorkspaceMemberSummary": {
         "properties": {
