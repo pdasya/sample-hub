@@ -17,7 +17,7 @@ from sample_hub_api.shared.db.accounts import (
     PasswordResetAttempts,
 )
 from sample_hub_api.shared.db.base import Base
-from tests.factories import make_account
+from tests.factories import make_account, make_external_account
 
 TOKEN_HASH = sha256(b"invented-token").digest()
 
@@ -256,3 +256,76 @@ async def test_database_refuses_a_wrong_count_of_reset_codes(
 
     with pytest.raises(IntegrityError, match=constraint):
         await add(session, PasswordResetAttempts(**{**valid, **values}))
+
+
+async def test_external_account_opens_only_one_account(session: AsyncSession) -> None:
+    linked = await make_external_account(session, await make_account(session))
+
+    with pytest.raises(IntegrityError, match="external_accounts_provider_subject_key"):
+        await make_external_account(session, await make_account(session), subject=linked.subject)
+
+
+@pytest.mark.parametrize(
+    ("values", "constraint"),
+    [
+        ({"provider": "invented"}, "external_accounts_provider_check"),
+        ({"subject": ""}, "external_accounts_subject_check"),
+    ],
+)
+async def test_database_refuses_a_wrong_external_account(
+    session: AsyncSession, values: dict[str, Any], constraint: str
+) -> None:
+    account = await make_account(session)
+
+    with pytest.raises(IntegrityError, match=constraint):
+        await make_external_account(session, account, **values)
+
+
+@pytest.mark.parametrize(
+    ("values", "constraint"),
+    [
+        ({"token_hash": b"short"}, "external_sign_ins_token_hash_check"),
+        ({}, "external_sign_ins_token_hash_key"),
+        ({"provider": "invented"}, "external_sign_ins_provider_check"),
+        ({"subject": None}, "external_sign_ins_identity_check"),
+        ({"is_answered": False}, "external_sign_ins_identity_check"),
+        (
+            {"subject": None, "name": None, "email": None, "is_email_confirmed": True},
+            "external_sign_ins_is_email_confirmed_check",
+        ),
+        ({"subject": ""}, "external_sign_ins_subject_check"),
+        ({"name": " "}, "external_sign_ins_name_check"),
+        ({"email": "person"}, "external_sign_ins_email_check"),
+        ({"code_hash": "123456"}, "external_sign_ins_code_hash_check"),
+        ({"code_hash": None}, "external_sign_ins_code_check"),
+        ({"code_attempts": -1}, "external_sign_ins_code_attempts_check"),
+    ],
+)
+async def test_database_refuses_a_wrong_external_sign_in(
+    session: AsyncSession, values: dict[str, Any], constraint: str
+) -> None:
+    valid = {
+        "token_hash": TOKEN_HASH,
+        "provider": "google",
+        "is_answered": True,
+        "subject": "invented",
+        "name": "Invented Person",
+        "email": "person@example.com",
+        "is_email_confirmed": False,
+        "code_hash": "$argon2id$invented",
+        "code_attempts": 0,
+    }
+    # Plain SQL, because the model refuses a value that is not hashed before it is sent.
+    insert = text(
+        "INSERT INTO external_sign_ins"
+        " (token_hash, provider, is_answered, subject, name, email, is_email_confirmed,"
+        " code_hash, code_attempts, code_expires_at)"
+        " VALUES (:token_hash, :provider, :is_answered, :subject, :name, :email,"
+        " :is_email_confirmed, :code_hash, :code_attempts, now())"
+    )
+    await session.execute(insert, valid)
+
+    with pytest.raises(IntegrityError, match=constraint):
+        await session.execute(
+            insert, {**valid, **({"token_hash": b"x" * 32} if values else {}), **values}
+        )

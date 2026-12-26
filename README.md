@@ -77,6 +77,18 @@ To get an account, sign up at http://localhost:5173/sign-up with an invented add
 docker compose exec -T db psql --username sample_hub < scripts/add-local-account.sql
 ```
 
+### Sign in with Google
+
+The button is there only if the API knows a client of Google. Everything else works without one. To try it locally:
+
+1. In the [Google Cloud console](https://console.cloud.google.com/auth/clients), create a client of the type "Web application" with the redirect address `http://localhost:5173/sign-in/google`. A new project first asks for a name and the audience: choose "External".
+2. Copy `.env.example` to `.env` and put the client ID and the secret there. Git ignores `.env`. Never put them anywhere else in the repository, which is public.
+3. Start the application again.
+
+With another `SAMPLE_HUB_PORT` the redirect address has that port, and Google needs to know it too.
+
+### In the background
+
 To start in the background, without passing on changes: `docker compose up --build --wait`, and `docker compose down` to stop.
 
 The database and the files are kept in Docker volumes and survive a restart. `docker compose down --volumes` deletes them for good. The passwords in `compose.yaml` protect nothing, so never keep real data here.

@@ -56,7 +56,7 @@ All except `architecture` and `documentation` are third-party or adapted from th
 ## Data and access
 
 - The API checks access on every request, for reading as well as for changing. Hiding a button in the web app is not a check.
-- Every change of data writes an event in the same database transaction: who, when, what, the old value and the new one. Only sign-in sessions, the counts of attempts, sign-ups that are not confirmed yet, requests for a new password and records of background jobs write none: they are not data of the group. Accounts, passwords, roles and access rights are.
+- Every change of data writes an event in the same database transaction: who, when, what, the old value and the new one. Only sign-in sessions, the counts of attempts, sign-ups that are not confirmed yet, sign-ins through another service that are not finished, requests for a new password and records of background jobs write none: they are not data of the group. Accounts, passwords, roles and access rights are.
 - An uploaded original file never changes and is never overwritten. A correction is a new file, and anything calculated from a file is stored separately.
 - Preserve source values and units. Record conversions and exclusions, and never alter a measurement silently.
 

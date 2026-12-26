@@ -44,11 +44,21 @@ def test_error_about_a_missing_setting_shows_no_passwords(monkeypatch: pytest.Mo
 
 
 @pytest.mark.usefixtures("required")
-@pytest.mark.parametrize("name", ["SMTP_USERNAME", "SMTP_PASSWORD"])
-def test_half_a_login_to_the_mail_server_is_refused(
-    monkeypatch: pytest.MonkeyPatch, name: str
+@pytest.mark.parametrize(
+    ("pair", "name"),
+    [
+        (pair, name)
+        for pair in (
+            ("SMTP_USERNAME", "SMTP_PASSWORD"),
+            ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"),
+        )
+        for name in pair
+    ],
+)
+def test_half_a_login_to_another_service_is_refused(
+    monkeypatch: pytest.MonkeyPatch, pair: tuple[str, str], name: str
 ) -> None:
-    for each in ("SMTP_USERNAME", "SMTP_PASSWORD"):
+    for each in pair:
         monkeypatch.setenv(f"SAMPLE_HUB_{each}", "invented-secret" if each == name else "")
 
     with pytest.raises(ValidationError, match="Set both") as error:

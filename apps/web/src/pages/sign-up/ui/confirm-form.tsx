@@ -1,24 +1,11 @@
-import { type SubmitEvent, useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 
-import { ApiError, ApiErrorCode } from "@shared/api";
-import { SHARED_STRINGS } from "@shared/config";
-import { CODE_LENGTH } from "@shared/lib/code-digits";
-import { codeProblem } from "@shared/lib/code-problem";
-import { Button } from "@shared/ui/button";
-import { ClosedForm } from "@shared/ui/closed-form";
-import { CodeField } from "@shared/ui/code-field";
-import { FailureAlert } from "@shared/ui/failure-alert";
-import { NewCodeButton, NoEmailHelp } from "@shared/ui/new-code";
+import { ApiError, ApiErrorCode, apiRequest, startSession } from "@shared/api";
+import { EmailCodeForm } from "@shared/ui/email-code-form";
 
 import { SIGN_UP_STRINGS } from "../config/strings";
-import { useCodeRequests } from "../model/code-requests";
 import { failureTexts } from "../model/failure-texts";
 import type { PendingSignUp } from "../model/pending-sign-up";
-
-const STRINGS = SIGN_UP_STRINGS.confirm;
-
-const isGone = (error: Error | null) =>
-  error instanceof ApiError && error.code === ApiErrorCode.NotFound;
 
 export const ConfirmForm = ({
   signUp: { id, email },
@@ -27,112 +14,31 @@ export const ConfirmForm = ({
   signUp: PendingSignUp;
   onChangeEmail: () => void;
 }) => {
-  const input = useRef<HTMLInputElement>(null);
-  const [code, setCode] = useState("");
-  const [isIncomplete, setIsIncomplete] = useState(false);
-
-  useEffect(() => {
-    input.current?.focus();
-  }, []);
-
-  const { confirm, renew, isBusy, clearRequests } = useCodeRequests(id, {
-    onRefusedCode: () => {
-      input.current?.focus();
-      input.current?.select();
-    },
-    onNewCode: () => {
-      setCode("");
-      input.current?.focus();
-    },
-  });
-
-  /** Removes what the last request said. */
-  const clearMessages = () => {
-    clearRequests();
-    setIsIncomplete(false);
-  };
-
-  const changeCode = (value: string) => {
-    setCode(value);
-
-    if (!isBusy) {
-      clearMessages();
-    }
-  };
-
-  const submit = (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault();
-
-    if (isBusy) {
-      return;
-    }
-    clearMessages();
-
-    if (code.length < CODE_LENGTH) {
-      setIsIncomplete(true);
-      input.current?.focus();
-    } else {
-      confirm.mutate(code);
-    }
-  };
-
-  const sendNewCode = () => {
-    if (!isBusy) {
-      clearMessages();
-      renew.mutate();
-    }
-  };
-
-  if (isGone(renew.error)) {
-    return (
-      <ClosedForm
-        texts={SIGN_UP_STRINGS.failed.signUpGone}
-        onAction={onChangeEmail}
-      />
-    );
-  }
-
-  const problem = isIncomplete
-    ? SHARED_STRINGS.emailCode.incomplete
-    : codeProblem(confirm.error);
-  const failure = renew.error ?? (problem === undefined ? confirm.error : null);
+  const queryClient = useQueryClient();
+  const params = { path: { sign_up_id: id } };
 
   return (
-    <>
-      <p className="m-0 text-(--color-zinc-600)">
-        {STRINGS.sentTo}{" "}
-        <b className="font-semibold break-words text-foreground">{email}</b>.{" "}
-        {STRINGS.explanation}
-      </p>
-      {failure !== null && <FailureAlert texts={failureTexts(failure)} />}
-      <form
-        method="post"
-        noValidate
-        onSubmit={submit}
-        className="flex flex-col gap-3"
-      >
-        <CodeField
-          ref={input}
-          value={code}
-          problem={problem}
-          onChange={changeCode}
-        />
-        <Button
-          type="submit"
-          size="lg"
-          aria-disabled={isBusy}
-          className="aria-disabled:opacity-50"
-        >
-          {confirm.isPending ? STRINGS.submitting : STRINGS.submit}
-        </Button>
-        <NewCodeButton
-          isBusy={isBusy}
-          isSending={renew.isPending}
-          sentText={renew.isSuccess ? STRINGS.newCodeSent : undefined}
-          onSend={sendNewCode}
-        />
-      </form>
-      <NoEmailHelp onChangeEmail={onChangeEmail} />
-    </>
+    <EmailCodeForm
+      email={email}
+      explanation={SIGN_UP_STRINGS.confirm.explanation}
+      onConfirm={async (code) => {
+        const account = await apiRequest(
+          "post",
+          "/api/sign-ups/{sign_up_id}/confirmation",
+          { params, body: { code } },
+        );
+        await startSession(queryClient, account);
+      }}
+      onRenew={() =>
+        apiRequest("post", "/api/sign-ups/{sign_up_id}/code", { params })
+      }
+      failureTexts={failureTexts}
+      closed={{
+        isClosed: (error) =>
+          error instanceof ApiError && error.code === ApiErrorCode.NotFound,
+        texts: SIGN_UP_STRINGS.failed.signUpGone,
+      }}
+      onChangeEmail={onChangeEmail}
+    />
   );
 };

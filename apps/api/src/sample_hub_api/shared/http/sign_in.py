@@ -1,8 +1,9 @@
 """Who sends a request."""
 
 from dataclasses import dataclass
+from datetime import timedelta
 from http import HTTPStatus
-from typing import Annotated
+from typing import Annotated, ClassVar
 from uuid import UUID
 
 from fastapi import Depends, HTTPException, Request, Response
@@ -26,6 +27,10 @@ class CurrentAccount(ResponseModel):
     email: str
 
 
+def wrong_credentials() -> ApiError:
+    return ApiError(HTTPStatus.UNAUTHORIZED, "wrong_credentials", "Wrong address or password")
+
+
 def too_many_attempts(
     error: TooManyAttemptsError, code: ErrorCode = "too_many_attempts"
 ) -> ApiError:
@@ -38,8 +43,8 @@ def too_many_attempts(
 
 
 @dataclass(frozen=True, slots=True)
-class SessionCookie:
-    """The cookie with the token of the session.
+class TokenCookie:
+    """A cookie with a random token.
 
     SameSite=Lax keeps it out of changing requests from other sites, but not from other subdomains
     of the same domain. Those cannot send JSON or DELETE here, because the API allows no other
@@ -48,11 +53,13 @@ class SessionCookie:
     """
 
     is_secure: bool
+    base_name: ClassVar[str]
+    lifetime: ClassVar[timedelta]
 
     @property
     def name(self) -> str:
         # Browsers take a `__Host-` cookie only from this very host, not from another subdomain.
-        return "__Host-sample_hub_session" if self.is_secure else "sample_hub_session"
+        return f"__Host-{self.base_name}" if self.is_secure else self.base_name
 
     def read(self, request: Request) -> str | None:
         return request.cookies.get(self.name)
@@ -61,7 +68,7 @@ class SessionCookie:
         response.set_cookie(
             self.name,
             token,
-            max_age=int(SESSION_LIFETIME.total_seconds()),
+            max_age=int(self.lifetime.total_seconds()),
             path="/",
             secure=self.is_secure,
             httponly=True,
@@ -72,6 +79,13 @@ class SessionCookie:
         response.delete_cookie(
             self.name, path="/", secure=self.is_secure, httponly=True, samesite="lax"
         )
+
+
+class SessionCookie(TokenCookie):
+    """The cookie with the token of the session."""
+
+    base_name = "sample_hub_session"
+    lifetime = SESSION_LIFETIME
 
 
 def get_session_cookie(request: Request) -> SessionCookie:

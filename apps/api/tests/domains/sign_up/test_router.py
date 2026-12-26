@@ -21,6 +21,7 @@ from tests.factories import (
     another_code,
     make_account,
     make_account_with_password,
+    make_external_account,
     make_personal_workspace,
 )
 
@@ -147,6 +148,20 @@ async def test_known_address_gets_the_same_answers_and_another_email(
     for email in (outbox.emails[0], outbox.emails[2]):
         assert "already has an account" in email.as_text()
         assert not re.search(r"\d{6}", email.subject + email.as_text())
+
+
+async def test_email_to_a_known_address_says_how_its_account_signs_in(
+    session: AsyncSession, outbox: Outbox, start: StartSignUp
+) -> None:
+    account = await make_account_with_password(session, email=EMAIL)
+    await start()
+    await make_external_account(session, account)
+    await make_external_account(session, account)
+    await start()
+
+    first, second = (email.as_text() for email in outbox.emails)
+    assert "sign in with your password instead" in first
+    assert "sign in with your password or Google instead" in second
 
 
 async def test_guessed_code_does_not_open_an_existing_account(

@@ -15,22 +15,22 @@ Sample Hub is one application with a small core. Analysis tools such as SeeBand,
 
 ## Stack
 
-| Part                        | Choice                                                                   |
-| --------------------------- | ------------------------------------------------------------------------ |
-| Interface                   | React, TypeScript, Vite, Tailwind and shadcn, as in seeband-web          |
-| Navigation in the web app   | React Router, with the routes listed in code                             |
-| Matrix of samples and steps | TanStack Table                                                           |
-| Tests of the web app        | Vitest with Testing Library and jsdom, as in seeband-web                 |
-| API                         | Python and FastAPI                                                       |
-| Requests of the web app     | openapi-fetch with the generated types, and TanStack Query               |
-| API types                   | TypeScript types generated from the API's OpenAPI description            |
-| Database                    | PostgreSQL 18, with SQLAlchemy and Alembic                               |
-| Files                       | Behind an S3-compatible interface, so that the host can change           |
-| Job queue                   | Procrastinate, which keeps it in PostgreSQL                              |
-| Email                       | SMTP, with Mailpit as the local mail server                              |
-| Sign-in                     | Email and password. University sign-in can be added later                |
-| Repository                  | Public, separate from seeband-web                                        |
-| Hosting                     | Cloud, provider not chosen. Docker Compose on a local machine until then |
+| Part                        | Choice                                                                                                    |
+| --------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Interface                   | React, TypeScript, Vite, Tailwind and shadcn, as in seeband-web                                           |
+| Navigation in the web app   | React Router, with the routes listed in code                                                              |
+| Matrix of samples and steps | TanStack Table                                                                                            |
+| Tests of the web app        | Vitest with Testing Library and jsdom, as in seeband-web                                                  |
+| API                         | Python and FastAPI                                                                                        |
+| Requests of the web app     | openapi-fetch with the generated types, and TanStack Query                                                |
+| API types                   | TypeScript types generated from the API's OpenAPI description                                             |
+| Database                    | PostgreSQL 18, with SQLAlchemy and Alembic                                                                |
+| Files                       | Behind an S3-compatible interface, so that the host can change                                            |
+| Job queue                   | Procrastinate, which keeps it in PostgreSQL                                                               |
+| Email                       | SMTP, with Mailpit as the local mail server                                                               |
+| Sign-in                     | Email and password, or Google. ORCID follows with [#203](https://github.com/pdasya/sample-hub/issues/203) |
+| Repository                  | Public, separate from seeband-web                                                                         |
+| Hosting                     | Cloud, provider not chosen. Docker Compose on a local machine until then                                  |
 
 No real data is uploaded until the university's rules on keeping it in the cloud are known.
 
@@ -54,7 +54,7 @@ Decided on 2026-12-25: the API uses SQLAlchemy asynchronously (`AsyncSession`), 
 ### Accounts and sign-in
 
 - **Anyone can sign up, but an account alone opens no shared data.** A person joins a shared workspace only by [invitation](#invitations).
-- **The account is separate from the way of signing in.** `accounts` holds the person's name and email address, and `account_passwords` the hash of the password. Another way, such as a university sign-in, is one more table that points at the account, so no account has to be moved or changed.
+- **The account is separate from the way of signing in.** `accounts` holds the person's name and email address, `account_passwords` the hash of the password, and `external_accounts` the accounts at other services that open it. So an account can have several ways of signing in, and a new one changes nothing about the account. There is no university sign-in.
 - **An email address is unique regardless of letter case**, through a unique index on `lower(email)`. It is stored as typed, and only visible ASCII characters are accepted, so that invisible characters or lookalikes from other alphabets cannot make a second address that looks the same.
 - **Passwords:** Argon2id from `argon2-cffi`, with 64 MiB of memory (the second recommended option of RFC 9106). The API and the database refuse a value that does not start like an Argon2id hash, `$argon2id$`.
 - **A new password**, also one that replaces a forgotten one, has at least 15 characters, and no kind of character is required, as [NIST SP 800-63B](https://pages.nist.gov/800-63-4/sp800-63b.html) recommends for signing in with a password alone. The email address, one part repeated and well-known sequences are refused.
@@ -70,9 +70,26 @@ Decided on 2026-12-25: the API uses SQLAlchemy asynchronously (`AsyncSession`), 
 - **A forgotten password is replaced with a code from an email,** with the same length, lifetime and number of attempts as at sign-up. The code and the new password are sent together, so nothing between the two steps has to be kept or protected. The code belongs to the request that asked for it, so a stranger who asks for another one does not make the owner's code useless. Earlier codes work until they expire or one of them is used.
 - **A new password ends every session of the account** and starts one in the browser where it was set. A sign-in with the old password that is still being checked at that moment gets no session either. The owner gets an email about the change, sent by a [stored job](#stored-jobs).
 - **10 codes for one address within a day,** however many emails were sent, because a guessed code here opens an existing account. That leaves a chance of about 0.4 % within a year of nonstop guessing. The right code starts the count anew. Until the day is over, no new code is sent either, because it could not work, and the answer is the same for an address without an account.
-- **Asking for a new password does not say whether an address has an account.** The answers and the work are the same, only no email is sent. The page says "if" for this reason.
+- **An account without a password** gets no code when someone asks for a new one. The email says how it signs in instead, for example with Google.
+- **Asking for a new password does not say whether an address has an account.** The answers and the work are the same, only no email is sent if there is none. The page says "if" for this reason.
 - **5 emails to one mailbox within an hour,** for signing up and for a new password together. Spellings that many providers deliver to one mailbox, such as `a.b+x@` and `ab@`, share the count. With 5 attempts for each code, a stranger has 25 guesses an hour for one address, and its owner gets 5 emails for them.
 - **Known limits.** Anyone who knows a person's address can keep them from signing in, 15 minutes at a time, from signing up, an hour at a time, or from replacing a forgotten password, a day at a time. They can also find out that too many wrong codes were entered for an address, but not whether it has an account. Sessions that are already open go on working. Someone who keeps guessing sign-up codes for one address for a year has a chance of about 20 % to open an account with it, and its owner gets 120 emails a day meanwhile. A new password is not compared with a list of common or leaked ones, which NIST asks for too. Nothing limits the total number of emails, so random addresses can use up the quota of the mail provider. Attempts are not limited per sender, because the address of the sender can be trusted only when the proxy of the server is known, see [#119](https://github.com/pdasya/sample-hub/issues/119). At most four passwords are checked at a time in each API process, so that a flood of attempts cannot use up the memory, but it would make everyone else wait. The size of a request is not limited either; that also belongs to the proxy.
+
+### Signing in with another service
+
+Google works today, and ORCID follows with [#203](https://github.com/pdasya/sample-hub/issues/203). Both use OpenID Connect, so they share the code and the rules.
+
+- **An account there is recognised by its permanent identifier** (`sub`), never by its email address, which can change and be given to someone else. Later changes of the address there change nothing here.
+- **The first time creates an account,** with the name and the address from the service and a personal workspace. It needs no password.
+- **If the address already has an account, nothing is linked by itself.** The person first enters the password of that account, and then both ways open it. So nobody gets into an account by controlling only one of the two.
+- **An address counts as confirmed only if Google runs the mailbox:** Gmail, or Google Workspace, as [Google describes](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token). Google checked any other address once, and it can belong to someone else by now. It gets a code by email, with the rules of signing up. Whether it has an account is said only after the right code.
+- **The browser goes to the service and comes back to the web app** at `/sign-in/google` with a code. The web app passes it to the API, which exchanges it for an ID token with the client secret.
+- **The way back, for example to an invitation,** waits in the session storage of the tab, because the history entry does not come back from another site.
+- **An answer works once, and only in the browser that asked for it.** That browser keeps a random token in a cookie like the one of the session. `state`, `nonce` and the PKCE verifier are derived from it, and the database keeps only its SHA-256. Otherwise a link from a stranger could sign a person in to the account of the stranger.
+- **The signature of the ID token is not checked,** because the API gets the token from the service itself over HTTPS. [OpenID Connect](https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation) allows this. Issuer, audience, expiry and nonce are checked. A token that comes from a browser must never be accepted this way.
+- **`urllib` of the standard library, in a thread,** sends the one request that is needed, so there is no dependency for it.
+- **Without its settings a service does not exist:** the API refuses it and the web app shows no button.
+- **Known limits.** There is no page to link or unlink a service later. An account whose only way in is a Google account that no longer exists cannot be opened by its owner. Nothing limits how many sign-ins are started; each one is a small row that is deleted after a day.
 
 ### Workspaces
 

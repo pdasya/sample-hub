@@ -18,6 +18,20 @@ def code_email(to: str, code: str, *, valid_minutes: int) -> Email:
     )
 
 
+def no_password_email(to: str, ways: str) -> Email:
+    """`ways` says how the account signs in, such as "Google"."""
+    return Email(
+        to=to,
+        subject="Your Sample Hub account has no password",
+        heading="Your account has no password",
+        body=(
+            "Someone asked for a new password for your Sample Hub account. It has no password: it "
+            f"signs in with {ways}. If it was you, choose that on the sign-in page.",
+            "If it was not you, ignore this email. Your account has not changed.",
+        ),
+    )
+
+
 def password_changed_email(to: str) -> Email:
     return Email(
         to=to,

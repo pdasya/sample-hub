@@ -21,14 +21,15 @@ def code_email(to: str, code: str, *, valid_minutes: int) -> Email:
     )
 
 
-def account_exists_email(to: str) -> Email:
+def account_exists_email(to: str, ways: str) -> Email:
+    """`ways` says how the account signs in, such as "your password"."""
     return Email(
         to=to,
         subject="You already have a Sample Hub account",
         heading="You already have an account",
         body=(
             "Someone tried to sign up to Sample Hub with this email address, but it already has "
-            "an account. If it was you, sign in with your password instead.",
+            f"an account. If it was you, sign in with {ways} instead.",
             "If it was not you, ignore this email. Your account has not changed.",
         ),
     )

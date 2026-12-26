@@ -18,6 +18,8 @@ export enum ApiErrorCode {
   WrongAccount = "wrong_account",
   InvitationEnded = "invitation_ended",
   TooManyInvitations = "too_many_invitations",
+  ExternalSignInEnded = "external_sign_in_ended",
+  ProviderFailed = "provider_failed",
   ValidationError = "validation_error",
   HttpError = "http_error",
   InternalError = "internal_error",

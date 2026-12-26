@@ -1,3 +1,4 @@
+import re
 from collections.abc import Awaitable, Callable
 from datetime import timedelta
 from typing import Any
@@ -20,7 +21,13 @@ from sample_hub_api.shared.db.accounts import (
 from sample_hub_api.shared.db.events import Event
 from sample_hub_api.shared.http.sign_in import SessionCookie
 from tests.conftest import Outbox, RunJobs
-from tests.factories import PASSWORD, another_code, make_account, make_account_with_password
+from tests.factories import (
+    PASSWORD,
+    another_code,
+    make_account,
+    make_account_with_password,
+    make_external_account,
+)
 
 COOKIE = SessionCookie(is_secure=True).name
 EMAIL = "Invented.Person@example.com"
@@ -130,12 +137,13 @@ async def test_answers_do_not_tell_whether_the_address_has_an_account(
 ) -> None:
     await make_account_with_password(session, email=EMAIL)
     without_password = await make_account(session)
+    await make_external_account(session, without_password)
 
     known = await start()
     code = outbox.last_code()
     others = [await start("nobody@example.com"), await start(without_password.email)]
 
-    assert len(outbox.emails) == 1
+    assert [email.to for email in outbox.emails] == [EMAIL, without_password.email]
     known_guess = await finish(client, known, another_code(code))
     for other in others:
         assert (other.status_code, other.json().keys()) == (202, known.json().keys())
@@ -343,3 +351,18 @@ async def test_malformed_request_sends_nothing(
 ) -> None:
     assert (await client.post("/api/password-resets", json=body)).status_code == 422
     assert await number_of(session, PasswordReset) == 0
+
+
+async def test_account_without_a_password_is_told_how_it_signs_in(
+    client: AsyncClient, session: AsyncSession, outbox: Outbox
+) -> None:
+    account = await make_account(session, email="Person@example.com")
+    await make_external_account(session, account)
+
+    response = await client.post("/api/password-resets", json={"email": "person@example.com"})
+
+    assert response.status_code == 202
+    (email,) = outbox.emails
+    assert email.to == "Person@example.com"
+    assert "signs in with Google" in email.as_text()
+    assert not re.search(r"\d{6}", email.subject + email.as_text())

@@ -36,9 +36,10 @@ async def start_password_reset(
     session: DatabaseSession,
     mailer: RequestMailer,
 ) -> PasswordResetStarted:
-    """Sends an email with a code of 6 digits, if the address has an account with a password.
+    """Sends an email with a code of 6 digits, if the address has an account.
 
-    The answer is the same if it has none; then no email is sent. A new code is one more request
+    An account without a password gets an email that says how it signs in. The answer is the same
+    if there is no account; then no email is sent. A new code is one more request
     here. After 5 emails to one address within an hour, the ones of signing up included: 429 with
     `too_many_attempts`. After 10 wrong codes for one address within a day no code works for it, so
     none is sent: 429 with `too_many_codes`, also without an account.

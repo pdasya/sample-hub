@@ -11,10 +11,10 @@ from datetime import timedelta
 from uuid import UUID
 
 from sqlalchemy import delete, func, select, update
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sample_hub_api.domains.sign_up.emails import account_exists_email, code_email
+from sample_hub_api.shared.auth.accounts import create_account, find_sign_in_ways
 from sample_hub_api.shared.auth.attempts import EMAIL_LIMIT, count_email, delete_attempts
 from sample_hub_api.shared.auth.codes import (
     CODE_LIFETIME,
@@ -27,9 +27,7 @@ from sample_hub_api.shared.auth.codes import (
 from sample_hub_api.shared.auth.passwords import check_password, hash_in_thread
 from sample_hub_api.shared.auth.sessions import end_session, start_session
 from sample_hub_api.shared.db.accounts import Account, AccountPassword, SignUp
-from sample_hub_api.shared.db.workspaces import Workspace
 from sample_hub_api.shared.email.content import Email
-from sample_hub_api.shared.events import Change, record_event
 
 # So long a new code can be requested without filling in the form again.
 SIGN_UP_LIFETIME = timedelta(days=1)
@@ -127,7 +125,12 @@ async def confirm_sign_up(
     )
     if sign_up is None:
         raise CodeExpiredError
-    account = await _create_account(session, sign_up)
+    account = await create_account(
+        session,
+        name=sign_up.name,
+        email=sign_up.email,
+        way=AccountPassword(password_hash=sign_up.password_hash),
+    )
     if account is None:
         # The address has an account: the code was guessed, or sent before the account existed. Not
         # committed, so the sign-up stays and the answers go on as for any wrong code.
@@ -139,47 +142,8 @@ async def confirm_sign_up(
     return account, token
 
 
-async def _create_account(session: AsyncSession, sign_up: SignUp) -> Account | None:
-    """Creates it with its personal workspace. None if the address already has an account."""
-    account: Account | None = await session.scalar(
-        insert(Account)
-        .values(name=sign_up.name, email=sign_up.email)
-        .on_conflict_do_nothing()
-        .returning(Account)
-    )
-    if account is None:
-        return None
-    password = AccountPassword(account_id=account.id, password_hash=sign_up.password_hash)
-    workspace = Workspace(personal_account_id=account.id)
-    session.add_all([password, workspace])
-    await session.flush()
-    record_event(
-        session,
-        actor_id=account.id,
-        action="account.created",
-        changes=[
-            Change(
-                kind="account",
-                id=account.id,
-                old=None,
-                new={"name": account.name, "email": account.email},
-            ),
-            Change(kind="account_password", id=password.id, old={}, new={}),
-            Change(
-                kind="workspace",
-                id=workspace.id,
-                old=None,
-                new={"personal_account_id": account.id},
-            ),
-        ],
-    )
-    return account
-
-
 async def _choose_email(session: AsyncSession, email: str, code: str) -> Email:
-    has_account = await session.scalar(
-        select(Account.id).where(func.lower(Account.email) == email.lower())
-    )
-    if has_account:
-        return account_exists_email(email)
+    ways = await find_sign_in_ways(session, email)
+    if ways:
+        return account_exists_email(email, ways.as_text())
     return code_email(email, code, valid_minutes=CODE_LIFETIME_MINUTES)

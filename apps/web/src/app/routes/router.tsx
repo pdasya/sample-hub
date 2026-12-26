@@ -1,5 +1,6 @@
 import { createBrowserRouter } from "react-router";
 
+import { AnswerPage, FinishPage } from "@pages/external-sign-in";
 import { InvitationPage } from "@pages/invitation";
 import { MembersPage } from "@pages/members";
 import { NotBuiltPage } from "@pages/not-built";
@@ -29,6 +30,16 @@ const pageError = (
 export const router = createBrowserRouter([
   { path: PATHS.signIn, element: <SignInPage />, errorElement: pageError },
   { path: PATHS.signUp, element: <SignUpPage />, errorElement: pageError },
+  {
+    path: PATHS.finishExternalSignIn,
+    element: <FinishPage />,
+    errorElement: pageError,
+  },
+  {
+    path: PATHS.externalAnswer,
+    element: <AnswerPage />,
+    errorElement: pageError,
+  },
   {
     path: PATHS.resetPassword,
     element: <PasswordResetPage />,

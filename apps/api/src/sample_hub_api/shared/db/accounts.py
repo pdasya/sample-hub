@@ -1,10 +1,11 @@
 """Accounts, the ways of signing in to them, sessions, signing up, and resetting a password.
 
-An account knows nothing about how its person signs in. Each way of signing in has a table of its
-own that points at the account, so another way, such as a university sign-in, is one more table.
+An account knows nothing about how its person signs in. The password is in one table that points at
+the account, and the accounts at other services, such as Google, are in another.
 """
 
 from datetime import datetime
+from enum import StrEnum
 from uuid import UUID
 
 from sqlalchemy import (
@@ -73,6 +74,88 @@ class AccountPassword(TimestampMixin, Base):
 
     account_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"))
     password_hash: Mapped[str] = mapped_column(Argon2idHash)
+
+
+class Provider(StrEnum):
+    """A service that people can sign in with instead of a password."""
+
+    GOOGLE = "google"
+
+    @property
+    def label(self) -> str:
+        """As the service writes its own name."""
+        return _PROVIDER_LABELS[self]
+
+
+_PROVIDER_LABELS = {Provider.GOOGLE: "Google"}
+_PROVIDER_CHECK = f"provider IN ({', '.join(f"'{provider}'" for provider in Provider)})"
+_SUBJECT_CHECK = "char_length(subject) BETWEEN 1 AND 255"
+
+
+class ExternalAccount(Base):
+    """An account at another service that signs in to an account here.
+
+    One person can have several, but each opens only one account.
+    """
+
+    __tablename__ = "external_accounts"
+    __table_args__ = (
+        UniqueConstraint("provider", "subject"),
+        CheckConstraint(_PROVIDER_CHECK, name="provider"),
+        CheckConstraint(_SUBJECT_CHECK, name="subject"),
+        Index(None, "account_id"),
+    )
+
+    account_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"))
+    provider: Mapped[str]
+    # The permanent identifier at the service (`sub`). Never the email address, which can change
+    # and be given to someone else.
+    subject: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class ExternalSignIn(Base):
+    """One browser on its way through signing in at another service.
+
+    The identity is empty until the service has answered. The row is deleted when the person is
+    signed in, so it is kept longer only if the address still has to be confirmed, or belongs to an
+    account that the person has to sign in to first.
+    """
+
+    __tablename__ = "external_sign_ins"
+    __table_args__ = (
+        UniqueConstraint("token_hash"),
+        CheckConstraint("octet_length(token_hash) = 32", name="token_hash"),
+        CheckConstraint(_PROVIDER_CHECK, name="provider"),
+        CheckConstraint(
+            "num_nulls(subject, name, email) = 3"
+            " OR (num_nulls(subject, name, email) = 0 AND is_answered)",
+            name="identity",
+        ),
+        CheckConstraint("email IS NOT NULL OR NOT is_email_confirmed", name="is_email_confirmed"),
+        CheckConstraint(_SUBJECT_CHECK, name="subject"),
+        CheckConstraint(NAME_CHECK, name="name"),
+        CheckConstraint(EMAIL_CHECK, name="email"),
+        CheckConstraint("starts_with(code_hash, '$argon2id$')", name="code_hash"),
+        CheckConstraint("code_attempts >= 0", name="code_attempts"),
+        CheckConstraint("num_nulls(code_hash, code_expires_at) <> 1", name="code"),
+    )
+
+    # SHA-256 of the token in the cookie of this browser. What is sent to the service is derived
+    # from the token too, so a copy of the database continues nobody's sign-in.
+    token_hash: Mapped[bytes]
+    provider: Mapped[str]
+    # Set before the answer is checked, so that it counts once.
+    is_answered: Mapped[bool] = mapped_column(server_default=text("false"))
+    subject: Mapped[str | None]
+    name: Mapped[str | None]
+    email: Mapped[str | None]
+    is_email_confirmed: Mapped[bool] = mapped_column(server_default=text("false"))
+    # Only for an address that the service does not vouch for.
+    code_hash: Mapped[str | None] = mapped_column(Argon2idHash)
+    code_attempts: Mapped[int] = mapped_column(server_default=text("0"))
+    code_expires_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
 class AccountSession(Base):

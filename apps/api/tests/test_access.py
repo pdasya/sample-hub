@@ -17,6 +17,13 @@ PUBLIC = {
     ("GET", "/docs/oauth2-redirect"),
     ("GET", "/api/openapi.json"),
     ("GET", "/api/ready"),
+    # The cookie of the browser says which sign-in it is.
+    ("GET", "/api/external-sign-in/providers"),
+    ("POST", "/api/external-sign-in"),
+    ("POST", "/api/external-sign-in/answer"),
+    ("POST", "/api/external-sign-in/code"),
+    ("POST", "/api/external-sign-in/confirmation"),
+    ("POST", "/api/external-sign-in/link"),
     ("POST", "/api/session"),
     ("POST", "/api/password-resets"),
     ("POST", "/api/password-resets/{reset_id}/password"),

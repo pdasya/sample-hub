@@ -33,6 +33,16 @@ async def start_session(session: AsyncSession, account_id: UUID) -> str:
     return token
 
 
+async def replace_session(
+    session: AsyncSession, account_id: UUID, *, previous_token: str | None
+) -> str:
+    """Signs this browser in, whoever was signed in before. Returns the token for it."""
+    await delete_expired_sessions(session)
+    if previous_token:
+        await end_session(session, previous_token)
+    return await start_session(session, account_id)
+
+
 async def find_signed_in_account(session: AsyncSession, token: str) -> Account | None:
     account: Account | None = await session.scalar(
         select(Account)

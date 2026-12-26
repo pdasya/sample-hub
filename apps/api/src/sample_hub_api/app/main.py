@@ -7,12 +7,18 @@ from fastapi import FastAPI
 from fastapi.routing import APIRoute
 
 from sample_hub_api.app.settings import Settings, open_configured_mailer
+from sample_hub_api.domains.external_sign_in.providers import (
+    ProviderClient,
+    google_client,
+)
+from sample_hub_api.domains.external_sign_in.router import router as external_sign_in_router
 from sample_hub_api.domains.health.router import router as health_router
 from sample_hub_api.domains.invitations.router import router as invitations_router
 from sample_hub_api.domains.password_reset.router import router as password_reset_router
 from sample_hub_api.domains.sign_in.router import router as sign_in_router
 from sample_hub_api.domains.sign_up.router import router as sign_up_router
 from sample_hub_api.domains.workspaces.router import router as workspaces_router
+from sample_hub_api.shared.db.accounts import Provider
 from sample_hub_api.shared.db.engine import create_sessionmaker, open_engine
 from sample_hub_api.shared.errors import ERROR_RESPONSES, add_error_handlers
 from sample_hub_api.shared.files.store import open_file_store
@@ -20,6 +26,16 @@ from sample_hub_api.shared.http.sign_in import SessionCookie
 
 OPENAPI_PATH = "/api/openapi.json"
 DOCS_PATH = "/api/docs"
+
+
+def _configured_providers(settings: Settings) -> dict[Provider, ProviderClient]:
+    web_url = str(settings.web_url).rstrip("/")
+    providers = {}
+    if settings.google_client_id and settings.google_client_secret:
+        providers[Provider.GOOGLE] = google_client(
+            settings.google_client_id, settings.google_client_secret, web_url=web_url
+        )
+    return providers
 
 
 @asynccontextmanager
@@ -42,6 +58,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.session_cookie = SessionCookie(is_secure=settings.session_cookie_secure)
         app.state.file_store = file_store
         app.state.mailer = mailer
+        app.state.sign_in_providers = _configured_providers(settings)
         yield
 
 
@@ -65,6 +82,7 @@ def create_app() -> FastAPI:
     app.include_router(health_router, prefix="/api")
     app.include_router(sign_in_router, prefix="/api")
     app.include_router(sign_up_router, prefix="/api")
+    app.include_router(external_sign_in_router, prefix="/api")
     app.include_router(password_reset_router, prefix="/api")
     app.include_router(workspaces_router, prefix="/api")
     app.include_router(invitations_router, prefix="/api")

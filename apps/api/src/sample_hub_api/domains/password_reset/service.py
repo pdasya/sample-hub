@@ -1,7 +1,7 @@
 """Resetting a forgotten password.
 
-An address without an account, or whose account has no password, goes through the same steps, with
-the same answers and the same work. It only gets no email.
+An address without an account goes through the same steps, with the same answers and the same work.
+It only gets no email. An account without a password gets one that says how it signs in.
 
 Requests write no events: the address may belong to a stranger. The changed password writes one.
 """
@@ -13,8 +13,9 @@ from uuid import UUID
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from sample_hub_api.domains.password_reset.emails import code_email
+from sample_hub_api.domains.password_reset.emails import code_email, no_password_email
 from sample_hub_api.domains.password_reset.worker import send_changed_notice
+from sample_hub_api.shared.auth.accounts import find_sign_in_ways
 from sample_hub_api.shared.auth.attempts import (
     EMAIL_LIMIT,
     SIGN_IN_LIMIT,
@@ -69,16 +70,13 @@ async def start_password_reset(session: AsyncSession, email: str) -> tuple[UUID,
         email=email, code_hash=code_hash, code_expires_at=func.now() + CODE_LIFETIME
     )
     session.add(reset)
-    # Not the address as it was typed: a mailbox can depend on the letter case.
-    account_email = await session.scalar(
-        select(Account.email)
-        .join(AccountPassword, AccountPassword.account_id == Account.id)
-        .where(func.lower(Account.email) == email.lower())
-    )
+    ways = await find_sign_in_ways(session, email)
     await session.commit()
-    if account_email is None:
+    if ways is None:
         return reset.id, None
-    return reset.id, code_email(account_email, code, valid_minutes=CODE_LIFETIME_MINUTES)
+    if not ways.has_password:
+        return reset.id, no_password_email(ways.email, ways.as_text())
+    return reset.id, code_email(ways.email, code, valid_minutes=CODE_LIFETIME_MINUTES)
 
 
 async def finish_password_reset(

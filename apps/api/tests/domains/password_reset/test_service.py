@@ -9,6 +9,7 @@ from sqlalchemy.pool import NullPool
 
 from sample_hub_api.domains.password_reset import service
 from sample_hub_api.domains.sign_in import service as sign_in_service
+from sample_hub_api.shared.auth import credentials, sessions
 from sample_hub_api.shared.auth.codes import MAX_CODE_ATTEMPTS, CodeExpiredError, WrongCodeError
 from sample_hub_api.shared.auth.sessions import start_session
 from sample_hub_api.shared.db.accounts import (
@@ -89,9 +90,9 @@ async def test_password_that_was_replaced_during_the_check_does_not_sign_in(
         await session.execute(update(AccountPassword).values(password_hash="$argon2id$invented"))
         return True
 
-    monkeypatch.setattr(sign_in_service, "check_password", accept_late)
+    monkeypatch.setattr(credentials, "check_password", accept_late)
 
-    with pytest.raises(sign_in_service.WrongCredentialsError):
+    with pytest.raises(credentials.WrongCredentialsError):
         await sign_in_service.sign_in(session, account.email, PASSWORD, previous_token=None)
     assert await session.scalar(select(func.count()).select_from(AccountSession)) == 0
 
@@ -107,7 +108,7 @@ async def test_change_waits_for_a_sign_in_with_the_old_password_and_ends_its_ses
         await may_finish.wait()
         return await start_session(session, account_id)
 
-    monkeypatch.setattr(sign_in_service, "start_session", start_late)
+    monkeypatch.setattr(sessions, "start_session", start_late)
     monkeypatch.setattr(service, "new_code", lambda: "482913")
 
     async def sign_in(email: str) -> None:

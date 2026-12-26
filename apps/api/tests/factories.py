@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from sample_hub_api.shared.access.roles import Role
 from sample_hub_api.shared.auth.passwords import hash_password
-from sample_hub_api.shared.db.accounts import Account, AccountPassword
+from sample_hub_api.shared.db.accounts import Account, AccountPassword, ExternalAccount, Provider
 from sample_hub_api.shared.db.workspaces import (
     INVITATION_LIFETIME,
     Invitation,
@@ -41,6 +41,16 @@ async def make_account_with_password(session: AsyncSession, **values: Any) -> Ac
     session.add(AccountPassword(account_id=account.id, password_hash=hash_password(PASSWORD)))
     await session.flush()
     return account
+
+
+async def make_external_account(
+    session: AsyncSession, account: Account, **values: Any
+) -> ExternalAccount:
+    defaults = {"provider": Provider.GOOGLE, "subject": f"invented-{next(_numbers)}"}
+    external = ExternalAccount(account_id=account.id, **{**defaults, **values})
+    session.add(external)
+    await session.flush()
+    return external
 
 
 async def make_personal_workspace(session: AsyncSession, account: Account) -> Workspace:

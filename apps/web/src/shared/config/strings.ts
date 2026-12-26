@@ -30,6 +30,10 @@ export const SHARED_STRINGS = localized({
     },
     emailCode: {
       label: "Code from the email",
+      sentTo: "We sent a 6-digit code to",
+      submit: "Confirm and open Sample Hub",
+      submitting: "Confirming…",
+      newCodeSent: "We sent a new code. The old one no longer works.",
       incomplete: "Enter all 6 digits.",
       wrong: "This code is wrong. Check the email and try again.",
       expired: "This code no longer works. Send a new one.",

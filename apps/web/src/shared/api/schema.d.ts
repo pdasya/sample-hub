@@ -125,6 +125,140 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/external-sign-in/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Sign In Providers
+         * @description The services to offer a button for.
+         */
+        get: operations["list_sign_in_providers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/external-sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start External Sign In
+         * @description Starts a sign-in in this browser and says where it continues.
+         *
+         *     A service that this installation is not connected to: 404 with `not_found`.
+         */
+        post: operations["start_external_sign_in"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/external-sign-in/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer External Sign In
+         * @description Takes what the service sent back. `step` says what comes next.
+         *
+         *     A known person is signed in, and a new one gets an account. An answer works once and only in the
+         *     browser that asked for it: otherwise 410 with `external_sign_in_ended`. If the service does not
+         *     confirm who the person is: 502 with `provider_failed`. After 5 emails to one address within an
+         *     hour: 429 with `too_many_attempts`.
+         */
+        post: operations["answer_external_sign_in"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/external-sign-in/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send New External Sign In Code
+         * @description Sends a new code, and the old one stops working.
+         *
+         *     A sign-in is kept for a day. After that, or once its address is confirmed: 410 with
+         *     `external_sign_in_ended`. The limit on emails is the one of signing up.
+         */
+        post: operations["send_new_external_sign_in_code"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/external-sign-in/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm External Sign In
+         * @description Confirms the address, and creates the account if the address has none.
+         *
+         *     The rules for the code are the ones of signing up.
+         */
+        post: operations["confirm_external_sign_in"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/external-sign-in/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link External Account
+         * @description Links the other service to the account that has the address, and signs in to it.
+         *
+         *     The password is checked as when signing in, with the same answers and the same limit.
+         */
+        post: operations["link_external_account"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/password-resets": {
         parameters: {
             query?: never;
@@ -136,9 +270,10 @@ export interface paths {
         put?: never;
         /**
          * Start Password Reset
-         * @description Sends an email with a code of 6 digits, if the address has an account with a password.
+         * @description Sends an email with a code of 6 digits, if the address has an account.
          *
-         *     The answer is the same if it has none; then no email is sent. A new code is one more request
+         *     An account without a password gets an email that says how it signs in. The answer is the same
+         *     if there is no account; then no email is sent. A new code is one more request
          *     here. After 5 emails to one address within an hour, the ones of signing up included: 429 with
          *     `too_many_attempts`. After 10 wrong codes for one address within a day no code works for it, so
          *     none is sent: 429 with `too_many_codes`, also without an account.
@@ -404,6 +539,19 @@ export interface components {
             email: string;
         };
         /**
+         * EnterCodeStep
+         * @description A code was sent to `email`, because the service does not vouch for this address.
+         */
+        EnterCodeStep: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            step: "enter_code";
+            /** Email */
+            email: string;
+        };
+        /**
          * ErrorDetail
          * @description One problem in a request. `location` is the path to it, such as `["body", "label"]`.
          */
@@ -437,6 +585,10 @@ export interface components {
          *     - `invitation_ended`: it was answered, revoked, replaced by a newer one, or has expired.
          *     - `too_many_invitations`: this person has invited too many people for now. `Retry-After` as
          *       above.
+         *     - `external_sign_in_ended`: signing in with another service cannot go on: it was finished, is
+         *       too old, or belongs to another browser. The person starts again.
+         *     - `provider_failed`: the other service, such as Google, did not confirm who the person is, or
+         *       did not answer.
          *     - `validation_error`: `details` lists what is wrong in the request.
          */
         ErrorResponse: {
@@ -444,11 +596,50 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "not_signed_in" | "wrong_credentials" | "too_many_attempts" | "too_many_codes" | "wrong_code" | "code_expired" | "forbidden" | "not_found" | "edit_conflict" | "last_owner" | "already_member" | "wrong_account" | "invitation_ended" | "too_many_invitations" | "validation_error" | "http_error" | "internal_error";
+            code: "not_signed_in" | "wrong_credentials" | "too_many_attempts" | "too_many_codes" | "wrong_code" | "code_expired" | "forbidden" | "not_found" | "edit_conflict" | "last_owner" | "already_member" | "wrong_account" | "invitation_ended" | "too_many_invitations" | "external_sign_in_ended" | "provider_failed" | "validation_error" | "http_error" | "internal_error";
             /** Message */
             message: string;
             /** Details */
             details: components["schemas"]["ErrorDetail"][];
+        };
+        /**
+         * ExternalAccountLink
+         * @description The password of the account that already has the address.
+         */
+        ExternalAccountLink: {
+            /**
+             * Password
+             * Format: password
+             */
+            password: string;
+        };
+        /**
+         * ExternalSignInAnswer
+         * @description What the other service added to the address of the web app.
+         */
+        ExternalSignInAnswer: {
+            provider: components["schemas"]["Provider"];
+            /** Code */
+            code: string;
+            /** State */
+            state: string;
+        };
+        /** ExternalSignInCode */
+        ExternalSignInCode: {
+            /** Code */
+            code: string;
+        };
+        /** ExternalSignInRequest */
+        ExternalSignInRequest: {
+            provider: components["schemas"]["Provider"];
+        };
+        /**
+         * ExternalSignInStarted
+         * @description The browser goes to `authorization_url`, a page of the other service.
+         */
+        ExternalSignInStarted: {
+            /** Authorization Url */
+            authorization_url: string;
         };
         /** InvitationAnswer */
         InvitationAnswer: {
@@ -495,6 +686,23 @@ export interface components {
              */
             state: "open" | "expired" | "accepted" | "declined" | "revoked" | "replaced";
             details: components["schemas"]["InvitationDetails"] | null;
+        };
+        /**
+         * LinkAccountStep
+         * @description `email` already has an account, which first has to be signed in to.
+         *
+         *     `has_password` is false if that account signs in only with another service.
+         */
+        LinkAccountStep: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            step: "link_account";
+            /** Email */
+            email: string;
+            /** Has Password */
+            has_password: boolean;
         };
         /** NewInvitation */
         NewInvitation: {
@@ -563,6 +771,12 @@ export interface components {
              */
             id: string;
         };
+        /**
+         * Provider
+         * @description A service that people can sign in with instead of a password.
+         * @enum {string}
+         */
+        Provider: "google";
         /** Readiness */
         Readiness: {
             /**
@@ -600,6 +814,14 @@ export interface components {
             /** Version */
             version: number;
         };
+        /**
+         * SignInProviders
+         * @description The services that this installation is connected to.
+         */
+        SignInProviders: {
+            /** Providers */
+            providers: components["schemas"]["Provider"][];
+        };
         /** SignUpCode */
         SignUpCode: {
             /** Code */
@@ -632,6 +854,18 @@ export interface components {
              * Format: uuid
              */
             id: string;
+        };
+        /**
+         * SignedInStep
+         * @description Done. The answer also sets the cookie of the session.
+         */
+        SignedInStep: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            step: "signed_in";
+            account: components["schemas"]["CurrentAccount"];
         };
         /** WorkspaceMemberSummary */
         WorkspaceMemberSummary: {
@@ -910,6 +1144,194 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CurrentAccount"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_sign_in_providers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInProviders"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    start_external_sign_in: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExternalSignInRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalSignInStarted"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    answer_external_sign_in: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExternalSignInAnswer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedInStep"] | components["schemas"]["EnterCodeStep"] | components["schemas"]["LinkAccountStep"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    send_new_external_sign_in_code: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    confirm_external_sign_in: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExternalSignInCode"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedInStep"] | components["schemas"]["EnterCodeStep"] | components["schemas"]["LinkAccountStep"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    link_external_account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExternalAccountLink"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedInStep"];
                 };
             };
             /** @description Any error */

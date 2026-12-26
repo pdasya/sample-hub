@@ -15,12 +15,8 @@ export const SIGN_UP_STRINGS = localized({
     signIn: "Sign in",
     confirm: {
       title: "Confirm your email",
-      sentTo: "We sent a 6-digit code to",
       explanation:
         "It works for 15 minutes. Your account is created when you enter it.",
-      submit: "Confirm and open Sample Hub",
-      submitting: "Confirming…",
-      newCodeSent: "We sent a new code. The old one no longer works.",
     },
     failed: {
       signUpGone: {
