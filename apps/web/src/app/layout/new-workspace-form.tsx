@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type SubmitEvent, useRef, useState } from "react";
 
 import { ApiError, ApiErrorCode, apiRequest, type Schema } from "@shared/api";
+import { useUnsavedInput } from "@shared/lib/unsaved-input";
 import { Button } from "@shared/ui/button";
 import { ChangeFailedAlert } from "@shared/ui/change-failed-alert";
 import { DialogClose, DialogFooter } from "@shared/ui/dialog";
@@ -12,8 +13,11 @@ import { workspacesQuery } from "./open-workspace";
 
 const STRINGS = APP_STRINGS.newSpace;
 
+const hasCode = (error: Error | null, code: ApiErrorCode) =>
+  error instanceof ApiError && error.code === code;
+
 const isNameRefused = (error: Error | null) =>
-  error instanceof ApiError && error.code === ApiErrorCode.ValidationError;
+  hasCode(error, ApiErrorCode.ValidationError);
 
 export const NewWorkspaceForm = ({
   onCreated,
@@ -23,6 +27,8 @@ export const NewWorkspaceForm = ({
   const queryClient = useQueryClient();
   const name = useRef<HTMLInputElement>(null);
   const [isMissing, setIsMissing] = useState(false);
+  const [isTyped, setIsTyped] = useState(false);
+  useUnsavedInput(isTyped);
 
   const create = useMutation({
     mutationFn: (body: Schema<"WorkspaceName">) =>
@@ -33,10 +39,13 @@ export const NewWorkspaceForm = ({
       }
     },
     // Also after a failure: the workspace may have been saved although the answer was lost.
-    onSettled: () => {
-      void queryClient.invalidateQueries({
-        queryKey: workspacesQuery.queryKey,
-      });
+    // Not without a session: loading would cover the message that says so.
+    onSettled: (_, error) => {
+      if (!hasCode(error, ApiErrorCode.NotSignedIn)) {
+        void queryClient.invalidateQueries({
+          queryKey: workspacesQuery.queryKey,
+        });
+      }
     },
   });
 
@@ -99,6 +108,9 @@ export const NewWorkspaceForm = ({
         name="workspace-name"
         autoComplete="off"
         placeholder={STRINGS.namePlaceholder}
+        onChange={({ target }) => {
+          setIsTyped(target.value.trim() !== "");
+        }}
       />
       <DialogFooter>
         <DialogClose asChild>

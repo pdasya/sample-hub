@@ -5,6 +5,7 @@ import { useNavigate } from "react-router";
 
 import { apiRequest, sessionQuery } from "@shared/api";
 import { PATHS } from "@shared/config";
+import { giveUpUnsavedInput } from "@shared/lib/unsaved-input";
 import { Button } from "@shared/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@shared/ui/tooltip";
 
@@ -25,6 +26,7 @@ export const SignedInPerson = () => {
   const signOut = useMutation({
     mutationFn: () => apiRequest("delete", "/api/session"),
     onSuccess: async () => {
+      giveUpUnsavedInput();
       // The next person at this browser must not see what was loaded for this one.
       queryClient.clear();
       // Checked before leaving, so that the sign-in screen does not start with an empty page.

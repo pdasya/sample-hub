@@ -3,6 +3,7 @@ import { type SubmitEvent, useId, useRef, useState } from "react";
 import { ApiErrorCode, type Schema } from "@shared/api";
 import { SHARED_STRINGS } from "@shared/config";
 import { looksLikeEmail } from "@shared/lib/email";
+import { useUnsavedInput } from "@shared/lib/unsaved-input";
 import { Button } from "@shared/ui/button";
 import { DialogClose, DialogFooter } from "@shared/ui/dialog";
 import { Field } from "@shared/ui/field";
@@ -17,6 +18,8 @@ import { RoleIcon } from "./role-icon";
 const STRINGS = MEMBERS_STRINGS.invite;
 
 type Role = Schema<"Role">;
+
+const DEFAULT_ROLE: Role = "viewer";
 
 const RoleChoice = ({
   role,
@@ -78,7 +81,9 @@ export const InviteForm = ({
 }) => {
   const email = useRef<HTMLInputElement>(null);
   const [isInvalid, setIsInvalid] = useState(false);
-  const [role, setRole] = useState<Role>("viewer");
+  const [role, setRole] = useState<Role>(DEFAULT_ROLE);
+  const [isTyped, setIsTyped] = useState(false);
+  useUnsavedInput(isTyped || role !== DEFAULT_ROLE);
 
   const isMember = hasCode(invite.error, ApiErrorCode.AlreadyMember);
   const isRefused = hasCode(invite.error, ApiErrorCode.ValidationError);
@@ -144,6 +149,8 @@ export const InviteForm = ({
         autoComplete="off"
         placeholder={SHARED_STRINGS.emailPlaceholder}
         onChange={({ target }) => {
+          setIsTyped(target.value.trim() !== "");
+
           if (looksLikeEmail(target.value.trim())) {
             setIsInvalid(false);
           }

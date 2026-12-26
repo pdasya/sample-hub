@@ -19,7 +19,7 @@ const useRefreshAfterChange = (workspaceId: string) => {
     }
 
     // After a conflict the person loads the current version with the button of the message. Without
-    // a session, loading would lead to the sign-in screen and lose what was typed.
+    // a session, loading would cover the message or lead to the sign-in screen.
     if (
       !hasCode(error, ApiErrorCode.EditConflict) &&
       !hasCode(error, ApiErrorCode.NotSignedIn)
