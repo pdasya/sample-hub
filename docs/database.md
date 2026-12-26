@@ -286,7 +286,7 @@ erDiagram
     template_steps ||--o{ template_requirements : "is waited for by"
 ```
 
-So far the steps of a series are only written when it is created. No route uses attempts or skipped steps yet. No table holds the status of a cell in the matrix. It is worked out from the attempts and the skipped steps, in [`cells.py`](../apps/api/src/sample_hub_api/shared/progress/cells.py).
+So far the steps of a series are only written when it is created. No route uses attempts or skipped steps yet. No table holds the status of a cell in the matrix. It is worked out from the attempts and the skipped steps, in [`cells.py`](../apps/api/src/sample_hub_api/shared/progress/cells.py). Neither does one say that a step can be done now or what percentage is done: [`series.py`](../apps/api/src/sample_hub_api/shared/progress/series.py) works that out from the statuses and the plan.
 
 Steps, requirements and skipped steps have no `version` of their own. Whoever changes a step or a requirement also raises the `version` of the series, and whoever skips a step the one of the sample, as for [parameters and values](#series-and-samples).
 
