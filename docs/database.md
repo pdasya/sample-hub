@@ -286,7 +286,7 @@ erDiagram
     template_steps ||--o{ template_requirements : "is waited for by"
 ```
 
-So far the steps of a series are only written when it is created. No route uses attempts or skipped steps yet. No table holds the status of a cell in the matrix. It is worked out from the attempts, see [#39](https://github.com/pdasya/sample-hub/issues/39).
+So far the steps of a series are only written when it is created. No route uses attempts or skipped steps yet. No table holds the status of a cell in the matrix. It is worked out from the attempts and the skipped steps, in [`cells.py`](../apps/api/src/sample_hub_api/shared/progress/cells.py).
 
 Steps, requirements and skipped steps have no `version` of their own. Whoever changes a step or a requirement also raises the `version` of the series, and whoever skips a step the one of the sample, as for [parameters and values](#series-and-samples).
 
