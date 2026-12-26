@@ -96,7 +96,7 @@ Google is the only one, with OpenID Connect. ORCID is not offered, because it do
 
 ### Workspaces
 
-- **All data of samples belongs to a workspace,** and access is decided for each workspace separately. The tables of samples come later and refer to it.
+- **All data of samples belongs to a workspace,** and access is decided for each workspace separately. A series belongs to one, and its samples are always in the same one.
 - **Every account has exactly one personal workspace,** created in the same transaction as the account. The database refuses a second one. Another way of creating accounts has to create the workspace too.
 - **A personal workspace is open to its owner and to nobody else.** The column `personal_account_id` alone decides this, so no list of members can open it, and nobody can be invited into it.
 - **It cannot be deleted while the account exists.** The API has no right to delete a workspace or to change whose it is.

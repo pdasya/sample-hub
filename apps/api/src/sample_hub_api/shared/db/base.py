@@ -16,12 +16,19 @@ NAMING_CONVENTION = {
     "ck": "%(table_name)s_%(constraint_name)s_check",
 }
 
-# One line of text without spaces around it, for a column `name`.
 NAME_MAX_LENGTH = 200
-NAME_CHECK = (
-    f"char_length(name) BETWEEN 1 AND {NAME_MAX_LENGTH}"
-    " AND name !~ '^[[:space:]]|[[:space:]]$|[[:cntrl:]]'"
-)
+
+
+def one_line_check(column: str, max_length: int) -> str:
+    """The condition of a CHECK: one line of text, not empty and without spaces around it."""
+    return (
+        f"char_length({column}) BETWEEN 1 AND {max_length}"
+        f" AND {column} !~ '^[[:space:]]|[[:space:]]$|[[:cntrl:]]'"
+    )
+
+
+# For a column `name`.
+NAME_CHECK = one_line_check("name", NAME_MAX_LENGTH)
 
 
 class Base(DeclarativeBase):

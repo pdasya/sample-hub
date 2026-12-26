@@ -1,6 +1,7 @@
 """Rows for tests. The values are invented."""
 
 from collections.abc import Mapping
+from decimal import Decimal
 from itertools import count
 from typing import Any
 
@@ -10,6 +11,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sample_hub_api.shared.access.roles import Role
 from sample_hub_api.shared.auth.passwords import hash_password
 from sample_hub_api.shared.db.accounts import Account, AccountPassword, ExternalAccount, Provider
+from sample_hub_api.shared.db.samples import (
+    Sample,
+    SampleParameterValue,
+    Series,
+    SeriesParameter,
+)
 from sample_hub_api.shared.db.workspaces import (
     INVITATION_LIFETIME,
     Invitation,
@@ -94,3 +101,45 @@ async def make_invitation(
     session.add(invitation)
     await session.flush()
     return invitation
+
+
+async def make_series(
+    session: AsyncSession, workspace: Workspace, owner: Account, **values: Any
+) -> Series:
+    defaults = {"name": f"Invented Series {next(_numbers)}"}
+    series = Series(workspace_id=workspace.id, owner_id=owner.id, **{**defaults, **values})
+    session.add(series)
+    await session.flush()
+    return series
+
+
+async def make_parameter(session: AsyncSession, series: Series, **values: Any) -> SeriesParameter:
+    defaults = {"name": f"parameter {next(_numbers)}"}
+    parameter = SeriesParameter(series_id=series.id, **{**defaults, **values})
+    session.add(parameter)
+    await session.flush()
+    return parameter
+
+
+async def make_sample(
+    session: AsyncSession,
+    series: Series,
+    parameters: Mapping[SeriesParameter, Decimal] | None = None,
+    **values: Any,
+) -> Sample:
+    defaults = {
+        "workspace_id": series.workspace_id,
+        "series_id": series.id,
+        "label": f"INVENTED-{next(_numbers):03}",
+    }
+    sample = Sample(**{**defaults, **values})
+    session.add(sample)
+    await session.flush()
+    for parameter, value in (parameters or {}).items():
+        session.add(
+            SampleParameterValue(
+                sample_id=sample.id, parameter_id=parameter.id, series_id=series.id, value=value
+            )
+        )
+    await session.flush()
+    return sample
