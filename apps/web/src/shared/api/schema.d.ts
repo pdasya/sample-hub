@@ -671,6 +671,8 @@ export interface components {
          * @description `role` is the one of the person who asks. In their personal workspace they are the owner.
          *
          *     `name` is null exactly for a personal workspace: the web app names it in its language.
+         *     `can_manage` says whether this person may rename it, invite people and change its members, so
+         *     that the web app shows the buttons for it. Never for a personal workspace.
          */
         WorkspaceSummary: {
             /**
@@ -685,6 +687,8 @@ export interface components {
             /** Version */
             version: number;
             role: components["schemas"]["Role"];
+            /** Can Manage */
+            can_manage: boolean;
         };
     };
     responses: never;

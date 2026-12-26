@@ -42,6 +42,7 @@ const PERSONAL: Schema<"WorkspaceSummary"> = {
   name: null,
   version: 1,
   role: "owner",
+  can_manage: false,
 };
 const SIGN_UP_ID = "00000000-0000-0000-0000-000000000009";
 const SIGN_UP_PATH = "/api/sign-ups";
@@ -181,7 +182,9 @@ test("the form and the code from the email lead to Home, signed in", async () =>
   await sendForm({ name: ` ${VALUES.name} `, email: ` ${VALUES.email} ` });
 
   const code = await codeField();
-  expect(document.activeElement).toBe(code);
+  await waitFor(() => {
+    expect(document.activeElement).toBe(code);
+  });
   expect(screen.getByText(VALUES.email)).toBeTruthy();
   await sendCode();
 

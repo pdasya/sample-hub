@@ -36,6 +36,7 @@ const PERSONAL: Workspace = {
   name: null,
   version: 1,
   role: "owner",
+  can_manage: false,
 };
 const GROUP: Workspace = {
   id: "00000000-0000-0000-0000-0000000000a2",
@@ -43,6 +44,7 @@ const GROUP: Workspace = {
   name: "Invented Group",
   version: 1,
   role: "viewer",
+  can_manage: false,
 };
 const PERSONAL_TEXT = `${personalSpace.name} · ${personalSpace.access}`;
 const CREATED_ID = "00000000-0000-0000-0000-0000000000a3";

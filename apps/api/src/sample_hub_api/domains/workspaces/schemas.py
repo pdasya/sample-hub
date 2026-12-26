@@ -12,6 +12,8 @@ class WorkspaceSummary(ResponseModel):
     """`role` is the one of the person who asks. In their personal workspace they are the owner.
 
     `name` is null exactly for a personal workspace: the web app names it in its language.
+    `can_manage` says whether this person may rename it, invite people and change its members, so
+    that the web app shows the buttons for it. Never for a personal workspace.
     """
 
     id: UUID
@@ -19,6 +21,7 @@ class WorkspaceSummary(ResponseModel):
     name: str | None
     version: int
     role: Role
+    can_manage: bool
 
 
 class WorkspaceMemberSummary(ResponseModel):

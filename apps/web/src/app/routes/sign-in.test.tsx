@@ -46,6 +46,7 @@ const PERSONAL: Schema<"WorkspaceSummary"> = {
   name: null,
   version: 1,
   role: "owner",
+  can_manage: false,
 };
 const SCREENS = workspacePaths(PERSONAL.id);
 
@@ -267,7 +268,9 @@ test("after a wrong password the next one can be typed straight away", async () 
   await screen.findByRole("alert");
 
   const password = passwordField();
-  expect(document.activeElement).toBe(password);
+  await waitFor(() => {
+    expect(document.activeElement).toBe(password);
+  });
   expect([password.selectionStart, password.selectionEnd]).toEqual([
     0,
     PASSWORD.length,
@@ -286,7 +289,9 @@ test("the message about the last attempt goes away when the next one is not sent
   await waitFor(() => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
-  expect(document.activeElement).toBe(passwordField());
+  await waitFor(() => {
+    expect(document.activeElement).toBe(passwordField());
+  });
 });
 
 test("a lost connection is explained", async () => {
@@ -305,7 +310,9 @@ test("a wrong address or an empty password is not sent", async () => {
   await signIn("person", "");
 
   const email = await emailField();
-  expect(document.activeElement).toBe(email);
+  await waitFor(() => {
+    expect(document.activeElement).toBe(email);
+  });
   expect(email.getAttribute("aria-invalid")).toBe("true");
   expect(screen.getByText(SHARED_STRINGS.emailInvalid)).toBeTruthy();
   expect(screen.getByText(SIGN_IN_STRINGS.passwordMissing)).toBeTruthy();
@@ -396,12 +403,16 @@ test("the first check of the session leaves alone what a public page loads", asy
 test("the focus follows into the sign-in screen and into the page after it", async () => {
   await open(SCREENS.series);
   const email = await emailField();
-  expect(document.activeElement).toBe(email);
+  await waitFor(() => {
+    expect(document.activeElement).toBe(email);
+  });
 
   await signIn();
   await screen.findByRole("heading", { name: APP_STRINGS.screens.series });
 
-  expect(document.activeElement).toBe(screen.getByRole("main"));
+  await waitFor(() => {
+    expect(document.activeElement).toBe(screen.getByRole("main"));
+  });
 });
 
 test("a session that has ended leads to signing in and back", async () => {
