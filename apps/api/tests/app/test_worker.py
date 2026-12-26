@@ -132,6 +132,7 @@ async def test_job_of_a_change_that_was_not_saved_does_not_exist(committed: Asyn
         (smtplib.SMTPRecipientsRefused({EMAIL: (451, b"Try later")}), "todo"),
         (smtplib.SMTPRecipientsRefused({EMAIL: (554, b"Relay access denied")}), "todo"),
         (smtplib.SMTPRecipientsRefused({EMAIL: (550, b"5.7.1 Relay denied")}), "todo"),
+        (smtplib.SMTPRecipientsRefused({EMAIL: (550, b"5.1.8 Wrong sender")}), "todo"),
         (smtplib.SMTPRecipientsRefused({EMAIL: (550, b"5.1.1 No such mailbox")}), "failed"),
     ],
 )
