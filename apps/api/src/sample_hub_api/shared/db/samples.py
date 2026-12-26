@@ -1,4 +1,4 @@
-"""Series, their parameters and their samples.
+"""Series, their parameters, syntheses and samples.
 
 A sample belongs to one series, and through it to a workspace. Which people may see or change it is
 decided there.
@@ -30,6 +30,7 @@ STORAGE_PLACE_MAX_LENGTH = 200
 # Text from a table or a file name can hold characters that nobody sees or tells from a space or a
 # hyphen: no-break space, soft hyphen, General Punctuation, minus sign, wide space, byte order mark.
 # With them, or with é written as two characters, two labels could look the same.
+LABEL_CHECK = one_line_check("label", LABEL_MAX_LENGTH)
 LABEL_CHARACTERS_CHECK = (
     r"label IS NFC NORMALIZED AND label !~ '[\u00A0\u00AD\u2000-\u206F\u2212\u3000\uFEFF]'"
 )
@@ -82,6 +83,35 @@ class SeriesParameter(TimestampMixin, Base):
     unit: Mapped[str | None]
 
 
+class Synthesis(TimestampMixin, Base):
+    """One batch. Several samples can come from it, such as parts annealed at other temperatures."""
+
+    __tablename__ = "syntheses"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["series_id", "workspace_id"],
+            ["series.id", "series.workspace_id"],
+            ondelete="RESTRICT",
+        ),
+        # For the foreign key of the samples, which keeps them in the series of their synthesis.
+        UniqueConstraint("id", "series_id"),
+        CheckConstraint(LABEL_CHECK, name="label"),
+        CheckConstraint(LABEL_CHARACTERS_CHECK, name="label_characters"),
+        Index(None, "series_id", "workspace_id"),
+    )
+
+    # The one of the series, repeated here so that the label can be unique in it.
+    workspace_id: Mapped[UUID]
+    series_id: Mapped[UUID]
+    label: Mapped[str]
+    version: Mapped[int] = mapped_column(server_default=text("1"))
+
+    __mapper_args__ = {**Base.__mapper_args__, "version_id_col": version}
+
+
+Index("syntheses_label_key", Synthesis.workspace_id, func.lower(Synthesis.label), unique=True)
+
+
 class Sample(TimestampMixin, Base):
     """One combination of the parameters of its series. Repeating a synthesis gives another sample
     with the same values, so a combination is not unique.
@@ -94,21 +124,29 @@ class Sample(TimestampMixin, Base):
             ["series.id", "series.workspace_id"],
             ondelete="RESTRICT",
         ),
-        # For the foreign key of the values, see SeriesParameter.
+        ForeignKeyConstraint(
+            ["synthesis_id", "series_id"],
+            ["syntheses.id", "syntheses.series_id"],
+            ondelete="RESTRICT",
+        ),
+        # For the foreign keys of the values, see SeriesParameter, and of the pieces.
         UniqueConstraint("id", "series_id"),
-        CheckConstraint(one_line_check("label", LABEL_MAX_LENGTH), name="label"),
+        CheckConstraint(LABEL_CHECK, name="label"),
         CheckConstraint(LABEL_CHARACTERS_CHECK, name="label_characters"),
         CheckConstraint(one_line_check("composition", FORMULA_MAX_LENGTH), name="composition"),
         CheckConstraint(
             one_line_check("storage_place", STORAGE_PLACE_MAX_LENGTH), name="storage_place"
         ),
         Index(None, "series_id", "workspace_id"),
+        Index(None, "synthesis_id", "series_id"),
         Index(None, "responsible_id"),
     )
 
     # The one of the series, repeated here so that the label can be unique in it.
     workspace_id: Mapped[UUID]
     series_id: Mapped[UUID]
+    # Empty while it is not known which batch the sample comes from.
+    synthesis_id: Mapped[UUID | None]
     # What people call the ID of the sample and write on its container.
     label: Mapped[str]
     # The nominal one, as intended before weighing.
