@@ -422,13 +422,15 @@ erDiagram
 
 The rules behind it are in ["Event log"](architecture.md#event-log). So far there are these:
 
-- `account.created`, with the account, its password or its account at another service, and its personal workspace
+- `account.created`, with the account, its password or its account at another service, its personal workspace and the step templates copied into it
 - `external_account.linked`, when an account got another way of signing in
 - `account_password.changed`, when a forgotten password was replaced, with the accounts at other services that were disconnected
-- `workspace.created`, for a shared workspace with its owner as the first member. The migration also wrote one, for the personal workspaces of accounts that were older than workspaces
+- `workspace.created`, for a shared workspace with its owner as the first member and the step templates copied into it. The migration also wrote one, for the personal workspaces of accounts that were older than workspaces
 - `workspace.renamed`
 - `invitation.created`, `invitation.accepted`, `invitation.declined` and `invitation.revoked`. The first one also names the invitation that was replaced, and the second one the new member. They leave out the address, because an event cannot be deleted
 - `workspace_member.role_changed` and `workspace_member.removed`, both with the workspace, the account and the role, and with the invitations that were revoked for it
+- `step_template.created`, `step_template.changed` and `step_template.deleted`, with the whole list of steps if it changed. The first two also name the template that is no longer the default one
+- `step_template.copied`, for the ready templates copied into workspaces that were older than them, without the steps. Only the migration and the script for a local account write it
 - `series.created`, with its parameters, its steps and what each step waits for, and `series.changed`
 - `series_parameter.added`, `series_parameter.renamed` and `series_parameter.removed`. The last one also names each value that was removed with it and the samples that had them
 - `series.filled` and `workspace_member.added`, only from the command that adds [invented series](../README.md#invented-series) to a local database. The first one names all rows added for one synthesis, or the steps of a series

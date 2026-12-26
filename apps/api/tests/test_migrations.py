@@ -66,9 +66,13 @@ def test_local_account_has_a_personal_workspace_and_can_be_added_twice() -> None
             owners = connection.execute(OWNERS).fetchall()
             events = connection.execute(
                 "SELECT action, jsonb_path_query_array(changes, '$[*].kind') FROM events"
+                " ORDER BY id"
             ).fetchall()
     assert owners == [("person@example.com",)]
-    assert events == [("account.created", ["account", "workspace"])]
+    assert events == [
+        ("account.created", ["account", "workspace"]),
+        ("step_template.copied", ["step_template", "step_template"]),
+    ]
 
 
 def _add_parameters(connection: psycopg.Connection, units: list[str | None]) -> None:

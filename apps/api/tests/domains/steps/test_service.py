@@ -5,7 +5,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from uuid import UUID
 
 import pytest
-from sqlalchemy import URL, delete, select
+from sqlalchemy import URL, delete, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -13,6 +13,7 @@ from sample_hub_api.domains.steps import service
 from sample_hub_api.shared.access.roles import Role
 from sample_hub_api.shared.db.accounts import Account
 from sample_hub_api.shared.db.events import Event
+from sample_hub_api.shared.db.step_templates import StepTemplate
 from sample_hub_api.shared.db.steps import DoneOn, StepType
 from sample_hub_api.shared.db.workspaces import Workspace, WorkspaceMember
 from tests.factories import make_account, make_shared_workspace
@@ -86,20 +87,33 @@ async def test_only_one_of_two_simultaneous_changes_is_saved(
         assert (template.version, [step.name for step in template.steps]) == (2, [template.name])
 
 
-async def test_two_simultaneous_defaults_leave_one(
+async def test_a_default_chosen_at_the_same_moment_is_a_conflict(
     engine: AsyncEngine, ids: tuple[UUID, UUID, UUID]
 ) -> None:
     person_id, workspace_id, type_id = ids
 
-    def create(name: str) -> Callable[[AsyncSession], Awaitable[object]]:
-        return lambda session: service.create_template(
-            session, person_id, workspace_id, plan(name, type_id, is_default=True)
+    async def create_default() -> None:
+        async with AsyncSession(engine, expire_on_commit=False) as session:
+            await service.create_template(
+                session, person_id, workspace_id, plan("Second", type_id, is_default=True)
+            )
+
+    async with AsyncSession(engine, expire_on_commit=False) as first:
+        await first.execute(
+            update(StepTemplate)
+            .where(StepTemplate.workspace_id == workspace_id)
+            .values(is_default=False)
         )
+        first.add(StepTemplate(workspace_id=workspace_id, name="First", is_default=True))
+        await first.flush()
+        creation = asyncio.create_task(create_default())
+        done, _ = await asyncio.wait({creation}, timeout=0.5)
+        await first.commit()
 
-    results = await results_of(engine, create("First"), create("Second"))
-
+    assert not done  # it waited for the old default
+    with pytest.raises(service.EditConflictError):
+        await creation
     async with AsyncSession(engine) as session:
         templates = await service.list_templates(session, workspace_id)
-    # The second one is refused if it looked for the default before the first one was saved.
-    assert len(templates) == 2 + results.count("saved")
-    assert sum(template.is_default for template in templates) == 1
+    assert [template.name for template in templates if template.is_default] == ["First"]
+    assert len(templates) == 3
