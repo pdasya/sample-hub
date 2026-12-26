@@ -53,7 +53,7 @@ Decided on 2026-12-25: the API uses SQLAlchemy asynchronously (`AsyncSession`), 
 
 ### Accounts and sign-in
 
-- **Anyone can sign up, but an account alone opens no shared data.** A person joins a workspace only by invitation. Not built yet: the sign-up screen ([#194](https://github.com/pdasya/sample-hub/issues/194)), the personal workspace ([#142](https://github.com/pdasya/sample-hub/issues/142)) and invitations ([#30](https://github.com/pdasya/sample-hub/issues/30)).
+- **Anyone can sign up, but an account alone opens no shared data.** A person joins a shared workspace only by invitation. Not built yet: the sign-up screen ([#194](https://github.com/pdasya/sample-hub/issues/194)) and invitations ([#30](https://github.com/pdasya/sample-hub/issues/30)).
 - **The account is separate from the way of signing in.** `accounts` holds the person's name and email address, and `account_passwords` the hash of the password. Another way, such as a university sign-in, is one more table that points at the account, so no account has to be moved or changed.
 - **An email address is unique regardless of letter case**, through a unique index on `lower(email)`. It is stored as typed, and only visible ASCII characters are accepted, so that invisible characters or lookalikes from other alphabets cannot make a second address that looks the same.
 - **Passwords:** Argon2id from `argon2-cffi`, with 64 MiB of memory (the second recommended option of RFC 9106). The API and the database refuse a value that does not start like an Argon2id hash, `$argon2id$`.
@@ -69,6 +69,15 @@ Decided on 2026-12-25: the API uses SQLAlchemy asynchronously (`AsyncSession`), 
 - **Signing up does not say whether an address has an account either.** A known address goes through the same steps with the same answers, and only the email differs. It is sent apart from the request, so the time of the answer shows nothing.
 - **5 emails to one mailbox within an hour.** Spellings that many providers deliver to one mailbox, such as `a.b+x@` and `ab@`, share the count. With 5 attempts for each code, a stranger has 25 guesses an hour for one address, and its owner gets 5 emails for them.
 - **Known limits.** Anyone who knows a person's address can keep them from signing in, 15 minutes at a time, or from signing up, an hour at a time. Sessions that are already open go on working. Someone who keeps guessing codes for one address for a year has a chance of about 20 % to open an account with it, and its owner gets 120 emails a day meanwhile. A new password is not compared with a list of common or leaked ones, which NIST asks for too. Nothing limits the total number of emails, so random addresses can use up the quota of the mail provider. Attempts are not limited per sender, because the address of the sender can be trusted only when the proxy of the server is known, see [#119](https://github.com/pdasya/sample-hub/issues/119). At most four passwords are checked at a time in each API process, so that a flood of attempts cannot use up the memory, but it would make everyone else wait. The size of a request is not limited either; that also belongs to the proxy.
+
+### Workspaces
+
+- **All data of samples belongs to a workspace,** and access is decided for each workspace separately. The tables of samples come later and refer to it.
+- **Every account has exactly one personal workspace,** created in the same transaction as the account. The database refuses a second one. Another way of creating accounts has to create the workspace too.
+- **A personal workspace is open to its owner and to nobody else.** The column `personal_account_id` alone decides this, so no list of members can open it, and nobody can be invited into it.
+- **It cannot be deleted while the account exists.** The API has no right to delete a workspace or to change whose it is.
+- **A workspace of someone else looks like one that does not exist:** 404 with the same answer.
+- **Not built yet:** roles ([#29](https://github.com/pdasya/sample-hub/issues/29)) and shared workspaces ([#195](https://github.com/pdasya/sample-hub/issues/195)). A shared one has an empty `personal_account_id`, and until then nobody can open it.
 
 ### Email
 

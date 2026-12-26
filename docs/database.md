@@ -2,7 +2,7 @@
 
 What the tables mean and how they belong together. The columns with their types are in the models in [`shared/db`](../apps/api/src/sample_hub_api/shared/db), and the rules for writing tables are in the [database skill](../.claude/skills/database/SKILL.md).
 
-So far there are only the tables for accounts and the event log. The tables for series, samples, pieces, attempts and files come with their own tasks, see the [Roadmap](https://github.com/pdasya/sample-hub/issues/157).
+So far there are only the tables for accounts, workspaces and the event log. The tables for series, samples, pieces, attempts and files come with their own tasks, see the [Roadmap](https://github.com/pdasya/sample-hub/issues/157).
 
 The API signs in as the role `sample_hub_api`, which owns no table and gets its rights table by table in the migrations.
 
@@ -58,6 +58,21 @@ One row counts the emails that were requested for one mailbox, whether it has an
 
 - `email_hash` is the SHA-256 hash of the address in lower case, without dots and without a part after `+` in front of the `@`. Many providers deliver such spellings to one mailbox.
 
+## Workspaces
+
+```mermaid
+erDiagram
+    accounts ||--o| workspaces : "has as personal"
+```
+
+The rules behind it are in ["Workspaces"](architecture.md#workspaces).
+
+### `workspaces`
+
+One row is one workspace, personal or shared. The API can read and add rows, but not change or delete them. So far only personal ones are created, together with the account.
+
+- `personal_account_id` is the account whose personal workspace it is, at most one for each account. Empty means a shared workspace. An account with a personal workspace cannot be deleted.
+
 ## Event log
 
 ```mermaid
@@ -65,7 +80,7 @@ erDiagram
     accounts |o--o{ events : "did"
 ```
 
-The rules behind it are in ["Event log"](architecture.md#event-log). So far only signing up writes one, `account.created`.
+The rules behind it are in ["Event log"](architecture.md#event-log). So far there are two: `account.created`, with the account, its password and its personal workspace, and `workspace.created` for the accounts that were older than workspaces.
 
 ### `events`
 
