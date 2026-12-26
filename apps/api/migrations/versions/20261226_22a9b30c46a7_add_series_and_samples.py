@@ -92,6 +92,11 @@ def upgrade() -> None:
             name=op.f("samples_label_check"),
         ),
         sa.CheckConstraint(
+            r"label IS NFC NORMALIZED"
+            r" AND label !~ '[\u00A0\u00AD\u2000-\u206F\u2212\u3000\uFEFF]'",
+            name=op.f("samples_label_characters_check"),
+        ),
+        sa.CheckConstraint(
             _one_line("storage_place", 200),
             name=op.f("samples_storage_place_check"),
         ),

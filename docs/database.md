@@ -153,6 +153,8 @@ erDiagram
 
 No route uses these tables yet. The API cannot delete a series or a sample; that comes with the trash, see [#87](https://github.com/pdasya/sample-hub/issues/87).
 
+Parameters, values and tags have no `version` of their own. Whoever changes one also raises the `version` of its series or sample in the same transaction, so that two people do not overwrite each other. The database does not check this.
+
 ### `series`
 
 One row is one series of samples in one workspace. A workspace or an account with series cannot be deleted. The API can change only the name and the formula, with the version.
@@ -174,7 +176,7 @@ One row is one quantity that varies in a series, such as a composition or an ann
 One row is one sample: one combination of the parameters of its series. A repeated synthesis gives another sample with the same values, so a combination can occur more than once. A series or an account with samples cannot be deleted. The API cannot move a sample to another series.
 
 - `workspace_id` is always the one of the series. It is repeated here so that the database can keep `label` unique in the workspace.
-- `label` is what people call the ID of the sample and write on its container. It is unique within the workspace, and two that differ only in upper and lower case count as the same. The key of the row is `id`.
+- `label` is what people call the ID of the sample and write on its container. It is unique within the workspace, and two that differ only in upper and lower case count as the same. Invisible characters and the special spaces and dashes that a table or a file name can bring along are refused, because two labels could then look the same. Letters of different alphabets that look alike are not recognised. The key of the row is `id`.
 - `composition` is the nominal composition, as typed. Empty means that none was given.
 - `storage_place` says where the sample is, in the words of the group. Empty means unknown.
 - `responsible_id` is the person in charge. Empty means that there is none. The database does not check that they belong to the workspace.
@@ -185,7 +187,7 @@ One row is one sample: one combination of the parameters of its series. A repeat
 One row is the value of one parameter for one sample. If there is no row, the value is not known. The database refuses a parameter of another series. Deleted together with the sample.
 
 - `series_id` is always the one of the sample and of the parameter. It is repeated here so that the database can compare them.
-- `value` is the number exactly as entered, in the unit of the parameter: `0.10` stays `0.10`. It is what was intended, not a measurement. There is no value in SI yet; it comes with [#37](https://github.com/pdasya/sample-hub/issues/37).
+- `value` is the number in the unit of the parameter, with the decimal places that were entered: `0.10` stays `0.10`. An exponent is not kept: `1.5e3` becomes `1500`. It is what was intended, not a measurement. There is no value in SI yet; it comes with [#37](https://github.com/pdasya/sample-hub/issues/37).
 
 ### `sample_tags`
 

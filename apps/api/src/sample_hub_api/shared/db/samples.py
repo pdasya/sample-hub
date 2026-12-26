@@ -5,6 +5,7 @@ decided there.
 """
 
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import (
@@ -12,6 +13,7 @@ from sqlalchemy import (
     ForeignKey,
     ForeignKeyConstraint,
     Index,
+    Numeric,
     UniqueConstraint,
     func,
     text,
@@ -24,6 +26,20 @@ FORMULA_MAX_LENGTH = 200
 UNIT_MAX_LENGTH = 40
 LABEL_MAX_LENGTH = 100
 STORAGE_PLACE_MAX_LENGTH = 200
+
+# Text from a table or a file name can hold characters that nobody sees or tells from a space or a
+# hyphen: no-break space, soft hyphen, General Punctuation, minus sign, wide space, byte order mark.
+# With them, or with é written as two characters, two labels could look the same.
+LABEL_CHARACTERS_CHECK = (
+    r"label IS NFC NORMALIZED AND label !~ '[\u00A0\u00AD\u2000-\u206F\u2212\u3000\uFEFF]'"
+)
+
+
+class ExactNumeric(Numeric[Decimal]):
+    """Also saves a change from 0.1 to 0.10, which are equal as numbers."""
+
+    def compare_values(self, x: Any, y: Any) -> bool:
+        return repr(x) == repr(y)
 
 
 class Series(TimestampMixin, Base):
@@ -81,6 +97,7 @@ class Sample(TimestampMixin, Base):
         # For the foreign key of the values, see SeriesParameter.
         UniqueConstraint("id", "series_id"),
         CheckConstraint(one_line_check("label", LABEL_MAX_LENGTH), name="label"),
+        CheckConstraint(LABEL_CHARACTERS_CHECK, name="label_characters"),
         CheckConstraint(one_line_check("composition", FORMULA_MAX_LENGTH), name="composition"),
         CheckConstraint(
             one_line_check("storage_place", STORAGE_PLACE_MAX_LENGTH), name="storage_place"
@@ -134,8 +151,8 @@ class SampleParameterValue(TimestampMixin, Base):
     sample_id: Mapped[UUID]
     parameter_id: Mapped[UUID]
     series_id: Mapped[UUID]
-    # Exactly as entered, in the unit of the parameter: 0.10 stays 0.10.
-    value: Mapped[Decimal]
+    # In the unit of the parameter, with the decimal places that were entered: 0.10 stays 0.10.
+    value: Mapped[Decimal] = mapped_column(ExactNumeric)
 
 
 class SampleTag(Base):
