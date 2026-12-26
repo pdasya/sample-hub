@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { SIGN_UP_STRINGS } from "@pages/sign-up/config/strings";
 import { ApiErrorCode, createQueryClient, type Schema } from "@shared/api";
-import { PATHS, SHARED_STRINGS } from "@shared/config";
+import { PATHS, SHARED_STRINGS, workspacePaths } from "@shared/config";
 
 import { APP_STRINGS } from "../config/strings";
 import { router } from "./router";
@@ -35,6 +35,13 @@ const VALUES: Schema<"SignUpRequest"> = {
   name: "Invented Person",
   email: "person@example.com",
   password: "an invented phrase",
+};
+const PERSONAL: Schema<"WorkspaceSummary"> = {
+  id: "00000000-0000-0000-0000-0000000000a1",
+  is_personal: true,
+  name: null,
+  version: 1,
+  role: "owner",
 };
 const SIGN_UP_ID = "00000000-0000-0000-0000-000000000009";
 const SIGN_UP_PATH = "/api/sign-ups";
@@ -68,9 +75,11 @@ const answer = async (request: Request): Promise<Response> => {
   };
 
   if (request.method === "GET") {
-    return server.isSignedIn
-      ? Response.json(account)
-      : refusal(401, ApiErrorCode.NotSignedIn);
+    if (!server.isSignedIn) {
+      return refusal(401, ApiErrorCode.NotSignedIn);
+    }
+
+    return Response.json(path === "/api/workspaces" ? [PERSONAL] : account);
   }
   const text = await request.text();
   server.received.push({
@@ -187,7 +196,9 @@ test("a signed-in person gets to Home instead", async () => {
   show();
 
   await waitFor(() => {
-    expect(router.state.location.pathname).toBe(PATHS.home);
+    expect(router.state.location.pathname).toBe(
+      workspacePaths(PERSONAL.id).home,
+    );
   });
 });
 

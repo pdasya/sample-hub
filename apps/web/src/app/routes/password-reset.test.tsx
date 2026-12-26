@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { PASSWORD_RESET_STRINGS } from "@pages/password-reset/config/strings";
 import { SIGN_IN_STRINGS } from "@pages/sign-in/config/strings";
 import { ApiErrorCode, createQueryClient, type Schema } from "@shared/api";
-import { PATHS, SHARED_STRINGS } from "@shared/config";
+import { PATHS, SHARED_STRINGS, workspacePaths } from "@shared/config";
 
 import { APP_STRINGS } from "../config/strings";
 import { router } from "./router";
@@ -35,6 +35,13 @@ const PASSWORD_STRINGS = SHARED_STRINGS.newPassword;
 const EMAIL = "person@example.com";
 const PASSWORD = "an invented phrase";
 const CODE = "482913";
+const PERSONAL: Schema<"WorkspaceSummary"> = {
+  id: "00000000-0000-0000-0000-0000000000b1",
+  is_personal: true,
+  name: null,
+  version: 1,
+  role: "owner",
+};
 const START_PATH = "/api/password-resets";
 const changePath = (number: number) =>
   `/api/password-resets/00000000-0000-0000-0000-00000000000${String(number)}/password`;
@@ -64,12 +71,15 @@ const answer = async (request: Request): Promise<Response> => {
     email: EMAIL,
   };
 
-  if (request.method === "GET") {
-    return server.isSignedIn
-      ? Response.json(account)
-      : refusal(401, ApiErrorCode.NotSignedIn);
-  }
   const path = new URL(request.url).pathname;
+
+  if (request.method === "GET") {
+    if (!server.isSignedIn) {
+      return refusal(401, ApiErrorCode.NotSignedIn);
+    }
+
+    return Response.json(path === "/api/workspaces" ? [PERSONAL] : account);
+  }
   server.received.push({ path, body: await request.json() });
 
   if (server.refuse !== undefined) {
@@ -186,7 +196,9 @@ test("a signed-in person gets to Home instead", async () => {
   expect(screen.queryByRole("heading")).toBeNull();
 
   await waitFor(() => {
-    expect(router.state.location.pathname).toBe(PATHS.home);
+    expect(router.state.location.pathname).toBe(
+      workspacePaths(PERSONAL.id).home,
+    );
   });
 });
 
