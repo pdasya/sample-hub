@@ -21,10 +21,12 @@ from sample_hub_api.domains.series.schemas import (
     SeriesOwner,
     SeriesParameterSummary,
     SeriesRoleChange,
+    SeriesStepSummary,
     SeriesSummary,
 )
 from sample_hub_api.shared.access.roles import Action, Role, may
 from sample_hub_api.shared.db.accounts import Account
+from sample_hub_api.shared.db.steps import DoneOn
 from sample_hub_api.shared.db.workspaces import Workspace
 from sample_hub_api.shared.errors import ApiError
 from sample_hub_api.shared.http.series import EditableSeries, ManagedSeries, OpenSeries
@@ -62,6 +64,8 @@ async def create_series(
             name=body.name,
             formula=body.formula,
             parameters=[_new_parameter(parameter) for parameter in body.parameters],
+            step_template_id=body.step_template_id,
+            added_step_type_ids=body.added_step_type_ids,
         )
         return await _load(session, actor, access.workspace, series_id)
 
@@ -280,6 +284,18 @@ def _summary(details: service.SeriesDetails, workspace: Workspace) -> SeriesSumm
             )
             for item in details.parameters
         ],
+        steps=[
+            SeriesStepSummary(
+                id=item.step.id,
+                step_type_id=item.step.step_type_id,
+                name=item.step.name,
+                done_on=DoneOn(item.step.done_on),
+                is_optional=item.step.is_optional,
+                is_hidden=item.step.is_hidden,
+                required_step_ids=list(item.required_step_ids),
+            )
+            for item in details.steps
+        ],
         group_access=series.group_access,
         version=series.version,
         can_edit=may(details.role, Action.EDIT),
@@ -301,6 +317,23 @@ def _unit_mismatch(*parents: tuple[str | int, ...]) -> RequestValidationError:
                 "msg": "There is no such quantity, or it is not measured in this unit",
             }
             for parent in parents
+        ]
+    )
+
+
+def _wrong_added_steps(error: service.AddedStepsError) -> RequestValidationError:
+    messages = {
+        "unknown_step_type": "There is no such step type in this workspace",
+        "repeated_step": "The series already has a step with this name",
+    }
+    return RequestValidationError(
+        [
+            {
+                "type": problem,
+                "loc": ("body", "added_step_type_ids", index),
+                "msg": messages[problem],
+            }
+            for index, problem in error.problems.items()
         ]
     )
 
@@ -338,6 +371,18 @@ def _refusals() -> Iterator[None]:
         ) from error
     except service.ParameterUnitsError as error:
         raise _unit_mismatch(*(("parameters", index) for index in error.indexes)) from error
+    except service.StepTemplateNotFoundError as error:
+        raise RequestValidationError(
+            [
+                {
+                    "type": "unknown_step_template",
+                    "loc": ("body", "step_template_id"),
+                    "msg": "There is no such step template",
+                }
+            ]
+        ) from error
+    except service.AddedStepsError as error:
+        raise _wrong_added_steps(error) from error
     except UnitMismatchError as error:
         raise _unit_mismatch(()) from error
     except service.TooManyParametersError as error:

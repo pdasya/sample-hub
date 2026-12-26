@@ -19,6 +19,7 @@ from sample_hub_api.domains.quantities.router import router as quantities_router
 from sample_hub_api.domains.series.router import router as series_router
 from sample_hub_api.domains.sign_in.router import router as sign_in_router
 from sample_hub_api.domains.sign_up.router import router as sign_up_router
+from sample_hub_api.domains.steps.router import router as steps_router
 from sample_hub_api.domains.workspaces.router import router as workspaces_router
 from sample_hub_api.shared.db.accounts import Provider
 from sample_hub_api.shared.db.engine import create_sessionmaker, open_engine
@@ -90,4 +91,5 @@ def create_app() -> FastAPI:
     app.include_router(invitations_router, prefix="/api")
     app.include_router(quantities_router, prefix="/api")
     app.include_router(series_router, prefix="/api")
+    app.include_router(steps_router, prefix="/api")
     return app

@@ -441,7 +441,15 @@ async def _fill_series(
     batches: Iterable[_BatchPlan],
 ) -> Series:
     series_id = await create_series(
-        session, owner.id, workspace.id, name=name, formula=formula, parameters=parameters
+        session,
+        owner.id,
+        workspace.id,
+        name=name,
+        formula=formula,
+        parameters=parameters,
+        # No template has the optional and hidden steps that this series shows.
+        step_template_id=None,
+        added_step_type_ids=[],
     )
     filling = _Filling(
         session=session,
