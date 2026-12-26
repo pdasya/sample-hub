@@ -23,8 +23,24 @@ _TIMEOUT_S = 10
 _FINISH_TIMEOUT_S = 5
 
 
+<<<<<<< HEAD
 # No such mailbox, moved, not a valid name. Others, such as 554, can mean a wrong setting of ours.
 _WRONG_ADDRESS_CODES = frozenset({550, 551, 553})
+=======
+@dataclass(frozen=True, slots=True)
+class Email:
+    to: str
+    subject: str
+    text: str
+
+
+def _is_wrong_address(code: int, text: bytes) -> bool:
+    """Whether the server says that the address itself is wrong, by the status 5.1 of RFC 3463.
+
+    The code alone does not tell: 550 can also mean that our own settings are wrong.
+    """
+    return 500 <= code < 600 and text.startswith(b"5.1.")
+>>>>>>> G-7-invitation-screen
 
 
 class EmailNotSentError(Exception):
@@ -37,9 +53,9 @@ class EmailNotSentError(Exception):
         status: object = getattr(error, "smtp_code", None)
         self.is_permanent = isinstance(error, _NotPlainAddressError)
         if isinstance(error, smtplib.SMTPRecipientsRefused):
-            codes = [code for code, _ in error.recipients.values()]
-            self.is_permanent = all(code in _WRONG_ADDRESS_CODES for code in codes)
-            status = codes
+            refusals = error.recipients.values()
+            self.is_permanent = all(_is_wrong_address(code, text) for code, text in refusals)
+            status = [code for code, _ in refusals]
         super().__init__(f"{type(error).__name__}, SMTP status {status}")
 
 

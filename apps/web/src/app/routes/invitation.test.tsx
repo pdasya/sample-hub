@@ -292,6 +292,39 @@ test("signing out forgets the account although the check afterwards fails", asyn
   expect(screen.queryByText(otherAccount.title)).toBeNull();
 });
 
+test("trying the check of the session again does not look like being signed out", async () => {
+  server.account = INVITED;
+  server.refusals.set("/api/session", () =>
+    refusal(500, ApiErrorCode.InternalError),
+  );
+  await open();
+  const retry = await screen.findByRole("button", {
+    name: SHARED_STRINGS.states.error.retry,
+  });
+  server.refusals.clear();
+  let letAnswer: () => void = () => undefined;
+  const isAllowed = new Promise<void>((resolve) => {
+    letAnswer = resolve;
+  });
+  vi.stubGlobal("fetch", async (request: Request) => {
+    await isAllowed;
+
+    return answer(request);
+  });
+  fireEvent.click(retry);
+
+  await waitFor(() => {
+    expect(retry.isConnected).toBe(false);
+  });
+  expect(screen.queryByRole("link", { name: signedOut.signIn })).toBeNull();
+
+  letAnswer();
+  await screen.findByRole("button", { name: answers.accept.action });
+  expect(document.activeElement).toBe(
+    screen.getByRole("heading", { name: INVITATION_STRINGS.title }),
+  );
+});
+
 test("declining says so, also without a further answer, and opens no workspace", async () => {
   server.account = INVITED;
   await open();
@@ -377,10 +410,16 @@ describe("a refused answer", () => {
       refusal(401, ApiErrorCode.NotSignedIn),
     );
     await click("button", answers.accept.action);
+    await screen.findByRole("link", { name: signedOut.signIn });
 
-    expect(
-      await screen.findByRole("link", { name: signedOut.signIn }),
-    ).toBeTruthy();
+    // Signed in again in another tab.
+    server.account = INVITED;
+    act(() => {
+      window.dispatchEvent(new Event("visibilitychange"));
+    });
+
+    await screen.findByRole("button", { name: answers.accept.action });
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   test("keeps the form after another failure", async () => {

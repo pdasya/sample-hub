@@ -49,7 +49,10 @@ async def invite_member(
 async def list_workspace_invitations(
     access: OpenWorkspace, session: DatabaseSession
 ) -> list[OpenInvitation]:
-    """The invitations that nobody has answered or revoked. Empty for a personal workspace."""
+    """The invitations that nobody has answered or revoked. Empty for a personal workspace.
+
+    Without those that expired more than 30 days ago.
+    """
     return [
         _open_invitation(invitation, invited_by_name, has_expired=has_expired)
         for invitation, has_expired, invited_by_name in await service.list_open_invitations(
