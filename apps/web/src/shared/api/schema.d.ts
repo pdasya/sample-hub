@@ -44,8 +44,9 @@ export interface paths {
          *     A wrong address and a wrong password get the same answer, 401 with `wrong_credentials`. After
          *     10 failed attempts with one address within 15 minutes, the answer is 429 with
          *     `too_many_attempts`, also for the right password and for an address without an account.
-         *     A browser that has signed in to the account within the last year is not blocked by the attempts
-         *     of others: it has 10 of its own.
+         *     A browser that has signed in to the account within the last year, and since its latest new
+         *     password, is not blocked by the attempts of others: it has 10 of its own. On a shared computer
+         *     this holds for the 10 accounts that signed in last.
          */
         post: operations["sign_in"];
         /**
@@ -304,7 +305,8 @@ export interface paths {
          * Finish Password Reset
          * @description Sets the new password, ends all sessions of the account and signs in to it.
          *
-         *     Other services such as Google are disconnected, and can be connected again afterwards.
+         *     Other services such as Google are disconnected, and can be connected again afterwards. Other
+         *     browsers are no longer known, so attempts of strangers can block them again.
          *
          *     A code works for 15 minutes. A wrong one: 400 with `wrong_code`. After 5 wrong ones, and for a
          *     code that is too old or used: 410 with `code_expired`. From the 10th wrong one for one

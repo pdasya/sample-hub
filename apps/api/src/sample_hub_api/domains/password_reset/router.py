@@ -62,7 +62,8 @@ async def finish_password_reset(
 ) -> CurrentAccount:
     """Sets the new password, ends all sessions of the account and signs in to it.
 
-    Other services such as Google are disconnected, and can be connected again afterwards.
+    Other services such as Google are disconnected, and can be connected again afterwards. Other
+    browsers are no longer known, so attempts of strangers can block them again.
 
     A code works for 15 minutes. A wrong one: 400 with `wrong_code`. After 5 wrong ones, and for a
     code that is too old or used: 410 with `code_expired`. From the 10th wrong one for one

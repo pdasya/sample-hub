@@ -98,8 +98,12 @@ async def remember_browser(
         )
     )
     await session.flush()
-    kept = [token for token in tokens if hash_token(token) in of_others]
-    return (token, *kept)[:MAX_ACCOUNTS_PER_BROWSER]
+    known = (token, *(token for token in tokens if hash_token(token) in of_others))
+    # A copy of the cookie does not keep what the browser itself has lost.
+    dropped = [hash_token(token) for token in known[MAX_ACCOUNTS_PER_BROWSER:]]
+    if dropped:
+        await session.execute(delete(KnownBrowser).where(KnownBrowser.token_hash.in_(dropped)))
+    return known[:MAX_ACCOUNTS_PER_BROWSER]
 
 
 async def forget_all_browsers(session: AsyncSession, account_id: UUID) -> None:

@@ -46,7 +46,7 @@ One row is one signed-in browser. A session ends when its row is deleted or when
 
 ### `known_browsers`
 
-One row is one browser that has signed in to one account before, and counts its attempts since then. It gives no access. A browser where several people have signed in has a row for each of their accounts. The next sign-in of the browser replaces the row, also after signing out in between. A new password and deleting the account delete all rows of the account. Expired rows are deleted when someone signs in. The API can change only the count.
+One row is one browser that has signed in to one account before, and counts its attempts since then. It gives no access. A browser where several people have signed in has a row for each of their accounts. The next sign-in of the browser to the same account replaces the row, also after signing out in between. If the browser loses the cookie, the row stays until it expires. Only the 10 accounts that signed in last keep their row for one browser. A new password and deleting the account delete all rows of the account. Expired rows are deleted when someone signs in. The API can change only the count.
 
 - `token_hash` is the SHA-256 hash of the token in the cookie of the browser. The token itself is not stored.
 - `attempts` stops at the limit, as in `sign_in_attempts`.

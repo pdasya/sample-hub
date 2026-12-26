@@ -40,7 +40,11 @@ from sample_hub_api.shared.auth.passwords import (
     find_password_weakness,
     hash_in_thread,
 )
-from sample_hub_api.shared.auth.sessions import end_all_sessions, replace_session
+from sample_hub_api.shared.auth.sessions import (
+    delete_expired_sessions,
+    end_all_sessions,
+    replace_session,
+)
 from sample_hub_api.shared.auth.tokens import BrowserTokens, SignedInTokens
 from sample_hub_api.shared.db.accounts import (
     Account,
@@ -135,8 +139,10 @@ async def finish_password_reset(
             *await _disconnect_services(session, account.id),
         ],
     )
-    # In the order of signing in: both also delete rows of others, and could block each other.
+    # In the order of signing in, sessions before browsers: both also delete rows of others, and
+    # could block each other.
     await delete_attempts(session, SIGN_IN_LIMIT, email)
+    await delete_expired_sessions(session)
     await end_all_sessions(session, account.id)
     await forget_all_browsers(session, account.id)
     tokens = await replace_session(session, account.id, browser)

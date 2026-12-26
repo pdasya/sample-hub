@@ -168,6 +168,8 @@ async def test_cookie_keeps_only_the_latest_accounts(
 
     assert known is not None
     assert len(known.split(".")) == MAX_ACCOUNTS_PER_BROWSER
+    # A copy of the cookie does not keep the dropped one.
+    assert await number_of(session, KnownBrowser) == MAX_ACCOUNTS_PER_BROWSER
 
 
 async def test_expired_browser_is_a_stranger_and_is_later_deleted(
