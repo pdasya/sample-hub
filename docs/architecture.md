@@ -103,10 +103,10 @@ Decided on 2026-12-25: the API uses SQLAlchemy asynchronously (`AsyncSession`), 
 - **Only an account with the invited address can answer.** Every account has a confirmed address, so it makes no difference whether it existed before. The API does not tell the owner whether it does.
 - **The link is no secret key.** It holds the id of the invitation. Whoever has it sees the invited address, the workspace, the role and who sent it, but cannot join. That is why the page can say which address to sign in with. Once the invitation has ended, the link shows only how.
 - **One open invitation for each address in a workspace.** Inviting again replaces it, which also sends the email again or changes the role. An invitation ends when it is accepted, declined, revoked or replaced, or after 7 days.
-- **An open invitation stays when the owner who sent it leaves.** All members see the list of open ones, and any owner can revoke them.
+- **Someone who stops being an owner loses their open invitations too.** Otherwise they could come back as an owner through an invitation to another address of their own. All members see the list of open ones, and any owner can revoke them.
 - **Nobody can be invited into a personal workspace.**
-- **The email names only the address of the owner,** not their name or the workspace. Anyone can sign up and choose both, and could send their own text or link to strangers in our name.
-- **50 invitations by one person within a day,** for the same reason. They also count for the 5 emails to one mailbox within an hour.
+- **The email names only the confirmed address of the owner,** not their name or the workspace. Anyone can sign up and choose both, and could send their own text or link to strangers in our name. With a domain of their own, a person can still choose the part of the address before the `@`.
+- **50 invitations by one person within a day,** for the same reason. They also count for the 5 emails to one mailbox within an hour, so an owner can notice that an address got other emails lately. The limit is for each account, and nothing limits how many accounts one person creates.
 - **The email is a [stored job](#stored-jobs).** The list says when the mail server took it, so an owner sees if it did not.
 
 ### Email

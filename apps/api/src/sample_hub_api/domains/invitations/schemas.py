@@ -23,7 +23,7 @@ class NewInvitation(BaseModel):
 class OpenInvitation(ResponseModel):
     """`email_sent_at` is null until the mail server has taken the email.
 
-    One that has expired stays in the list until it is revoked or replaced.
+    One that has expired stays in the list for 30 days, or until it is revoked or replaced.
     """
 
     id: UUID
@@ -32,6 +32,7 @@ class OpenInvitation(ResponseModel):
     invited_by_name: str
     created_at: datetime
     expires_at: datetime
+    has_expired: bool
     email_sent_at: datetime | None
 
 

@@ -131,7 +131,7 @@ The rules behind it are in ["Event log"](architecture.md#event-log). So far ther
 - `workspace.created`, for a shared workspace with its owner as the first member. The migration also wrote one, for the personal workspaces of accounts that were older than workspaces
 - `workspace.renamed`
 - `invitation.created`, `invitation.accepted`, `invitation.declined` and `invitation.revoked`. The first one also names the invitation that was replaced, and the second one the new member. They leave out the address, because an event cannot be deleted
-- `workspace_member.role_changed` and `workspace_member.removed`, both with the workspace, the account and the role
+- `workspace_member.role_changed` and `workspace_member.removed`, both with the workspace, the account and the role, and with the invitations that were revoked for it
 
 ### `events`
 

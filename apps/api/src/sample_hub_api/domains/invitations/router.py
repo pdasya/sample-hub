@@ -42,7 +42,7 @@ async def invite_member(
     """
     with _refusals():
         invitation = await service.invite(session, actor, access.workspace, body.email, body.role)
-    return _open_invitation(invitation, actor.name)
+    return _open_invitation(invitation, actor.name, has_expired=False)
 
 
 @router.get("/workspaces/{workspace_id}/invitations")
@@ -51,8 +51,8 @@ async def list_workspace_invitations(
 ) -> list[OpenInvitation]:
     """The invitations that nobody has answered or revoked. Empty for a personal workspace."""
     return [
-        _open_invitation(invitation, invited_by_name)
-        for invitation, invited_by_name in await service.list_open_invitations(
+        _open_invitation(invitation, invited_by_name, has_expired=has_expired)
+        for invitation, has_expired, invited_by_name in await service.list_open_invitations(
             session, access.workspace.id
         )
     ]
@@ -71,7 +71,9 @@ async def revoke_invitation(
 
 @router.get("/invitations/{invitation_id}")
 async def get_invitation(invitation_id: UUID, session: DatabaseSession) -> InvitationView:
-    """Works without signing in, for everyone who has the link. The id cannot be guessed."""
+    """Works without signing in, for everyone who has the link. The id cannot be guessed. 404
+    for an unknown one, and 422 for a link that was cut off.
+    """
     with _refusals():
         found = await service.find_invitation(session, invitation_id)
     invitation, has_expired, workspace_name, invited_by_name, invited_by_email = found
@@ -109,7 +111,9 @@ async def answer_invitation(
     return InvitationAnswered(workspace_id=workspace_id)
 
 
-def _open_invitation(invitation: Invitation, invited_by_name: str) -> OpenInvitation:
+def _open_invitation(
+    invitation: Invitation, invited_by_name: str, *, has_expired: bool
+) -> OpenInvitation:
     return OpenInvitation(
         id=invitation.id,
         email=invitation.email,
@@ -117,6 +121,7 @@ def _open_invitation(invitation: Invitation, invited_by_name: str) -> OpenInvita
         invited_by_name=invited_by_name,
         created_at=invitation.created_at,
         expires_at=invitation.expires_at,
+        has_expired=has_expired,
         email_sent_at=invitation.email_sent_at,
     )
 

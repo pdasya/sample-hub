@@ -256,7 +256,8 @@ export interface paths {
         post?: never;
         /**
          * Remove Workspace Member
-         * @description Closes the workspace to this person at once. Their account and what they added stay.
+         * @description Closes the workspace to this person at once. Their account and what they added stay, but
+         *     their open invitations are revoked.
          *
          *     Only for owners. 409 with `last_owner` if nobody else is an owner.
          */
@@ -266,7 +267,8 @@ export interface paths {
         /**
          * Change Member Role
          * @description Only for owners. 409 with `last_owner` if nobody else is an owner, and with `edit_conflict`
-         *     if the role was changed after the list was loaded.
+         *     if the role was changed after the list was loaded. The open invitations of someone who is no
+         *     owner any more are revoked.
          */
         patch: operations["change_member_role"];
         trace?: never;
@@ -330,7 +332,8 @@ export interface paths {
         };
         /**
          * Get Invitation
-         * @description Works without signing in, for everyone who has the link. The id cannot be guessed.
+         * @description Works without signing in, for everyone who has the link. The id cannot be guessed. 404
+         *     for an unknown one, and 422 for a link that was cut off.
          */
         get: operations["get_invitation"];
         put?: never;
@@ -514,7 +517,7 @@ export interface components {
          * OpenInvitation
          * @description `email_sent_at` is null until the mail server has taken the email.
          *
-         *     One that has expired stays in the list until it is revoked or replaced.
+         *     One that has expired stays in the list for 30 days, or until it is revoked or replaced.
          */
         OpenInvitation: {
             /**
@@ -537,6 +540,8 @@ export interface components {
              * Format: date-time
              */
             expires_at: string;
+            /** Has Expired */
+            has_expired: boolean;
             /** Email Sent At */
             email_sent_at: string | null;
         };

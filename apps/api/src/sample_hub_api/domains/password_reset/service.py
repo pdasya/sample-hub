@@ -58,6 +58,7 @@ async def start_password_reset(session: AsyncSession, email: str) -> tuple[UUID,
     # Before the email is counted. The answer is the same without an account.
     await check_attempts_left(session, CODES_LIMIT, email)
     await count_email(session, email)
+    await session.commit()
     code = new_code()
     code_hash = await hash_in_thread(code)
 

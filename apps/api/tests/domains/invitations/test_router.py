@@ -4,13 +4,13 @@ from uuid import uuid4
 import pytest
 from httpx2 import AsyncClient, Response
 from sqlalchemy import func, select, text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, ProgrammingError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sample_hub_api.domains.invitations.service import MAX_INVITATIONS
 from sample_hub_api.shared.access.roles import Role
 from sample_hub_api.shared.auth.attempts import EMAIL_LIMIT
-from sample_hub_api.shared.db.accounts import Account
+from sample_hub_api.shared.db.accounts import Account, EmailAttempts
 from sample_hub_api.shared.db.events import Event
 from sample_hub_api.shared.db.workspaces import Invitation, Workspace, WorkspaceMember
 from tests.conftest import Outbox, RunJobs
@@ -233,6 +233,32 @@ async def test_removed_member_cannot_come_back_with_the_old_invitation(
     assert await role_of(session, workspace, person) is None
 
 
+@pytest.mark.parametrize("is_removed", [True, False])
+async def test_former_owner_cannot_come_back_with_an_invitation_of_their_own(
+    client: AsyncClient, session: AsyncSession, owner: Account, is_removed: bool
+) -> None:
+    former = await make_account(session)
+    second_account = await make_account_with_password(session, email=EMAIL)
+    workspace = await make_shared_workspace(session, {owner: Role.OWNER, former: Role.OWNER})
+    invitation = await make_invitation(session, workspace, former, email=EMAIL, role=Role.OWNER)
+    other = await make_invitation(session, workspace, owner)
+    await sign_in(client, owner)
+
+    path = f"/api/workspaces/{workspace.id}/members/{former.id}"
+    if is_removed:
+        await client.delete(path)
+    else:
+        await client.patch(path, json={"role": "editor", "version": 1})
+
+    await sign_in(client, second_account)
+    assert (await answer(client, invitation.id)).status_code == 410
+    assert await role_of(session, workspace, second_account) is None
+    assert await state(client, invitation.id) == "revoked"
+    assert await state(client, other.id) == "open"
+    event = (await session.scalars(select(Event))).one()
+    assert [change["kind"] for change in event.changes] == ["workspace_member", "invitation"]
+
+
 @pytest.mark.parametrize("role", [Role.EDITOR, Role.VIEWER])
 async def test_only_owners_invite_and_revoke(
     client: AsyncClient, session: AsyncSession, owner: Account, role: Role
@@ -332,7 +358,30 @@ async def test_person_can_invite_only_so_many_people_a_day(
 
     assert last.status_code == 201
     assert (refused.status_code, refused.json()["code"]) == (429, "too_many_invitations")
+    # The refused one does not use up the emails of the address.
+    assert await session.scalar(select(func.count()).select_from(EmailAttempts)) == 1
     assert 0 < int(refused.headers["Retry-After"]) <= 24 * 60 * 60
+
+
+async def test_expired_invitation_leaves_the_list_after_a_month(
+    client: AsyncClient, session: AsyncSession, owner: Account, workspace: Workspace
+) -> None:
+    for days in (31, 29):
+        await make_invitation(
+            session,
+            workspace,
+            owner,
+            email=f"{days}@example.com",
+            created_at=func.now() - timedelta(days=40),
+            expires_at=func.now() - timedelta(days=days),
+        )
+    await sign_in(client, owner)
+
+    listed = await client.get(f"/api/workspaces/{workspace.id}/invitations")
+
+    assert [(row["email"], row["has_expired"]) for row in listed.json()] == [
+        ("29@example.com", True)
+    ]
 
 
 async def test_one_address_gets_only_so_many_emails(
@@ -415,3 +464,17 @@ async def test_database_refuses(
 
     with pytest.raises(IntegrityError, match=constraint):
         await make_invitation(session, workspace, owner, **values)
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "DELETE FROM invitations",
+        "UPDATE invitations SET role = 'owner'",
+        "UPDATE invitations SET email = 'other@example.com'",
+        "UPDATE invitations SET expires_at = now()",
+    ],
+)
+async def test_api_has_no_right_to(session: AsyncSession, statement: str) -> None:
+    with pytest.raises(ProgrammingError, match="permission denied"):
+        await session.execute(text(statement))

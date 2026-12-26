@@ -1,7 +1,7 @@
 """Inviting people into a shared workspace, and their answers.
 
-Whoever changes the members or invitations of a workspace first locks its row, so that an answer, a
-new invitation and a revocation of the same one wait for each other.
+Every change of the members or invitations first locks the workspace, mostly through
+`lock_members()`, so that an answer, a new invitation and a revocation wait for each other.
 """
 
 from collections.abc import Sequence
@@ -13,8 +13,9 @@ from sqlalchemy import Interval, Row, func, select, type_coerce
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sample_hub_api.domains.invitations.worker import send_invitation
+from sample_hub_api.shared.access.invitations import end_invitation
 from sample_hub_api.shared.access.roles import Action, Role, may
-from sample_hub_api.shared.access.workspaces import lock_members
+from sample_hub_api.shared.access.workspaces import lock_members, lock_workspace
 from sample_hub_api.shared.auth.attempts import count_email
 from sample_hub_api.shared.db.accounts import Account
 from sample_hub_api.shared.db.workspaces import (
@@ -31,6 +32,9 @@ from sample_hub_api.shared.jobs import queue_job
 # thousands of strangers in our name.
 MAX_INVITATIONS = 50
 INVITATIONS_WINDOW = timedelta(days=1)
+
+# So long an owner still sees in the list that nobody answered.
+EXPIRED_SHOWN_FOR = timedelta(days=30)
 
 
 class PersonalWorkspaceError(Exception):
@@ -69,9 +73,7 @@ async def invite(
     """An open invitation of the same address is replaced, so inviting again also sends it again."""
     if workspace.is_personal:
         raise PersonalWorkspaceError
-    await count_email(session, email)
     await _check_limit(session, actor.id)
-    await _lock_workspace(session, workspace.id)
     members = await lock_members(session, workspace.id)
     member = members.get(actor.id)
     if member is None or not may(Role(member.role), Action.MANAGE):
@@ -81,6 +83,8 @@ async def invite(
     )
     if invited_id in members:
         raise AlreadyMemberError
+    # Last, so that a refused invitation does not use up the emails of a stranger.
+    await count_email(session, email)
 
     changes = []
     replaced = await session.scalar(
@@ -93,7 +97,7 @@ async def invite(
         .with_for_update()
     )
     if replaced is not None:
-        changes.append(_end(replaced, InvitationOutcome.REPLACED))
+        changes.append(end_invitation(replaced, InvitationOutcome.REPLACED))
         # Before the new row, because only one can be open.
         await session.flush()
     invitation = Invitation(
@@ -118,11 +122,15 @@ async def invite(
 
 async def list_open_invitations(
     session: AsyncSession, workspace_id: UUID
-) -> Sequence[Row[Invitation, str]]:
+) -> Sequence[Row[Invitation, bool, str]]:
     query = (
-        select(Invitation, Account.name)
+        select(Invitation, Invitation.expires_at <= func.now(), Account.name)
         .join(Account, Account.id == Invitation.invited_by_id)
-        .where(Invitation.workspace_id == workspace_id, Invitation.outcome.is_(None))
+        .where(
+            Invitation.workspace_id == workspace_id,
+            Invitation.outcome.is_(None),
+            Invitation.expires_at > func.now() - EXPIRED_SHOWN_FOR,
+        )
         .order_by(Invitation.id)
     )
     return (await session.execute(query)).all()
@@ -131,7 +139,6 @@ async def list_open_invitations(
 async def revoke(
     session: AsyncSession, actor_id: UUID, workspace_id: UUID, invitation_id: UUID
 ) -> None:
-    await _lock_workspace(session, workspace_id)
     member = (await lock_members(session, workspace_id)).get(actor_id)
     if member is None or not may(Role(member.role), Action.MANAGE):
         raise NotAllowedError
@@ -146,7 +153,7 @@ async def revoke(
     )
     if invitation is None:
         raise InvitationNotFoundError
-    change = _end(invitation, InvitationOutcome.REVOKED)
+    change = end_invitation(invitation, InvitationOutcome.REVOKED)
     record_event(session, actor_id=actor_id, action="invitation.revoked", changes=[change])
     await session.commit()
 
@@ -181,7 +188,7 @@ async def accept(session: AsyncSession, account: Account, invitation_id: UUID) -
         workspace_id=invitation.workspace_id, account_id=account.id, role=invitation.role
     )
     session.add(member)
-    ended = _end(invitation, InvitationOutcome.ACCEPTED)
+    ended = end_invitation(invitation, InvitationOutcome.ACCEPTED)
     await session.flush()
     joined = Change(
         kind="workspace_member",
@@ -202,7 +209,7 @@ async def accept(session: AsyncSession, account: Account, invitation_id: UUID) -
 
 async def decline(session: AsyncSession, account: Account, invitation_id: UUID) -> None:
     invitation = await _lock_open_invitation(session, account, invitation_id)
-    change = _end(invitation, InvitationOutcome.DECLINED)
+    change = end_invitation(invitation, InvitationOutcome.DECLINED)
     record_event(session, actor_id=account.id, action="invitation.declined", changes=[change])
     await session.commit()
 
@@ -226,12 +233,6 @@ async def _check_limit(session: AsyncSession, account_id: UUID) -> None:
         raise TooManyInvitationsError(remaining)
 
 
-async def _lock_workspace(session: AsyncSession, workspace_id: UUID) -> None:
-    await session.execute(
-        select(Workspace.id).where(Workspace.id == workspace_id).with_for_update(key_share=True)
-    )
-
-
 async def _lock_open_invitation(
     session: AsyncSession, account: Account, invitation_id: UUID
 ) -> Invitation:
@@ -246,7 +247,7 @@ async def _lock_open_invitation(
     workspace_id, email = found
     if email.lower() != account.email.lower():
         raise WrongAccountError
-    await _lock_workspace(session, workspace_id)
+    await lock_workspace(session, workspace_id)
     invitation: Invitation | None = await session.scalar(
         select(Invitation)
         .where(
@@ -259,14 +260,3 @@ async def _lock_open_invitation(
     if invitation is None:
         raise InvitationEndedError
     return invitation
-
-
-def _end(invitation: Invitation, outcome: InvitationOutcome) -> Change:
-    invitation.outcome = outcome
-    where = {"workspace_id": invitation.workspace_id, "role": invitation.role}
-    return Change(
-        kind="invitation",
-        id=invitation.id,
-        old={**where, "outcome": None},
-        new={**where, "outcome": outcome},
-    )

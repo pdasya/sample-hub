@@ -44,6 +44,7 @@ async def start_sign_up(
 ) -> tuple[UUID, Email]:
     """Returns the id of the sign-up and the email to send."""
     await count_email(session, email)
+    await session.commit()
     code = new_code()
     password_hash = await hash_in_thread(password)
     code_hash = await hash_in_thread(code)
@@ -79,6 +80,7 @@ async def renew_code(session: AsyncSession, sign_up_id: UUID) -> Email:
     if email is None:
         raise SignUpNotFoundError
     await count_email(session, email)
+    await session.commit()
     code = new_code()
     code_hash = await hash_in_thread(code)
 

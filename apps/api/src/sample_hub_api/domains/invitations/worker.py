@@ -43,6 +43,8 @@ async def send_invitation(context: JobContext, invitation_id: str) -> None:
             )
         )
         await session.execute(
-            update(Invitation).where(Invitation.id == id_).values(email_sent_at=func.now())
+            update(Invitation)
+            .where(Invitation.id == id_, Invitation.email_sent_at.is_(None))
+            .values(email_sent_at=func.now())
         )
         await session.commit()

@@ -597,7 +597,7 @@
           "workspaces"
         ],
         "summary": "Change Member Role",
-        "description": "Only for owners. 409 with `last_owner` if nobody else is an owner, and with `edit_conflict`\nif the role was changed after the list was loaded.",
+        "description": "Only for owners. 409 with `last_owner` if nobody else is an owner, and with `edit_conflict`\nif the role was changed after the list was loaded. The open invitations of someone who is no\nowner any more are revoked.",
         "operationId": "change_member_role",
         "parameters": [
           {
@@ -652,7 +652,7 @@
           "workspaces"
         ],
         "summary": "Remove Workspace Member",
-        "description": "Closes the workspace to this person at once. Their account and what they added stay.\n\nOnly for owners. 409 with `last_owner` if nobody else is an owner.",
+        "description": "Closes the workspace to this person at once. Their account and what they added stay, but\ntheir open invitations are revoked.\n\nOnly for owners. 409 with `last_owner` if nobody else is an owner.",
         "operationId": "remove_workspace_member",
         "parameters": [
           {
@@ -846,7 +846,7 @@
           "invitations"
         ],
         "summary": "Get Invitation",
-        "description": "Works without signing in, for everyone who has the link. The id cannot be guessed.",
+        "description": "Works without signing in, for everyone who has the link. The id cannot be guessed. 404\nfor an unknown one, and 422 for a link that was cut off.",
         "operationId": "get_invitation",
         "parameters": [
           {
@@ -1259,6 +1259,10 @@
             "format": "date-time",
             "title": "Expires At"
           },
+          "has_expired": {
+            "type": "boolean",
+            "title": "Has Expired"
+          },
           "email_sent_at": {
             "anyOf": [
               {
@@ -1280,10 +1284,11 @@
           "invited_by_name",
           "created_at",
           "expires_at",
+          "has_expired",
           "email_sent_at"
         ],
         "title": "OpenInvitation",
-        "description": "`email_sent_at` is null until the mail server has taken the email.\n\nOne that has expired stays in the list until it is revoked or replaced."
+        "description": "`email_sent_at` is null until the mail server has taken the email.\n\nOne that has expired stays in the list for 30 days, or until it is revoked or replaced."
       },
       "PasswordResetRequest": {
         "properties": {
