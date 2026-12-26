@@ -26,6 +26,9 @@ export const SHARED_STRINGS = localized({
         "This password is too easy to guess: it is your email address, one part repeated or a sequence.",
       tooLong: "Use at most 1024 characters.",
       invalid: "This password cannot be used. Choose another one.",
+      confirm: "Confirm password",
+      confirmMissing: "Enter the password again.",
+      confirmDifferent: "The passwords don't match.",
     },
     emailCode: {
       label: "Code from the email",

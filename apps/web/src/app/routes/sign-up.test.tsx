@@ -135,11 +135,15 @@ const openForm = async () => {
   await field(SIGN_UP_STRINGS.name);
 };
 
-const sendForm = async (values: Partial<typeof VALUES> = {}) => {
+const sendForm = async (
+  values: Partial<typeof VALUES> = {},
+  confirmation = values.password ?? VALUES.password,
+) => {
   const { name, email, password } = { ...VALUES, ...values };
   type(await field(SIGN_UP_STRINGS.name), name);
   type(await field(SIGN_UP_STRINGS.email), email);
   type(await field(SIGN_UP_STRINGS.password), password);
+  type(await field(PASSWORD_STRINGS.confirm), confirmation);
   click(SIGN_UP_STRINGS.submit);
 };
 
@@ -232,18 +236,31 @@ describe("the form", () => {
     expect(router.state.location.pathname).toBe(PATHS.signIn);
   });
 
-  test("shows the rules for the password before it is sent", async () => {
+  test("says nothing under the passwords before it is sent", async () => {
     await openForm();
     const password = await field(SIGN_UP_STRINGS.password);
-    const rules = document.getElementById(
-      password.getAttribute("aria-describedby") ?? "",
-    );
+    type(password, "short");
 
-    expect(rules?.textContent).toContain(PASSWORD_STRINGS.length);
-    expect(rules?.textContent).toContain(PASSWORD_STRINGS.notEmail);
+    expect(password.getAttribute("aria-describedby")).toBeNull();
+    expect(screen.queryByText(PASSWORD_STRINGS.tooShort(5))).toBeNull();
+  });
 
-    type(password, VALUES.password);
-    expect(rules?.textContent).toContain(PASSWORD_STRINGS.longEnough);
+  test("is not sent with two different passwords", async () => {
+    await openForm();
+    await sendForm({}, "");
+    expect(screen.getByText(PASSWORD_STRINGS.confirmMissing)).toBeTruthy();
+
+    await sendForm({}, "another phrase");
+    expect(screen.getByText(PASSWORD_STRINGS.confirmDifferent)).toBeTruthy();
+    const confirmation = await field(PASSWORD_STRINGS.confirm);
+    expect(document.activeElement).toBe(confirmation);
+    expect(server.received).toEqual([]);
+
+    type(confirmation, VALUES.password);
+    expect(screen.queryByText(PASSWORD_STRINGS.confirmDifferent)).toBeNull();
+    click(SIGN_UP_STRINGS.submit);
+    expect(await codeField()).toBeTruthy();
+    expect(server.received).toEqual([{ path: SIGN_UP_PATH, body: VALUES }]);
   });
 
   test("password managers recognise the fields", async () => {
@@ -253,6 +270,7 @@ describe("the form", () => {
         SIGN_UP_STRINGS.name,
         SIGN_UP_STRINGS.email,
         SIGN_UP_STRINGS.password,
+        PASSWORD_STRINGS.confirm,
       ].map(field),
     );
 
@@ -262,6 +280,7 @@ describe("the form", () => {
       ["text", "name", "name"],
       ["email", "email", "username"],
       ["password", "password", "new-password"],
+      ["password", "password-confirmation", "new-password"],
     ]);
     expect(new Set(fields.map(({ form }) => form)).size).toBe(1);
   });
@@ -282,12 +301,10 @@ describe("the form", () => {
     await sendForm({ password: "invented".repeat(129) });
 
     expect(screen.getByText(PASSWORD_STRINGS.tooLong)).toBeTruthy();
-    expect(screen.queryByText(PASSWORD_STRINGS.longEnough)).toBeNull();
     expect(server.received).toEqual([]);
 
     type(await field(SIGN_UP_STRINGS.password), VALUES.password);
     expect(screen.queryByText(PASSWORD_STRINGS.tooLong)).toBeNull();
-    expect(screen.getByText(PASSWORD_STRINGS.longEnough)).toBeTruthy();
   });
 
   test("shows what the API refuses next to its field and keeps what was typed", async () => {
@@ -301,7 +318,6 @@ describe("the form", () => {
     await sendForm();
 
     expect(await screen.findByText(PASSWORD_STRINGS.tooEasy)).toBeTruthy();
-    expect(screen.queryByText(PASSWORD_STRINGS.longEnough)).toBeNull();
     expect(screen.getByText(SHARED_STRINGS.emailInvalid)).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
     const email = await field(SIGN_UP_STRINGS.email);
@@ -479,6 +495,7 @@ describe("the code", () => {
       email.value,
       (await field(SIGN_UP_STRINGS.password)).value,
     ]).toEqual([VALUES.name, VALUES.email, VALUES.password]);
+    expect((await field(PASSWORD_STRINGS.confirm)).value).toBe(VALUES.password);
     type(email, "another@example.com");
     click(SIGN_UP_STRINGS.submit);
 

@@ -1,6 +1,8 @@
 import { readDetails, type Schema } from "@shared/api";
 import { looksLikeEmail } from "@shared/lib/email";
 import {
+  type ConfirmationProblem,
+  findConfirmationProblem,
   findPasswordProblem,
   type PasswordProblem,
   readPasswordProblem,
@@ -16,20 +18,24 @@ export interface SignUpProblems {
   name?: NameProblem;
   email?: true;
   password?: PasswordProblem;
+  confirmation?: ConfirmationProblem | undefined;
 }
 
 /** What can be seen without the API, which checks everything again and more. */
-export const findProblems = ({
-  name,
-  email,
-  password,
-}: Schema<"SignUpRequest">): SignUpProblems => {
+export const findProblems = (
+  { name, email, password }: Schema<"SignUpRequest">,
+  confirmation: string,
+): SignUpProblems => {
   const passwordProblem = findPasswordProblem(password);
+  const confirmationProblem = findConfirmationProblem(password, confirmation);
 
   return {
     ...(name === "" && { name: NameProblem.Missing }),
     ...(!looksLikeEmail(email) && { email: true }),
     ...(passwordProblem !== undefined && { password: passwordProblem }),
+    ...(confirmationProblem !== undefined && {
+      confirmation: confirmationProblem,
+    }),
   };
 };
 

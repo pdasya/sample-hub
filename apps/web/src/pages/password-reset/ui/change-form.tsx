@@ -5,6 +5,8 @@ import { SHARED_STRINGS } from "@shared/config";
 import { CODE_LENGTH } from "@shared/lib/code-digits";
 import { codeProblem } from "@shared/lib/code-problem";
 import {
+  type ConfirmationProblem,
+  findConfirmationProblem,
   findPasswordProblem,
   passwordLength,
   type PasswordProblem,
@@ -15,7 +17,10 @@ import { ClosedForm } from "@shared/ui/closed-form";
 import { CodeField } from "@shared/ui/code-field";
 import { FailureAlert } from "@shared/ui/failure-alert";
 import { NewCodeButton, NoEmailHelp } from "@shared/ui/new-code";
-import { NewPasswordField } from "@shared/ui/new-password-field";
+import {
+  NewPasswordFields,
+  NewPasswordRules,
+} from "@shared/ui/new-password-fields";
 
 import { PASSWORD_RESET_STRINGS } from "../config/strings";
 import { changeFailed, sendingFailed } from "../model/failure-texts";
@@ -39,10 +44,13 @@ export const ChangeForm = ({
 }) => {
   const codeInput = useRef<HTMLInputElement>(null);
   const passwordInput = useRef<HTMLInputElement>(null);
+  const confirmationInput = useRef<HTMLInputElement>(null);
   const [code, setCode] = useState("");
   const [length, setLength] = useState(0);
   const [isIncomplete, setIsIncomplete] = useState(false);
   const [passwordProblem, setPasswordProblem] = useState<PasswordProblem>();
+  const [confirmationProblem, setConfirmationProblem] =
+    useState<ConfirmationProblem>();
   const change = useChangePassword(id);
   const renew = useSendCode();
   const isBusy = change.isPending || renew.isPending;
@@ -57,6 +65,7 @@ export const ChangeForm = ({
     renew.reset();
     setIsIncomplete(false);
     setPasswordProblem(undefined);
+    setConfirmationProblem(undefined);
   };
 
   const changeCode = (value: string) => {
@@ -89,18 +98,25 @@ export const ChangeForm = ({
     }
     clearMessages();
 
-    // Read from the field, because a password manager can fill it without an event for React.
+    // Read from the fields, because a password manager can fill them without an event for React.
     const password = passwordInput.current?.value ?? "";
     const isCodeIncomplete = code.length < CODE_LENGTH;
     const foundProblem = findPasswordProblem(password);
+    const foundConfirmationProblem = findConfirmationProblem(
+      password,
+      confirmationInput.current?.value ?? "",
+    );
     setLength(passwordLength(password));
     setIsIncomplete(isCodeIncomplete);
     setPasswordProblem(foundProblem);
+    setConfirmationProblem(foundConfirmationProblem);
 
     if (isCodeIncomplete) {
       codeInput.current?.focus();
     } else if (foundProblem !== undefined) {
       passwordInput.current?.focus();
+    } else if (foundConfirmationProblem !== undefined) {
+      confirmationInput.current?.focus();
     } else {
       change.mutate({ code, password }, { onError: showRefusal });
     }
@@ -169,17 +185,20 @@ export const ChangeForm = ({
           problem={problem}
           onChange={changeCode}
         />
-        <NewPasswordField
-          ref={passwordInput}
+        <NewPasswordFields
+          passwordRef={passwordInput}
+          confirmationRef={confirmationInput}
           label={STRINGS.password}
+          hint={<NewPasswordRules length={length} problem={passwordProblem} />}
           problem={passwordProblem}
+          confirmationProblem={confirmationProblem}
           length={length}
           onLengthChange={setLength}
+          onChange={() => {
+            setConfirmationProblem(undefined);
+          }}
           isSending={change.isPending}
         />
-        <p className="m-0 text-xs text-(--color-zinc-600)">
-          {STRINGS.signsOut}
-        </p>
         <Button
           type="submit"
           size="lg"

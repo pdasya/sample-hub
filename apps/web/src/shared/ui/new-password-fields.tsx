@@ -1,8 +1,9 @@
 import { CheckIcon } from "lucide-react";
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 
 import { SHARED_STRINGS } from "../config";
 import {
+  ConfirmationProblem,
   isLongEnough,
   isTooLong,
   passwordLength,
@@ -32,8 +33,18 @@ const errorText = (problem: PasswordProblem | undefined, length: number) => {
   }
 };
 
+const confirmationError = (problem: ConfirmationProblem | undefined) => {
+  if (problem === undefined) {
+    return undefined;
+  }
+
+  return problem === ConfirmationProblem.Missing
+    ? STRINGS.confirmMissing
+    : STRINGS.confirmDifferent;
+};
+
 /** Leaves out what the error already says, and praises no password that was refused. */
-const Rules = ({
+export const NewPasswordRules = ({
   length,
   problem,
 }: {
@@ -54,36 +65,63 @@ const Rules = ({
   </>
 );
 
-export const NewPasswordField = ({
-  ref,
+/** A new password, typed twice. The form compares them when it is sent. */
+export const NewPasswordFields = ({
+  passwordRef,
+  confirmationRef,
   label,
+  hint,
   problem,
+  confirmationProblem,
   length,
   onLengthChange,
+  onChange,
   isSending,
   defaultValue,
 }: {
-  ref: Ref<HTMLInputElement>;
+  passwordRef: Ref<HTMLInputElement>;
+  confirmationRef: Ref<HTMLInputElement>;
   label: string;
+  hint?: ReactNode;
   problem: PasswordProblem | undefined;
+  confirmationProblem: ConfirmationProblem | undefined;
   /** From `passwordLength`. The form holds it, because it also reads what was filled in unseen. */
   length: number;
   onLengthChange: (length: number) => void;
+  /** After each change of either field: what was said about the two is out of date. */
+  onChange: () => void;
   isSending: boolean;
   defaultValue?: string;
-}) => (
-  <Field
-    ref={ref}
-    label={label}
-    hint={<Rules length={length} problem={problem} />}
-    error={errorText(problem, length)}
-    type="password"
-    isSending={isSending}
-    name="password"
-    autoComplete="new-password"
-    defaultValue={defaultValue}
-    onChange={(event) => {
-      onLengthChange(passwordLength(event.target.value));
-    }}
-  />
-);
+}) => {
+  const shared = {
+    type: "password",
+    isSending,
+    autoComplete: "new-password",
+    defaultValue,
+  };
+
+  return (
+    <>
+      <Field
+        {...shared}
+        ref={passwordRef}
+        label={label}
+        hint={hint}
+        error={errorText(problem, length)}
+        name="password"
+        onChange={(event) => {
+          onLengthChange(passwordLength(event.target.value));
+          onChange();
+        }}
+      />
+      <Field
+        {...shared}
+        ref={confirmationRef}
+        label={STRINGS.confirm}
+        error={confirmationError(confirmationProblem)}
+        name="password-confirmation"
+        onChange={onChange}
+      />
+    </>
+  );
+};

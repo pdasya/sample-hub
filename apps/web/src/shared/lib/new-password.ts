@@ -7,6 +7,11 @@ export enum PasswordProblem {
   Invalid,
 }
 
+export enum ConfirmationProblem {
+  Missing,
+  Different,
+}
+
 /** The code of the API for a password that is long enough, but easy to guess. */
 enum DetailCode {
   WeakPassword = "weak_password",
@@ -32,6 +37,23 @@ export const findPasswordProblem = (password: string) => {
   }
 
   return isTooLong(length) ? PasswordProblem.TooLong : undefined;
+};
+
+/** Undefined while the password itself has to change, because then both are typed again. */
+export const findConfirmationProblem = (
+  password: string,
+  confirmation: string,
+) => {
+  if (
+    findPasswordProblem(password) !== undefined ||
+    password === confirmation
+  ) {
+    return undefined;
+  }
+
+  return confirmation === ""
+    ? ConfirmationProblem.Missing
+    : ConfirmationProblem.Different;
 };
 
 /** What the API refused about the password. Undefined if it did not refuse it. */
