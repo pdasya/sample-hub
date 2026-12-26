@@ -100,7 +100,8 @@ FormulaField = Field(
     description="The general formula, such as `Bi2-xSbxTe3`, or null if the samples have none in "
     "common. It is kept as typed. Variables are x, y, z and Greek letters, others need an "
     "underscore before the amount, as in `Bi_{2-a}Sb_aTe3`. An amount can also be written as "
-    "`(2-x)` or with subscript characters. If the formula cannot be read, the detail of the error "
+    "`(2-x)` or with subscript characters. Several substances are written as "
+    "`(1-x)PbTe-xSrTe`, `Bi2Te3 + 1 wt% Cu` or `SnSe:Na`. If the formula cannot be read, the detail of the error "
     "has the `position` and one of the codes "
     + ", ".join(f"`{problem}`" for problem in FormulaProblem)
     + "."

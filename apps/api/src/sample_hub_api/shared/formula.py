@@ -1,4 +1,7 @@
-"""Reading a chemical formula, also a general one with variables such as Bi2-xSbxTe3."""
+"""Reading a chemical formula, also a general one with variables such as Bi2-xSbxTe3.
+
+It can consist of several substances: (1-x)PbTe-xSrTe, SnSe:Na or Bi2Te3 + 1 wt% Cu.
+"""
 
 import re
 from enum import StrEnum
@@ -13,7 +16,9 @@ ELEMENTS = frozenset(
 )
 
 # One character for one, so that a position in the result is also one in the typed text.
-_PLAIN = str.maketrans("₀₁₂₃₄₅₆₇₈₉₊₋₍₎ₓ−–\u2010\u2011", "0123456789+-()x----")
+_PLAIN = str.maketrans(
+    "₀₁₂₃₄₅₆₇₈₉₊₋₍₎ₓ−–\u2010\u2011\u00a0\u2009\u202f•∙⋅", "0123456789+-()x----   ···"
+)
 
 _CLOSING = {"(": ")", "[": "]"}
 _CYRILLIC = re.compile("[\u0400-\u052f]")
@@ -25,6 +30,9 @@ _GREEK = "Δα-ωϕϵ"
 _VARIABLE = re.compile(f"[xyz{_GREEK}]")
 _MARKED_VARIABLE = re.compile(f"[a-z{_GREEK}]")
 _BRACKETED_AMOUNT = re.compile(f"\\(+[0-9a-z{_GREEK}]")
+_PERCENT = re.compile(r" *(?:(?:wt|at|mol|vol)\.? ?)?%")
+# A sign and then a share: +1wt%Cu. There is no element between them.
+_SHARE_AHEAD = re.compile(r"[+-][^A-Z%]*%")
 # Far above real use. Without a limit, a row of brackets would exhaust the stack of calls.
 _MAX_DEPTH = 10
 
@@ -36,6 +44,7 @@ class FormulaProblem(StrEnum):
     CYRILLIC_LETTER = "formula_cyrillic_letter"
     BRACKET = "formula_bracket"
     AMOUNT = "formula_amount"
+    MISSING_SUBSTANCE = "formula_missing_substance"
     DECIMAL_COMMA = "formula_decimal_comma"
     CHARACTER = "formula_character"
 
@@ -49,11 +58,17 @@ class FormulaError(ValueError):
         self.position = position
 
 
-def check_formula(formula: str) -> None:
-    """Raises FormulaError if it cannot be read.
+def check_formula(formula: str) -> list[str]:
+    """The substances as typed, without the number or share before each. Raises FormulaError if the
+    formula cannot be read.
 
     Brackets can be nested, and (Bi,Sb) means a site that several elements share. An amount can be
     written as 2-x, (2-x), _2-x or _{2-x}, and with subscript characters.
+
+    A substance can have a number or a share before it, and follows the one before it after a plus,
+    a minus, a dot as in CuSO4·5H2O, or a colon for doping. Between amounts, 3-x is part of the
+    amount in Bi2Te3-xSex. It separates two substances if there is a space before the sign or a
+    number before the first substance, as in (1-x)Bi2Te3-xSb2Te3, or if a percentage follows.
     """
     cyrillic = _CYRILLIC.search(formula)
     if cyrillic:
@@ -62,7 +77,8 @@ def check_formula(formula: str) -> None:
             cyrillic.start(),
             f"{cyrillic[0]!r} is a Cyrillic letter",
         )
-    _Reader(formula.translate(_PLAIN)).read()
+    spans = _Reader(formula.translate(_PLAIN)).read()
+    return [formula[start:end] for start, end in spans]
 
 
 class _Reader:
@@ -73,13 +89,51 @@ class _Reader:
         self.position = 0
         self.depth = 0
         self.variable = _VARIABLE
+        # Inside a substance a sign can also start the next one, see `check_formula()`.
+        self.is_in_substance = False
+        self.has_coefficient = False
 
-    def read(self) -> None:
+    def read(self) -> list[tuple[int, int]]:
+        """Where each substance starts and ends."""
+        separators = {"+", "-", "·", ":"}
+        substances = [self._read_substance(before=0)]
+        while self.position < len(self.text):
+            end = self.position
+            self._skip_spaces()
+            before, separator = self.position, self._next()
+            if separator not in separators:
+                self.position = end
+                raise self._unexpected()
+            # Several dopants: SnSe:Na,Ag.
+            separators = {"+", "-", "·", ":"} | ({","} if separator in {":", ","} else set())
+            self.position += 1
+            self._skip_spaces()
+            substances.append(self._read_substance(before))
+        return substances
+
+    def _read_substance(self, before: int) -> tuple[int, int]:
+        """Such as PbTe, xSrTe, (1-x)PbTe or 1 wt% Cu. `before` is what comes before it."""
+        self.has_coefficient = self._starts_factor()
+        if self.has_coefficient:
+            before = self.position
+            self._read_sum(before)
+            percent = _PERCENT.match(self.text, self.position)
+            if percent:
+                self.position = percent.end()
+            self._skip_spaces()
+        start = self.position
+        self.is_in_substance = True
         self._read_parts()
-        if self._next() in {")", "]"}:
-            raise self._error(FormulaProblem.BRACKET, f"No open bracket for {self._next()!r}")
-        if self.position < len(self.text):
-            raise self._unexpected()
+        self.is_in_substance = False
+        if self.position == start:
+            if self._next():
+                raise self._unexpected()
+            raise self._error(FormulaProblem.MISSING_SUBSTANCE, "A substance is missing", before)
+        return start, self.position
+
+    def _skip_spaces(self) -> None:
+        while self._next() == " ":
+            self.position += 1
 
     def _next(self) -> str:
         return self.text[self.position : self.position + 1]
@@ -170,10 +224,23 @@ class _Reader:
         """Such as 2-x. `before` is the character that needs an amount after it."""
         while True:
             self._read_product(before)
-            if self._next() not in {"+", "-", "±"}:
+            if self._next() not in {"+", "-", "±"} or self._separates_substances():
                 return
             before = self.position
             self.position += 1
+
+    def _separates_substances(self) -> bool:
+        if not self.is_in_substance or self.depth:
+            return False
+        after = self.text[self.position + 1 : self.position + 2]
+        return self._next() != "±" and (
+            self.has_coefficient
+            or not after
+            or after in " ["
+            or (after.isascii() and after.isupper())
+            or (after == "(" and not _BRACKETED_AMOUNT.match(self.text, self.position + 1))
+            or _SHARE_AHEAD.match(self.text, self.position) is not None
+        )
 
     def _read_product(self, before: int) -> None:
         """Such as 3, 0.2x, 2(1-x), x(1-y) or (1-x)/2."""
@@ -217,6 +284,8 @@ class _Reader:
 
     def _unexpected(self) -> FormulaError:
         character = self._next()
+        if character in {")", "]"}:
+            return self._error(FormulaProblem.BRACKET, f"No open bracket for {character!r}")
         if character in {"+", "-", "±", "_", ".", "/"} and self.position > 0:
             return self._error(
                 FormulaProblem.AMOUNT, f"{character!r} is not part of an amount here"
