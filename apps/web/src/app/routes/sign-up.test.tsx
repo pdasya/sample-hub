@@ -341,8 +341,18 @@ describe("the form", () => {
   test("shows what the API refuses next to its field and keeps what was typed", async () => {
     server.refusals.set(SIGN_UP_PATH, () =>
       refusal(422, ApiErrorCode.ValidationError, [
-        { location: ["body", "email"], code: "string_pattern", message: "" },
-        { location: ["body", "password"], code: "weak_password", message: "" },
+        {
+          location: ["body", "email"],
+          code: "string_pattern",
+          message: "",
+          position: null,
+        },
+        {
+          location: ["body", "password"],
+          code: "weak_password",
+          message: "",
+          position: null,
+        },
       ]),
     );
     await openForm();

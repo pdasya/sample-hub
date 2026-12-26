@@ -19,18 +19,18 @@ class ResponseModel(BaseModel):
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
 
 
-def _check_name(name: str) -> str:
+def check_one_line(text: str) -> str:
     # Control characters, halves of surrogate pairs, separators of lines and of paragraphs.
-    if any(unicodedata.category(character) in {"Cc", "Cs", "Zl", "Zp"} for character in name):
+    if any(unicodedata.category(character) in {"Cc", "Cs", "Zl", "Zp"} for character in text):
         raise ValueError("Control characters are not allowed")
-    return name
+    return text
 
 
 # One line of text, such as the name of a person or of a workspace. The database checks it as well.
 NameText = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=NAME_MAX_LENGTH),
-    AfterValidator(_check_name),
+    AfterValidator(check_one_line),
 ]
 
 

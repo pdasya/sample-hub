@@ -227,7 +227,12 @@ describe("the request", () => {
   test("shows an address that the API refuses next to the field", async () => {
     server.refuse = () =>
       refusal(422, ApiErrorCode.ValidationError, [
-        { location: ["body", "email"], code: "string_pattern", message: "" },
+        {
+          location: ["body", "email"],
+          code: "string_pattern",
+          message: "",
+          position: null,
+        },
       ]);
     await openRequest();
     await sendEmail();
@@ -312,7 +317,7 @@ describe("the new password", () => {
     await openChange();
     server.refuse = () =>
       refusal(422, ApiErrorCode.ValidationError, [
-        { location: ["body", "password"], code, message: "" },
+        { location: ["body", "password"], code, message: "", position: null },
       ]);
     await save();
 
