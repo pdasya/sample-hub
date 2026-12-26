@@ -37,7 +37,7 @@ export const MembersPanel = ({
             member={member}
             isSelf={member.account_id === account?.id}
             canManage={canManage}
-            onStart={notice.clear}
+            notice={notice}
             onAsk={(change, openedFrom) => {
               notice.clear();
               opener.current = openedFrom;

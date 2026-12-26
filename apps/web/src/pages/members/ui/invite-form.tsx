@@ -10,7 +10,7 @@ import { RadioGroup, RadioGroupItem } from "@shared/ui/radio-group";
 
 import { ROLES } from "../config/roles";
 import { MEMBERS_STRINGS } from "../config/strings";
-import { hasCode, useInvite } from "../model/changes";
+import { hasCode, type useInvite } from "../model/changes";
 import { ChangeFailed } from "./change-failed";
 
 const STRINGS = MEMBERS_STRINGS.invite;
@@ -65,16 +65,15 @@ const RoleChoice = ({
 };
 
 export const InviteForm = ({
-  workspaceId,
+  invite,
   onInvited,
 }: {
-  workspaceId: string;
+  invite: ReturnType<typeof useInvite>;
   onInvited: (email: string) => void;
 }) => {
   const email = useRef<HTMLInputElement>(null);
   const [isInvalid, setIsInvalid] = useState(false);
   const [role, setRole] = useState<Role>("viewer");
-  const invite = useInvite(workspaceId);
 
   const isMember = hasCode(invite.error, ApiErrorCode.AlreadyMember);
   const isRefused = hasCode(invite.error, ApiErrorCode.ValidationError);
@@ -98,7 +97,6 @@ export const InviteForm = ({
     invite.mutate(
       { email: address, role },
       {
-        // Not in `useMutation`: there it would also run after the person has closed the form.
         onSuccess: () => {
           onInvited(address);
         },
@@ -153,8 +151,12 @@ export const InviteForm = ({
       <RoleChoice role={role} onChange={setRole} />
       <DialogFooter>
         <DialogClose asChild>
-          <Button variant="outline">
-            {invite.isPending ? STRINGS.close : MEMBERS_STRINGS.cancel}
+          <Button
+            variant="outline"
+            aria-disabled={invite.isPending}
+            className="aria-disabled:opacity-50"
+          >
+            {MEMBERS_STRINGS.cancel}
           </Button>
         </DialogClose>
         <Button

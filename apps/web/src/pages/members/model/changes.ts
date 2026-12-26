@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { useNavigate } from "react-router";
+import { matchPath, useNavigate } from "react-router";
 
 import { ApiError, ApiErrorCode, apiRequest, type Schema } from "@shared/api";
 import { PATHS, workspacePaths } from "@shared/config";
@@ -18,8 +18,12 @@ const useRefreshAfterChange = (workspaceId: string) => {
       return refresh();
     }
 
-    // The person loads the current version with the button of the message.
-    if (!hasCode(error, ApiErrorCode.EditConflict)) {
+    // After a conflict the person loads the current version with the button of the message. Without
+    // a session, loading would lead to the sign-in screen and lose what was typed.
+    if (
+      !hasCode(error, ApiErrorCode.EditConflict) &&
+      !hasCode(error, ApiErrorCode.NotSignedIn)
+    ) {
       void refresh();
     }
 
@@ -62,7 +66,10 @@ export const useMemberChange = (workspaceId: string) => {
       if (
         isSelf &&
         role === null &&
-        window.location.pathname === workspacePaths(workspaceId).members
+        matchPath(
+          workspacePaths(workspaceId).members,
+          window.location.pathname,
+        ) !== null
       ) {
         await navigate(PATHS.home);
       }

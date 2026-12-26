@@ -5,8 +5,6 @@ import { Button } from "@shared/ui/button";
 
 import { MEMBERS_STRINGS } from "../config/strings";
 import { useInvite, useWithdrawal } from "../model/changes";
-import { useRefresh } from "../model/queries";
-import { ChangeFailed } from "./change-failed";
 import type { NoticeControl } from "./notice";
 
 const { invitations: STRINGS, done } = MEMBERS_STRINGS;
@@ -23,6 +21,16 @@ const InvitationState = ({ invitation }: { invitation: Invitation }) => {
   ) : null;
 };
 
+const summary = ({
+  role,
+  invited_by_name: inviter,
+  has_expired: hasExpired,
+  expires_at: end,
+}: Invitation) =>
+  hasExpired
+    ? STRINGS.summary(SHARED_STRINGS.roles[role], inviter)
+    : STRINGS.summaryUntil(SHARED_STRINGS.roles[role], inviter, new Date(end));
+
 const InvitationActions = ({
   workspaceId,
   invitation: { id, email, role },
@@ -36,68 +44,66 @@ const InvitationActions = ({
   const withdrawal = useWithdrawal(workspaceId, () => {
     notice.show(done.withdrawn(email));
   });
-  const refresh = useRefresh(workspaceId);
   const isPending = invite.isPending || withdrawal.isPending;
+
+  const fail = (error: Error, opener: HTMLElement) => {
+    notice.fail({ error, about: email, opener });
+  };
 
   const start = (send: () => void) => {
     if (!isPending) {
       notice.clear();
-      invite.reset();
-      withdrawal.reset();
       send();
     }
   };
 
   return (
-    <>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          aria-label={STRINGS.sendAgainTo(email)}
-          aria-disabled={isPending}
-          className="aria-disabled:opacity-50"
-          onClick={() => {
-            start(() => {
-              invite.mutate(
-                { email, role },
-                {
-                  onSuccess: () => {
-                    notice.show(done.invited(email));
-                  },
+    <div className="flex flex-wrap items-center gap-2">
+      <Button
+        variant="outline"
+        size="sm"
+        aria-label={invite.isPending ? undefined : STRINGS.sendAgainTo(email)}
+        aria-disabled={isPending}
+        className="aria-disabled:opacity-50"
+        onClick={({ currentTarget }) => {
+          start(() => {
+            invite.mutate(
+              { email, role },
+              {
+                onSuccess: () => {
+                  notice.show(done.invited(email));
                 },
-              );
+                onError: (error) => {
+                  fail(error, currentTarget);
+                },
+              },
+            );
+          });
+        }}
+      >
+        {invite.isPending ? STRINGS.sendingAgain : STRINGS.sendAgain}
+      </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-label={
+          withdrawal.isPending ? undefined : STRINGS.withdrawFrom(email)
+        }
+        aria-disabled={isPending}
+        className="aria-disabled:opacity-50"
+        onClick={({ currentTarget }) => {
+          start(() => {
+            withdrawal.mutate(id, {
+              onError: (error) => {
+                fail(error, currentTarget);
+              },
             });
-          }}
-        >
-          {invite.isPending ? STRINGS.sendingAgain : STRINGS.sendAgain}
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={STRINGS.withdrawFrom(email)}
-          aria-disabled={isPending}
-          className="aria-disabled:opacity-50"
-          onClick={() => {
-            start(() => {
-              withdrawal.mutate(id);
-            });
-          }}
-        >
-          {withdrawal.isPending ? STRINGS.withdrawing : STRINGS.withdraw}
-        </Button>
-      </div>
-      <div className="basis-full empty:hidden">
-        <ChangeFailed
-          error={invite.error ?? withdrawal.error}
-          onReload={() => {
-            invite.reset();
-            withdrawal.reset();
-            void refresh();
-          }}
-        />
-      </div>
-    </>
+          });
+        }}
+      >
+        {withdrawal.isPending ? STRINGS.withdrawing : STRINGS.withdraw}
+      </Button>
+    </div>
   );
 };
 
@@ -119,10 +125,7 @@ export const InvitationRow = ({
         <InvitationState invitation={invitation} />
       </p>
       <p className="m-0 text-[13px] wrap-anywhere text-(--color-zinc-600)">
-        {SHARED_STRINGS.roles[invitation.role]}, {STRINGS.invitedBy}{" "}
-        <bdi>{invitation.invited_by_name}</bdi>
-        {!invitation.has_expired &&
-          `, ${STRINGS.worksUntil(new Date(invitation.expires_at))}`}
+        {summary(invitation)}
       </p>
     </div>
     {canManage && (

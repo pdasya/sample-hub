@@ -11,7 +11,12 @@ import {
 } from "@shared/ui/screen-states";
 
 import { MEMBERS_STRINGS } from "../config/strings";
-import { invitationsQuery, membersQuery, useWorkspace } from "../model/queries";
+import {
+  invitationsQuery,
+  membersQuery,
+  useRefresh,
+  useWorkspace,
+} from "../model/queries";
 import { InvitationsPanel } from "./invitations-panel";
 import { InviteDialog } from "./invite-dialog";
 import { MembersPanel } from "./members-panel";
@@ -35,7 +40,7 @@ const SharedSpace = ({
     refetchInterval: ({ state }) =>
       state.data?.some(isWaiting) === true && UNSENT_CHECK_MS,
   });
-  const { control, notice } = useNotice();
+  const { control, titleRef, notice } = useNotice(useRefresh(id));
   const isLoaded = members.data !== undefined && invitations.data !== undefined;
   const error = members.error ?? invitations.error;
 
@@ -78,11 +83,17 @@ const SharedSpace = ({
   return (
     <>
       <PageHeading
+        titleRef={titleRef}
         title={MEMBERS_STRINGS.title}
         subtitle={MEMBERS_STRINGS.subtitle}
         actions={
-          canManage &&
-          isLoaded && <InviteDialog workspaceId={id} notice={control} />
+          isLoaded && (
+            <InviteDialog
+              workspaceId={id}
+              canManage={canManage}
+              notice={control}
+            />
+          )
         }
       />
       {notice}

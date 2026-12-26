@@ -1,5 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -83,8 +84,12 @@ const server = {
   members: [] as Member[],
   invitations: [] as Invitation[],
   refusal: undefined as (() => Response) | undefined,
+  isSignedOut: false,
   received: [] as { method: string; path: string; body: unknown }[],
 };
+
+const refusalOf = (status: number, code: ApiErrorCode) =>
+  Response.json({ code, message: "for developers", details: [] }, { status });
 
 const read = (path: string) => {
   switch (path) {
@@ -124,6 +129,10 @@ const answer = async (request: Request): Promise<Response> => {
   const { method } = request;
   const path = new URL(request.url).pathname;
 
+  if (server.isSignedOut) {
+    return refusalOf(401, ApiErrorCode.NotSignedIn);
+  }
+
   if (method === "GET") {
     return Response.json(read(path));
   }
@@ -160,8 +169,7 @@ const answer = async (request: Request): Promise<Response> => {
 };
 
 const refuse = (status: number, code: ApiErrorCode) => {
-  server.refusal = () =>
-    Response.json({ code, message: "for developers", details: [] }, { status });
+  server.refusal = () => refusalOf(status, code);
 };
 
 beforeEach(() => {
@@ -170,6 +178,7 @@ beforeEach(() => {
     members: [ME, COLLEAGUE],
     invitations: [INVITED],
     refusal: undefined,
+    isSignedOut: false,
     received: [],
   });
   vi.stubGlobal("fetch", answer);
@@ -468,3 +477,72 @@ test("an owner withdraws an invitation", async () => {
   ]);
   expect(await screen.findByText(invitations.none)).toBeTruthy();
 });
+
+test("a change without a session keeps the screen and the typed address", async () => {
+  await open();
+  await screen.findByText(INVITED.email);
+  server.isSignedOut = true;
+  await fillInvitation("new@example.com");
+
+  await screen.findByText(failedChange.notSignedIn.title);
+  // Time for a wrong reload of the lists, which would lead to the sign-in screen.
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  expect(router.state.location.pathname).toBe(workspacePaths(GROUP.id).members);
+  expect(screen.getByLabelText<HTMLInputElement>(invite.email).value).toBe(
+    "new@example.com",
+  );
+});
+
+test("the form stays open for someone who may not invite any more", async () => {
+  await open();
+  await screen.findByText(INVITED.email);
+  server.workspaces = [
+    PERSONAL,
+    { ...GROUP, role: "viewer", can_manage: false },
+  ];
+  refuse(403, ApiErrorCode.Forbidden);
+  await fillInvitation("new@example.com");
+
+  await screen.findByText(failedChange.forbidden.title);
+  await waitFor(() => {
+    expect(screen.queryAllByRole("combobox", { hidden: true })).toEqual([]);
+  });
+  expect(screen.getByText(failedChange.forbidden.title)).toBeTruthy();
+  await click(MEMBERS_STRINGS.cancel);
+  await waitFor(() => {
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { name: MEMBERS_STRINGS.title }),
+    );
+  });
+});
+
+test.each([
+  [
+    "withdrawing",
+    invitations.withdrawFrom(INVITED.email),
+    404,
+    ApiErrorCode.NotFound,
+    failedChange.notFound.title,
+  ],
+  [
+    "sending again",
+    invitations.sendAgainTo(INVITED.email),
+    409,
+    ApiErrorCode.AlreadyMember,
+    invite.alreadyMember.title,
+  ],
+])(
+  "%s an invitation that was just accepted says so after its row is gone",
+  async (_, button, status, code, text) => {
+    await open();
+    await screen.findByText(INVITED.email);
+    server.invitations = [];
+    refuse(status, code);
+    await click(button);
+
+    expect(await screen.findByText(invitations.none)).toBeTruthy();
+    const failure = screen.getByRole("group", { name: INVITED.email });
+    expect(within(failure).getByText(text)).toBeTruthy();
+    expect(document.activeElement).toBe(failure);
+  },
+);

@@ -1,6 +1,12 @@
 import type { Schema } from "@shared/api";
 import { LANGUAGE, localized } from "@shared/config";
 
+/** Keeps a name with characters that change the direction of writing from garbling the text. */
+const isolated = (name: string) => `\u2068${name}\u2069`;
+
+const longDate = (time: Date) =>
+  new Intl.DateTimeFormat(LANGUAGE, { dateStyle: "long" }).format(time);
+
 export const MEMBERS_STRINGS = localized({
   en: {
     title: "Members & access",
@@ -56,9 +62,10 @@ export const MEMBERS_STRINGS = localized({
     invitations: {
       title: "Open invitations",
       none: "Nobody is invited at the moment.",
-      invitedBy: "invited by",
-      worksUntil: (time: Date) =>
-        `works until ${new Intl.DateTimeFormat(LANGUAGE, { dateStyle: "long" }).format(time)}`,
+      summary: (role: string, inviter: string) =>
+        `${role}, invited by ${isolated(inviter)}`,
+      summaryUntil: (role: string, inviter: string, end: Date) =>
+        `${role}, invited by ${isolated(inviter)}, works until ${longDate(end)}`,
       expired: "Expired",
       notSent: "Email not sent yet",
       sendAgain: "Send again",
