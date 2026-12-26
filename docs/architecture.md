@@ -95,7 +95,7 @@ Decided on 2026-12-25: the API uses SQLAlchemy asynchronously (`AsyncSession`), 
 - **A workspace always keeps an owner.** The last one can neither be removed nor get a lower role, also when two owners remove each other at the same moment.
 - **A removed member loses access with the next request.** Their account and what they added stay.
 - **The open workspace is in the address of every screen,** as in `/workspaces/<id>/series`, so a link opens the same one for a colleague. `/` leads to the personal workspace.
-- **Not built yet:** the screens for the members and for inviting them ([#32](https://github.com/pdasya/sample-hub/issues/32)).
+- **The screen for members shows everyone the same lists,** and only owners the buttons. Whether a person is one is said by `can_manage` in the answer of the API, so that the table above stays the only place with the rule. An owner who gives up their own role or leaves is asked first, because only another owner can undo it.
 
 ### Invitations
 

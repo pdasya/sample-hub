@@ -63,6 +63,7 @@ const show = () => {
       name: null,
       version: 1,
       role: "owner",
+      can_manage: false,
     },
   ]);
   render(

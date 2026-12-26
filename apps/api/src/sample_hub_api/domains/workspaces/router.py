@@ -15,7 +15,7 @@ from sample_hub_api.domains.workspaces.schemas import (
     WorkspaceRenaming,
     WorkspaceSummary,
 )
-from sample_hub_api.shared.access.roles import Role
+from sample_hub_api.shared.access.roles import Action, Role, may
 from sample_hub_api.shared.access.workspaces import WorkspaceAccess, list_open_workspaces
 from sample_hub_api.shared.errors import ApiError
 from sample_hub_api.shared.http.session import DatabaseSession
@@ -116,6 +116,7 @@ def _summary(access: WorkspaceAccess) -> WorkspaceSummary:
         name=access.workspace.name,
         version=access.workspace.version,
         role=access.role,
+        can_manage=not access.workspace.is_personal and may(access.role, Action.MANAGE),
     )
 
 
