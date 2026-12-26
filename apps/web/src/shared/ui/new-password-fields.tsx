@@ -27,6 +27,8 @@ const errorText = (problem: PasswordProblem | undefined, length: number) => {
   switch (problem) {
     case PasswordProblem.TooEasy:
       return STRINGS.tooEasy;
+    case PasswordProblem.WellKnown:
+      return STRINGS.wellKnown;
     case PasswordProblem.Invalid:
       return STRINGS.invalid;
     default:

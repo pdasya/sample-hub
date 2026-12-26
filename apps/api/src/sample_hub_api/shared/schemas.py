@@ -43,7 +43,7 @@ def _check_unicode(password: SecretStr) -> SecretStr:
     return password
 
 
-# Any password that can be hashed. A new one also has to pass `is_weak_password()`.
+# Any password that can be hashed. A new one also has to pass `find_password_weakness()`.
 PasswordText = Annotated[
     SecretStr, Field(min_length=1, max_length=1024), AfterValidator(_check_unicode)
 ]

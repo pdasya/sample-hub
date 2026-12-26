@@ -22,6 +22,8 @@ export const SHARED_STRINGS = localized({
         `Use at least 15 characters. Now it has ${String(length)}.`,
       tooEasy:
         "This password is too easy to guess: it is your email address, one part repeated or a sequence.",
+      wellKnown:
+        "This password is on a list of common and leaked passwords, which attackers try first. Choose another one.",
       tooLong: "Use at most 1024 characters.",
       invalid: "This password cannot be used. Choose another one.",
       confirm: "Confirm password",

@@ -4,6 +4,7 @@ export enum PasswordProblem {
   TooShort,
   TooLong,
   TooEasy,
+  WellKnown,
   Invalid,
 }
 
@@ -12,9 +13,10 @@ export enum ConfirmationProblem {
   Different,
 }
 
-/** The code of the API for a password that is long enough, but easy to guess. */
+/** The codes of the API for a password that is long enough, but easy to guess. */
 enum DetailCode {
   WeakPassword = "weak_password",
+  KnownPassword = "known_password",
 }
 
 const PASSWORD_MIN_LENGTH = 15;
@@ -75,7 +77,12 @@ export const readPasswordProblem = (error: Error | null) => {
     return undefined;
   }
 
-  return detail.code === (DetailCode.WeakPassword as string)
-    ? PasswordProblem.TooEasy
-    : PasswordProblem.Invalid;
+  switch (detail.code) {
+    case DetailCode.WeakPassword as string:
+      return PasswordProblem.TooEasy;
+    case DetailCode.KnownPassword as string:
+      return PasswordProblem.WellKnown;
+    default:
+      return PasswordProblem.Invalid;
+  }
 };

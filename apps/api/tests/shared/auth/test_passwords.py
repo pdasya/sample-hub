@@ -3,7 +3,12 @@ from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 
 from sample_hub_api.shared.auth import passwords
-from sample_hub_api.shared.auth.passwords import check_password, hash_password
+from sample_hub_api.shared.auth.passwords import (
+    PasswordWeakness,
+    check_password,
+    find_password_weakness,
+    hash_password,
+)
 
 PASSWORD = "invented-password"
 
@@ -43,3 +48,30 @@ async def test_missing_hash_costs_as_much_as_a_wrong_password(
 
 def test_equal_passwords_get_different_hashes() -> None:
     assert hash_password(PASSWORD) != hash_password(PASSWORD)
+
+
+@pytest.mark.parametrize(
+    "password",
+    [
+        "1qaz2wsx3edc4rfv",
+        "maytheforcebewithyou",
+        "MayTheForceBeWithYou",
+        "may the force be with you",
+    ],
+)
+def test_password_on_the_list_is_well_known_in_any_spelling(password: str) -> None:
+    assert find_password_weakness(password, email=None) is PasswordWeakness.WELL_KNOWN
+
+
+@pytest.mark.parametrize(
+    "password",
+    [
+        PASSWORD,
+        "an invented phrase about crystals",
+        # On the list only without the spaces, and too short then to say anything about this one.
+        "p a s s w o r d",
+        "~" + "invented" * 127,
+    ],
+)
+def test_other_passwords_are_accepted(password: str) -> None:
+    assert find_password_weakness(password, email=None) is None
