@@ -14,6 +14,8 @@ export const SHARED_STRINGS = localized({
       explanation:
         "We send at most 5 within an hour. Try again later, up to an hour from now.",
     },
+    showPassword: "Show password",
+    hidePassword: "Hide password",
     newPassword: {
       length: "At least 15 characters. A phrase of a few words works well.",
       longEnough: "Long enough",
