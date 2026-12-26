@@ -223,7 +223,7 @@ describe("the form", () => {
     );
 
     expect(rules?.textContent).toContain(SIGN_UP_STRINGS.passwordLength);
-    expect(rules?.textContent).toContain(SIGN_UP_STRINGS.passwordPredictable);
+    expect(rules?.textContent).toContain(SIGN_UP_STRINGS.passwordNotEmail);
 
     type(password, VALUES.password);
     expect(rules?.textContent).toContain(SIGN_UP_STRINGS.passwordLongEnough);

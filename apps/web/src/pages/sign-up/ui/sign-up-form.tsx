@@ -68,7 +68,7 @@ const PasswordRules = ({
     {!isLongEnough(length) && !isTooShortShown && (
       <p className="m-0">{SIGN_UP_STRINGS.passwordLength}</p>
     )}
-    <p className="m-0">{SIGN_UP_STRINGS.passwordPredictable}</p>
+    <p className="m-0">{SIGN_UP_STRINGS.passwordNotEmail}</p>
   </>
 );
 

@@ -12,8 +12,7 @@ export const SIGN_UP_STRINGS = localized({
     passwordLength:
       "At least 15 characters. A phrase of a few words works well.",
     passwordLongEnough: "Long enough",
-    passwordPredictable:
-      "Not your email address, one part repeated or a sequence like 123456789012345.",
+    passwordNotEmail: "Not your email address.",
     passwordTooShort: (length: number) =>
       `Use at least 15 characters. Now it has ${String(length)}.`,
     passwordTooEasy:
