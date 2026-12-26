@@ -16,6 +16,7 @@ import { ROLES } from "../config/roles";
 import { MEMBERS_STRINGS } from "../config/strings";
 import { type MemberChange, useMemberChange } from "../model/changes";
 import type { NoticeControl } from "./notice";
+import { RoleHint, RoleIcon } from "./role-icon";
 
 const RoleSelect = ({
   ref,
@@ -40,14 +41,21 @@ const RoleSelect = ({
       ref={ref}
       aria-label={MEMBERS_STRINGS.roleOf(name)}
       aria-busy={isPending}
-      className="w-28 aria-busy:opacity-50"
+      className="w-32 aria-busy:opacity-50"
     >
-      <SelectValue />
+      <span className="flex items-center gap-2">
+        {/* Outside of the value, which the mouse passes through. */}
+        <RoleHint role={role} />
+        <SelectValue>{SHARED_STRINGS.roles[role]}</SelectValue>
+      </span>
     </SelectTrigger>
     <SelectContent>
       {ROLES.map((value) => (
         <SelectItem key={value} value={value}>
-          {SHARED_STRINGS.roles[value]}
+          <span className="flex items-center gap-2">
+            <RoleIcon role={value} />
+            {SHARED_STRINGS.roles[value]}
+          </span>
         </SelectItem>
       ))}
     </SelectContent>
@@ -136,7 +144,9 @@ export const MemberRow = ({
           </Button>
         </div>
       ) : (
-        <span>{SHARED_STRINGS.roles[member.role]}</span>
+        <RoleHint role={member.role}>
+          {SHARED_STRINGS.roles[member.role]}
+        </RoleHint>
       )}
     </li>
   );

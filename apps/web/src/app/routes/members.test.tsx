@@ -546,3 +546,13 @@ test.each([
     expect(document.activeElement).toBe(failure);
   },
 );
+
+test("hovering over a role shows what it allows", async () => {
+  await open();
+  const select = await findRoleSelect(COLLEAGUE.name);
+  const icon = select.querySelector("svg")?.parentElement;
+  fireEvent.pointerMove(icon as HTMLElement, { pointerType: "mouse" });
+
+  const hint = await screen.findByRole("tooltip");
+  expect(hint.textContent).toBe(MEMBERS_STRINGS.roleAccess.viewer);
+});

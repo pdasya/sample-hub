@@ -12,6 +12,7 @@ import { ROLES } from "../config/roles";
 import { MEMBERS_STRINGS } from "../config/strings";
 import { hasCode, type useInvite } from "../model/changes";
 import { ChangeFailed } from "./change-failed";
+import { RoleIcon } from "./role-icon";
 
 const STRINGS = MEMBERS_STRINGS.invite;
 
@@ -47,7 +48,11 @@ const RoleChoice = ({
               className="mt-0.5"
             />
             <div>
-              <label htmlFor={`${id}-${value}`} className="font-medium">
+              <label
+                htmlFor={`${id}-${value}`}
+                className="flex items-center gap-1.5 font-medium"
+              >
+                <RoleIcon role={value} />
                 {SHARED_STRINGS.roles[value]}
               </label>
               <p

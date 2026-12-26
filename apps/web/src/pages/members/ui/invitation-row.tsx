@@ -6,6 +6,7 @@ import { Button } from "@shared/ui/button";
 import { MEMBERS_STRINGS } from "../config/strings";
 import { useInvite, useWithdrawal } from "../model/changes";
 import type { NoticeControl } from "./notice";
+import { RoleHint } from "./role-icon";
 
 const { invitations: STRINGS, done } = MEMBERS_STRINGS;
 
@@ -124,7 +125,10 @@ export const InvitationRow = ({
         {invitation.email}
         <InvitationState invitation={invitation} />
       </p>
-      <p className="m-0 text-[13px] wrap-anywhere text-(--color-zinc-600)">
+      <p className="m-0 flex gap-1.5 text-[13px] wrap-anywhere text-(--color-zinc-600)">
+        <span className="mt-0.5 flex-none">
+          <RoleHint role={invitation.role} />
+        </span>
         {summary(invitation)}
       </p>
     </div>
