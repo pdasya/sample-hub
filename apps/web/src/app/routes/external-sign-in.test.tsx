@@ -87,6 +87,10 @@ const answerGet = (path: string) => {
     return refusal(401, ApiErrorCode.NotSignedIn);
   }
 
+  if (path.endsWith("/series")) {
+    return Response.json([]);
+  }
+
   return Response.json(
     path === "/api/workspaces" ? [PERSONAL] : SIGNED_IN.account,
   );

@@ -3,7 +3,7 @@ import { CheckIcon, ChevronsUpDownIcon, PlusIcon } from "lucide-react";
 import { type ComponentProps, useId, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 
-import type { Schema } from "@shared/api";
+import { type Schema, workspacesQuery } from "@shared/api";
 import { SHARED_STRINGS, workspacePaths } from "@shared/config";
 import { Button } from "@shared/ui/button";
 import {
@@ -16,11 +16,7 @@ import {
 
 import { APP_STRINGS } from "../config/strings";
 import { NewWorkspaceDialog } from "./new-workspace-dialog";
-import {
-  useOpenWorkspace,
-  workspaceName,
-  workspacesQuery,
-} from "./open-workspace";
+import { useOpenWorkspace, workspaceName } from "./open-workspace";
 
 type Workspace = Schema<"WorkspaceSummary">;
 

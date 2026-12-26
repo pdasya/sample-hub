@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { UserIcon } from "lucide-react";
 import { useParams } from "react-router";
 
-import type { Schema } from "@shared/api";
+import { type Schema, useWorkspace } from "@shared/api";
 import { PageHeading } from "@shared/ui/layout";
 import {
   EmptyState,
@@ -11,12 +11,7 @@ import {
 } from "@shared/ui/screen-states";
 
 import { MEMBERS_STRINGS } from "../config/strings";
-import {
-  invitationsQuery,
-  membersQuery,
-  useRefresh,
-  useWorkspace,
-} from "../model/queries";
+import { invitationsQuery, membersQuery, useRefresh } from "../model/queries";
 import { InvitationsPanel } from "./invitations-panel";
 import { InviteDialog } from "./invite-dialog";
 import { MembersPanel } from "./members-panel";

@@ -1,7 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type SubmitEvent, useRef, useState } from "react";
 
-import { ApiErrorCode, apiRequest, hasCode, type Schema } from "@shared/api";
+import {
+  ApiErrorCode,
+  apiRequest,
+  hasCode,
+  type Schema,
+  workspacesQuery,
+} from "@shared/api";
 import { useUnsavedInput } from "@shared/lib/unsaved-input";
 import { Button } from "@shared/ui/button";
 import { ChangeFailedAlert } from "@shared/ui/change-failed-alert";
@@ -9,7 +15,6 @@ import { DialogClose, DialogFooter } from "@shared/ui/dialog";
 import { Field } from "@shared/ui/field";
 
 import { APP_STRINGS } from "../config/strings";
-import { workspacesQuery } from "./open-workspace";
 
 const STRINGS = APP_STRINGS.newSpace;
 

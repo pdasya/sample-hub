@@ -1,13 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMatch } from "react-router";
 
-import { apiQuery, type Schema } from "@shared/api";
+import { type Schema, workspacesQuery } from "@shared/api";
 import { workspacePaths } from "@shared/config";
 
 import { APP_STRINGS } from "../config/strings";
-
-/** Only the workspaces that the person can open. */
-export const workspacesQuery = apiQuery("/api/workspaces");
 
 export const WORKSPACE_PATTERNS = workspacePaths(":workspaceId");
 
