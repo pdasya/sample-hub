@@ -26,6 +26,7 @@ from tests.factories import (
     make_sample,
     make_series,
     make_shared_workspace,
+    make_step,
 )
 
 # Invented, like all values here.
@@ -36,6 +37,7 @@ NEW_SERIES: dict[str, Any] = {
         {"name": "x", "quantity": "number", "unit": "1"},
         {"name": "T_ann", "quantity": "temperature", "unit": "°C"},
     ],
+    "step_template_id": None,
 }
 
 NUMBER = {"quantity": "number", "unit": "1"}
@@ -81,6 +83,7 @@ async def test_an_editor_creates_a_series(client: AsyncClient, session: AsyncSes
             {"id": first["id"], **NEW_SERIES["parameters"][0], "value_count": 0},
             {"id": second["id"], **NEW_SERIES["parameters"][1], "value_count": 0},
         ],
+        "steps": [],
         "version": 1,
         "can_edit": True,
     }
@@ -127,7 +130,12 @@ async def test_a_series_needs_neither_formula_nor_parameters(
 
     created = await client.post(
         f"/api/workspaces/{workspace.id}/series",
-        json={"name": "Invented Trials", "formula": None, "parameters": []},
+        json={
+            "name": "Invented Trials",
+            "formula": None,
+            "parameters": [],
+            "step_template_id": None,
+        },
     )
 
     assert created.status_code == 201
@@ -501,6 +509,7 @@ async def test_a_long_list_takes_as_many_statements_as_a_short_one(
             series = await make_series(session, workspace, owner)
             for _ in range(2):
                 await make_parameter(session, series)
+                await make_step(session, series)
 
     await add_series(2)
     short = await count_statements()

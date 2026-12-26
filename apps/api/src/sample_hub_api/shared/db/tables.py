@@ -11,6 +11,7 @@ from sample_hub_api.shared.db import (
     pieces,
     quantities,
     samples,
+    step_templates,
     steps,
     workspaces,
 )
@@ -24,6 +25,7 @@ __all__ = [
     "pieces",
     "quantities",
     "samples",
+    "step_templates",
     "steps",
     "workspaces",
 ]

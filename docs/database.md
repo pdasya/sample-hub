@@ -2,7 +2,7 @@
 
 What the tables mean and how they belong together. The columns with their types are in the models in [`shared/db`](../apps/api/src/sample_hub_api/shared/db), and the rules for writing tables are in the [database skill](../.claude/skills/database/SKILL.md).
 
-So far there are only the tables for accounts, workspaces, quantities with their units, series with their samples, syntheses and pieces, step types, the steps of a series with their attempts, and the event log. The tables for files, measurements and results come with their own tasks, see the [Roadmap](https://github.com/pdasya/sample-hub/issues/157).
+So far there are only the tables for accounts, workspaces, quantities with their units, series with their samples, syntheses and pieces, step types and step templates, the steps of a series with their attempts, and the event log. The tables for files, measurements and results come with their own tasks, see the [Roadmap](https://github.com/pdasya/sample-hub/issues/157).
 
 The API signs in as the role `sample_hub_api`, which owns no table and gets its rights table by table in the migrations.
 
@@ -268,9 +268,13 @@ erDiagram
     pieces |o--o{ attempts : "goes through"
     accounts |o--o{ attempts : "did"
     accounts |o--o{ attempts : "confirmed"
+    step_templates ||--o{ template_steps : "consists of"
+    step_types ||--o{ template_steps : "is used as"
+    template_steps ||--o{ template_requirements : "waits for"
+    template_steps ||--o{ template_requirements : "is waited for by"
 ```
 
-No route uses these tables yet. No table holds the status of a cell in the matrix. It is worked out from the attempts, see [#39](https://github.com/pdasya/sample-hub/issues/39).
+So far the steps of a series are only written when it is created. No route uses attempts or skipped steps yet. No table holds the status of a cell in the matrix. It is worked out from the attempts, see [#39](https://github.com/pdasya/sample-hub/issues/39).
 
 Steps, requirements and skipped steps have no `version` of their own. Whoever changes a step or a requirement also raises the `version` of the series, and whoever skips a step the one of the sample, as for [parameters and values](#series-and-samples).
 
@@ -292,7 +296,7 @@ What a repeated step does to later ones is not stored yet, see [#73](https://git
 
 One row is one step in the plan of one series. Together the rows are the plan. Deleted together with the series. A step with attempts or skipped by a sample cannot be deleted, only hidden. The API cannot change its type.
 
-- `step_type_id` is a built-in type or one of the same workspace. The database does not check that. Every service that adds a step has to, or it would show a type of another workspace.
+- `step_type_id` is a built-in type or one of the same workspace. The database does not check that. Every service that adds a step filters with `is_usable_in()` (`shared/access/step_types.py`), or it would show a type of another workspace.
 - `name` starts as the one of the type and can be changed. It is unique among the visible steps of the series, whatever the letter case.
 - `done_on` is what the step is done on: the whole batch (`synthesis`), the whole `sample`, or a piece, named by its `kind`. It cannot change once the step has attempts. A measurement on powder of the whole batch is done on the `synthesis`, so that it is recorded once for all its samples. `powder` is for a powder that is a piece of one sample.
 - `position` gives the order of the columns, the smallest first. Two steps can have the same one, so lists sort by `position` and `id`. It says nothing about what has to be done first.
@@ -302,6 +306,23 @@ One row is one step in the plan of one series. Together the rows are the plan. D
 ### `step_requirements`
 
 One row says that `required_step_id` has to be done before `step_id`, both of the same series. Deleted together with either of the two steps. Whoever deletes a step names the requirements that go with it in the event. The database refuses a step that requires itself, but not a longer circle, which the service has to refuse, see [#48](https://github.com/pdasya/sample-hub/issues/48).
+
+### `step_templates`
+
+One row is a set of steps that a new series can start with. The series gets copies of the steps and does not remember the template, so a changed template does not change existing series. Templates are the same in every workspace so far. Migrations add them, and the API can only read them. Saving the steps of a series as a template of the group comes with [#50](https://github.com/pdasya/sample-hub/issues/50).
+
+- `code` is what the API calls it, such as `crystals`. `name` is its English name for people.
+- `is_default` marks the template that a form chooses at first. At most one has it.
+
+### `template_steps`
+
+One row is one step of a template. Deleted together with the template. `name`, `done_on`, `position` and `is_optional` are copied to `series_steps` and mean the same there. The names of the steps of one template differ, whatever the letter case.
+
+- `is_extra` means that a new series gets the step only if a person adds its type. The row says how the step fits into this set: a Hall measurement is done on a crystal after the annealing in one, and on a bar after pressing in another. A template has at most one extra step of a type.
+
+### `template_requirements`
+
+One row says that `required_step_id` has to be done before `step_id`, both of the same template, as in `step_requirements`. Deleted together with either of the two steps. If a series does not get the required step because it is an extra one, the requirement is left out. A test checks that no usual step waits for an extra one and that there are no circles.
 
 ### `skipped_steps`
 
@@ -347,7 +368,7 @@ The rules behind it are in ["Event log"](architecture.md#event-log). So far ther
 - `workspace.renamed`
 - `invitation.created`, `invitation.accepted`, `invitation.declined` and `invitation.revoked`. The first one also names the invitation that was replaced, and the second one the new member. They leave out the address, because an event cannot be deleted
 - `workspace_member.role_changed` and `workspace_member.removed`, both with the workspace, the account and the role, and with the invitations that were revoked for it
-- `series.created`, with its parameters, and `series.changed`
+- `series.created`, with its parameters, its steps and what each step waits for, and `series.changed`
 - `series_parameter.added`, `series_parameter.renamed` and `series_parameter.removed`. The last one also names each value that was removed with it and the samples that had them
 
 ### `events`

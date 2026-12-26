@@ -17,10 +17,12 @@ from sample_hub_api.domains.series.schemas import (
     SeriesChange,
     SeriesOwner,
     SeriesParameterSummary,
+    SeriesStepSummary,
     SeriesSummary,
 )
 from sample_hub_api.shared.access.roles import Action, may
 from sample_hub_api.shared.access.workspaces import WorkspaceAccess
+from sample_hub_api.shared.db.steps import DoneOn
 from sample_hub_api.shared.errors import ApiError
 from sample_hub_api.shared.http.session import DatabaseSession
 from sample_hub_api.shared.http.sign_in import SignedInAccount
@@ -52,6 +54,8 @@ async def create_series(
             name=body.name,
             formula=body.formula,
             parameters=[_new_parameter(parameter) for parameter in body.parameters],
+            step_template_id=body.step_template_id,
+            added_step_type_ids=body.added_step_type_ids,
         )
         return await _load(session, access, series_id)
 
@@ -187,6 +191,18 @@ def _summary(details: service.SeriesDetails, access: WorkspaceAccess) -> SeriesS
             )
             for item in details.parameters
         ],
+        steps=[
+            SeriesStepSummary(
+                id=item.step.id,
+                step_type_id=item.step.step_type_id,
+                name=item.step.name,
+                done_on=DoneOn(item.step.done_on),
+                is_optional=item.step.is_optional,
+                is_hidden=item.step.is_hidden,
+                required_step_ids=list(item.required_step_ids),
+            )
+            for item in details.steps
+        ],
         version=series.version,
         can_edit=may(access.role, Action.EDIT),
     )
@@ -210,6 +226,23 @@ def _unit_mismatch(*parents: tuple[str | int, ...]) -> RequestValidationError:
     )
 
 
+def _wrong_added_steps(error: service.AddedStepsError) -> RequestValidationError:
+    messages = {
+        "unknown_step_type": "There is no such step type in this workspace",
+        "repeated_step": "The series already has a step with this name",
+    }
+    return RequestValidationError(
+        [
+            {
+                "type": problem,
+                "loc": ("body", "added_step_type_ids", index),
+                "msg": messages[problem],
+            }
+            for index, problem in error.problems.items()
+        ]
+    )
+
+
 @contextmanager
 def _refusals() -> Iterator[None]:
     try:
@@ -228,6 +261,18 @@ def _refusals() -> Iterator[None]:
         ) from error
     except service.ParameterUnitsError as error:
         raise _unit_mismatch(*(("parameters", index) for index in error.indexes)) from error
+    except service.StepTemplateNotFoundError as error:
+        raise RequestValidationError(
+            [
+                {
+                    "type": "unknown_step_template",
+                    "loc": ("body", "step_template_id"),
+                    "msg": "There is no such step template",
+                }
+            ]
+        ) from error
+    except service.AddedStepsError as error:
+        raise _wrong_added_steps(error) from error
     except UnitMismatchError as error:
         raise _unit_mismatch(()) from error
     except service.TooManyParametersError as error:

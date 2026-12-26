@@ -6,9 +6,10 @@ from uuid import UUID
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 from pydantic_core import PydanticCustomError
 
-from sample_hub_api.domains.series.service import MAX_PARAMETERS
+from sample_hub_api.domains.series.service import MAX_ADDED_STEPS, MAX_PARAMETERS
 from sample_hub_api.shared.db.quantities import UNIT_SYMBOL_MAX_LENGTH
 from sample_hub_api.shared.db.samples import FORMULA_MAX_LENGTH
+from sample_hub_api.shared.db.steps import DoneOn
 from sample_hub_api.shared.formula import FormulaError, FormulaProblem, check_formula
 from sample_hub_api.shared.schemas import NameText, ResponseModel, check_one_line
 
@@ -53,11 +54,28 @@ class SeriesParameterSummary(ResponseModel):
     value_count: int
 
 
+class SeriesStepSummary(ResponseModel):
+    """`step_type_id` is one from `/step-types` of the workspace.
+
+    `required_step_ids` are the steps that have to be done before this one. An optional step does
+    not count in the percentage. A hidden one was removed from the plan and keeps its data.
+    """
+
+    id: UUID
+    step_type_id: UUID
+    name: str
+    done_on: DoneOn
+    is_optional: bool
+    is_hidden: bool
+    required_step_ids: list[UUID]
+
+
 class SeriesSummary(ResponseModel):
-    """`parameters` are in the order in which they were added, and none is the main one.
+    """`parameters` are in the order in which they were added, and none is the main one. `steps`
+    are in the order of the columns, which says nothing about what has to be done first.
 
     `can_edit` says whether this person may change the series, so that the web app shows the
-    buttons for it. `version` goes up with every change, also of a parameter.
+    buttons for it. `version` goes up with every change, also of a parameter or a step.
     """
 
     id: UUID
@@ -65,6 +83,7 @@ class SeriesSummary(ResponseModel):
     formula: str | None
     owner: SeriesOwner
     parameters: list[SeriesParameterSummary]
+    steps: list[SeriesStepSummary]
     version: int
     can_edit: bool
 
@@ -117,13 +136,35 @@ class SeriesText(BaseModel):
 
 
 class NewSeries(SeriesText):
-    """Two parameters with the same name are refused with the code `repeated_name`."""
+    """Two parameters with the same name are refused with the code `repeated_name`.
+
+    Each wrong entry of `added_step_type_ids` is refused with `unknown_step_type`, or with
+    `repeated_step` if the series would have two steps with the same name.
+    """
 
     parameters: Annotated[
         list[NewParameter],
         AfterValidator(_check_names),
         Field(max_length=MAX_PARAMETERS, description="Can be empty. All are equal."),
     ]
+    step_template_id: Annotated[
+        UUID | None,
+        Field(
+            description="The template from `/step-templates` of the workspace whose steps the "
+            "series starts with, or null for an empty list. Any other is refused, and the detail "
+            "of the error has the code `unknown_step_template`."
+        ),
+    ]
+    added_step_type_ids: Annotated[
+        list[UUID],
+        Field(
+            max_length=MAX_ADDED_STEPS,
+            description="Types from `/step-types` of the workspace. A step of each is added at "
+            "the end, in this order. If the template has an extra step of the type, that one is "
+            "copied, and it waits for those of its required steps that the series has. Otherwise "
+            "the step is as its type says and waits for nothing.",
+        ),
+    ] = []
 
 
 class SeriesChange(SeriesText):

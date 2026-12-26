@@ -630,6 +630,47 @@ export interface paths {
         patch: operations["rename_series_parameter"];
         trace?: never;
     };
+    "/api/workspaces/{workspace_id}/step-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Step Types
+         * @description The built-in types and those of the workspace.
+         */
+        get: operations["list_step_types"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspace_id}/step-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Step Templates
+         * @description The sets of steps that a new series can start with. So far they are the same in every
+         *     workspace.
+         */
+        get: operations["list_step_templates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -684,6 +725,12 @@ export interface components {
             /** Email */
             email: string;
         };
+        /**
+         * DoneOn
+         * @description The whole batch, the whole sample, or a piece of one kind, named as in PieceKind.
+         * @enum {string}
+         */
+        DoneOn: "synthesis" | "sample" | "crystal" | "powder" | "pellet" | "bar" | "disc";
         /**
          * EnterCodeStep
          * @description A code was sent to `email`, because the service does not vouch for this address.
@@ -898,6 +945,9 @@ export interface components {
         /**
          * NewSeries
          * @description Two parameters with the same name are refused with the code `repeated_name`.
+         *
+         *     Each wrong entry of `added_step_type_ids` is refused with `unknown_step_type`, or with
+         *     `repeated_step` if the series would have two steps with the same name.
          */
         NewSeries: {
             /** Name */
@@ -912,6 +962,17 @@ export interface components {
              * @description Can be empty. All are equal.
              */
             parameters: components["schemas"]["NewParameter"][];
+            /**
+             * Step Template Id
+             * @description The template from `/step-templates` of the workspace whose steps the series starts with, or null for an empty list. Any other is refused, and the detail of the error has the code `unknown_step_template`.
+             */
+            step_template_id: string | null;
+            /**
+             * Added Step Type Ids
+             * @description Types from `/step-types` of the workspace. A step of each is added at the end, in this order. If the template has an extra step of the type, that one is copied, and it waits for those of its required steps that the series has. Otherwise the step is as its type says and waits for nothing.
+             * @default []
+             */
+            added_step_type_ids?: string[];
         };
         /**
          * OpenInvitation
@@ -1078,11 +1139,40 @@ export interface components {
             value_count: number;
         };
         /**
+         * SeriesStepSummary
+         * @description `step_type_id` is one from `/step-types` of the workspace.
+         *
+         *     `required_step_ids` are the steps that have to be done before this one. An optional step does
+         *     not count in the percentage. A hidden one was removed from the plan and keeps its data.
+         */
+        SeriesStepSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Step Type Id
+             * Format: uuid
+             */
+            step_type_id: string;
+            /** Name */
+            name: string;
+            done_on: components["schemas"]["DoneOn"];
+            /** Is Optional */
+            is_optional: boolean;
+            /** Is Hidden */
+            is_hidden: boolean;
+            /** Required Step Ids */
+            required_step_ids: string[];
+        };
+        /**
          * SeriesSummary
-         * @description `parameters` are in the order in which they were added, and none is the main one.
+         * @description `parameters` are in the order in which they were added, and none is the main one. `steps`
+         *     are in the order of the columns, which says nothing about what has to be done first.
          *
          *     `can_edit` says whether this person may change the series, so that the web app shows the
-         *     buttons for it. `version` goes up with every change, also of a parameter.
+         *     buttons for it. `version` goes up with every change, also of a parameter or a step.
          */
         SeriesSummary: {
             /**
@@ -1097,6 +1187,8 @@ export interface components {
             owner: components["schemas"]["SeriesOwner"];
             /** Parameters */
             parameters: components["schemas"]["SeriesParameterSummary"][];
+            /** Steps */
+            steps: components["schemas"]["SeriesStepSummary"][];
             /** Version */
             version: number;
             /** Can Edit */
@@ -1155,6 +1247,90 @@ export interface components {
              */
             step: "signed_in";
             account: components["schemas"]["CurrentAccount"];
+        };
+        /**
+         * StepKind
+         * @enum {string}
+         */
+        StepKind: "preparation" | "measurement";
+        /**
+         * StepResult
+         * @description What a step needs before it can be confirmed as done.
+         * @enum {string}
+         */
+        StepResult: "file" | "number" | "masses" | "check";
+        /**
+         * StepTemplateSummary
+         * @description `steps` are in their order, the extra ones included. The default template is the one to
+         *     choose in a form at first.
+         */
+        StepTemplateSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Is Default */
+            is_default: boolean;
+            /** Steps */
+            steps: components["schemas"]["TemplateStepSummary"][];
+        };
+        /**
+         * StepTypeSummary
+         * @description `code` is the permanent name of a built-in type and null for a type of the workspace.
+         *
+         *     `result` is what a step needs before it can be confirmed as done, `check` for nothing but the
+         *     confirmation. `quantity` and `unit` are set exactly for the result `number`, as in
+         *     `/api/quantities`. `done_on` is only the usual one, and a step can have another.
+         */
+        StepTypeSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Code */
+            code: string | null;
+            /** Name */
+            name: string;
+            kind: components["schemas"]["StepKind"];
+            result: components["schemas"]["StepResult"];
+            /** Quantity */
+            quantity: string | null;
+            /** Unit */
+            unit: string | null;
+            done_on: components["schemas"]["DoneOn"];
+        };
+        /**
+         * TemplateStepSummary
+         * @description `required_step_ids` are the steps of the template that have to be done before this one.
+         *
+         *     A new series gets an extra step only if a person adds its type.
+         */
+        TemplateStepSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Step Type Id
+             * Format: uuid
+             */
+            step_type_id: string;
+            /** Name */
+            name: string;
+            done_on: components["schemas"]["DoneOn"];
+            /** Is Optional */
+            is_optional: boolean;
+            /** Is Extra */
+            is_extra: boolean;
+            /** Required Step Ids */
+            required_step_ids: string[];
         };
         /** WorkspaceMemberSummary */
         WorkspaceMemberSummary: {
@@ -2346,6 +2522,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SeriesSummary"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_step_types: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepTypeSummary"][];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_step_templates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepTemplateSummary"][];
                 };
             };
             /** @description Any error */
