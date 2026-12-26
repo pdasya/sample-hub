@@ -26,7 +26,7 @@ export const SignInFirst = ({ email }: { email: string }) => {
           </Link>
         </Button>
       </div>
-      <p className="m-0 text-center text-[13px] text-(--color-zinc-600)">
+      <p className="m-0 text-center text-(--color-zinc-600)">
         {STRINGS.unknownSender}
       </p>
     </>

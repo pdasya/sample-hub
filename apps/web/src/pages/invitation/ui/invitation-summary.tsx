@@ -29,7 +29,7 @@ export const InvitationSummary = ({
           <bdi>{invitation.invited_by_name}</bdi>{" "}
           {INVITATION_STRINGS.invitedYou}
         </p>
-        <p className="m-0 text-[13px]">{invitation.invited_by_email}</p>
+        <p className="m-0">{invitation.invited_by_email}</p>
       </div>
       <p className="m-0">
         {INVITATION_STRINGS.to} <Name>{invitation.workspace_name}</Name>{" "}
@@ -37,7 +37,7 @@ export const InvitationSummary = ({
         <Name>{SHARED_STRINGS.roles[invitation.role]}</Name>.{" "}
         {INVITATION_STRINGS.roleAccess[invitation.role]}
       </p>
-      <p className="m-0 text-[13px]">
+      <p className="m-0">
         {INVITATION_STRINGS.invitationFor} <Name>{invitation.email}</Name>,{" "}
         {INVITATION_STRINGS.worksUntil(new Date(invitation.expires_at))}
       </p>
