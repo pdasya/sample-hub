@@ -635,6 +635,29 @@ export interface paths {
         patch: operations["rename_series_parameter"];
         trace?: never;
     };
+    "/api/workspaces/{workspace_id}/series/{series_id}/samples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Samples
+         * @description Creates all samples of the grid or none, and answers in the order of their numbers. The same
+         *     combination can be created again in another request, for a repeated synthesis. 409 with
+         *     `labels_taken` if samples of the workspace have some of the IDs, whatever the letter case. They
+         *     can belong to a series that this person does not see. 409 with `edit_conflict` as above.
+         */
+        post: operations["create_samples"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workspaces/{workspace_id}/series/{series_id}/access": {
         parameters: {
             query?: never;
@@ -774,6 +797,21 @@ export interface components {
          * @enum {string}
          */
         Answer: "accept" | "decline";
+        /**
+         * CreatedSampleSummary
+         * @description `label` is the sample ID that people write on the container.
+         */
+        CreatedSampleSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** Values */
+            values: components["schemas"]["SampleValue"][];
+        };
         /** Credentials */
         Credentials: {
             /** Email */
@@ -823,7 +861,8 @@ export interface components {
          * @description One problem in a request. `location` is the path to it, such as `["body", "label"]`.
          *
          *     `position` says where in a text the problem starts, for a problem that has such a place. It
-         *     counts the characters from 0, without the spaces around the text.
+         *     counts the characters from 0, without the spaces around the text. `label` is the sample ID that
+         *     the problem is about, for a problem with one.
          */
         ErrorDetail: {
             /** Location */
@@ -834,6 +873,8 @@ export interface components {
             message: string;
             /** Position */
             position: number | null;
+            /** Label */
+            label: string | null;
         };
         /**
          * ErrorResponse
@@ -854,6 +895,8 @@ export interface components {
          *     - `parameter_has_values`: samples have values for the parameter, and not as many as the request
          *       agreed to remove.
          *     - `too_many_parameters`: the series has as many parameters as it can have.
+         *     - `labels_taken`: samples of the workspace already have some of the new IDs. `details` has one
+         *       entry for each, with its `label`.
          *     - `last_owner`: the workspace would be left without an owner. Someone else has to become one
          *       first.
          *     - `already_member`: the invited address belongs to a member of the workspace.
@@ -872,7 +915,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "not_signed_in" | "wrong_credentials" | "too_many_attempts" | "too_many_codes" | "wrong_code" | "code_expired" | "forbidden" | "not_found" | "edit_conflict" | "name_taken" | "parameter_has_values" | "too_many_parameters" | "last_owner" | "already_member" | "wrong_account" | "invitation_ended" | "too_many_invitations" | "external_sign_in_ended" | "provider_failed" | "validation_error" | "http_error" | "internal_error";
+            code: "not_signed_in" | "wrong_credentials" | "too_many_attempts" | "too_many_codes" | "wrong_code" | "code_expired" | "forbidden" | "not_found" | "edit_conflict" | "name_taken" | "parameter_has_values" | "too_many_parameters" | "labels_taken" | "last_owner" | "already_member" | "wrong_account" | "invitation_ended" | "too_many_invitations" | "external_sign_in_ended" | "provider_failed" | "validation_error" | "http_error" | "internal_error";
             /** Message */
             message: string;
             /** Details */
@@ -918,6 +961,23 @@ export interface components {
         ExternalSignInStarted: {
             /** Authorization Url */
             authorization_url: string;
+        };
+        /**
+         * GridParameterValues
+         * @description 0.1 and 0.10 are the same value. One that occurs twice is refused with `repeated_value`, and
+         *     one that is too large or too small to calculate with, with `value_out_of_range`.
+         */
+        GridParameterValues: {
+            /**
+             * Parameter Id
+             * Format: uuid
+             */
+            parameter_id: string;
+            /**
+             * Values
+             * @description In the unit of the parameter, as text with a decimal point. The decimal places are kept: `0.10` stays `0.10`.
+             */
+            values: string[];
         };
         /**
          * GroupAccess
@@ -1030,6 +1090,40 @@ export interface components {
              * Format: password
              */
             password: string;
+        };
+        /**
+         * NewSamples
+         * @description `version` is the one of the series.
+         */
+        NewSamples: {
+            /**
+             * Label Pattern
+             * @description The sample IDs, with `#` for each digit of the number: `ABC-###` gives `ABC-001`. A longer number takes more digits. A pattern without exactly one place for the number is refused with `label_number`, and an invisible or special character with `label_character` and its `position`.
+             */
+            label_pattern: string;
+            /**
+             * First Number
+             * @default 1
+             */
+            first_number?: number;
+            /**
+             * Parameters
+             * @description One sample is created for each combination of the values. The last parameter changes first. A parameter of the series that is missing here stays unknown in the new samples. One that the series does not have is refused with `unknown_parameter`, one that is named twice with `repeated_parameter`, and more than 1000 combinations with `too_many_samples`.
+             */
+            parameters: components["schemas"]["GridParameterValues"][];
+            /**
+             * Left Out
+             * @description Combinations without a sample. Each is the index of a value for every parameter of the request, counted from 0: `[19, 3]` is the 20th value of the first and the 4th of the second. They take no number. A combination that does not exist is refused with `unknown_combination`, and leaving out all of them with `no_samples`.
+             * @default []
+             */
+            left_out?: number[][];
+            /**
+             * Copy From Sample Id
+             * @description A sample of any series in the workspace that this person may see. The new samples get its storage place, its tags and its person in charge, if that person may see this series. The composition is not copied, because it depends on the parameters. Any other ID is refused with `unknown_sample`.
+             */
+            copy_from_sample_id?: string | null;
+            /** Version */
+            version: number;
         };
         /**
          * NewSeries
@@ -1183,6 +1277,19 @@ export interface components {
             role: components["schemas"]["Role"];
             /** Version */
             version: number;
+        };
+        /**
+         * SampleValue
+         * @description In the unit of the parameter, as text with the decimal places that were typed.
+         */
+        SampleValue: {
+            /**
+             * Parameter Id
+             * Format: uuid
+             */
+            parameter_id: string;
+            /** Value */
+            value: string;
         };
         /**
          * SeriesChange
@@ -2654,6 +2761,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SeriesSummary"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_samples: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                series_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewSamples"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedSampleSummary"][];
                 };
             };
             /** @description Any error */

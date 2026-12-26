@@ -1,15 +1,28 @@
 """Requests and responses about series."""
 
-from typing import Annotated, Literal
+import re
+import unicodedata
+from decimal import Decimal
+from math import prod
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    ValidationInfo,
+    field_validator,
+)
 from pydantic_core import PydanticCustomError
 
+from sample_hub_api.domains.series.samples import MAX_NEW_SAMPLES, CreatedSample, LabelPattern
 from sample_hub_api.domains.series.service import MAX_ADDED_STEPS, MAX_PARAMETERS
 from sample_hub_api.shared.access.roles import Role
 from sample_hub_api.shared.db.quantities import UNIT_SYMBOL_MAX_LENGTH
-from sample_hub_api.shared.db.samples import FORMULA_MAX_LENGTH, GroupAccess
+from sample_hub_api.shared.db.samples import FORMULA_MAX_LENGTH, LABEL_MAX_LENGTH, GroupAccess
 from sample_hub_api.shared.db.steps import DoneOn
 from sample_hub_api.shared.formula import FormulaError, FormulaProblem, check_formula
 from sample_hub_api.shared.schemas import NameText, ResponseModel, check_one_line
@@ -227,3 +240,170 @@ class SeriesRoleChange(BaseModel):
 
     role: Literal[Role.EDITOR, Role.VIEWER]
     previous_role: Literal[Role.EDITOR, Role.VIEWER] | None
+
+
+# The same characters as in LABEL_CHARACTERS_CHECK, which the database refuses.
+_HIDDEN_CHARACTER = re.compile("[\u00a0\u00ad\u2000-\u206f\u2212\u3000\ufeff]")
+_NUMBER_PLACE = re.compile("#+")
+MAX_FIRST_NUMBER = 999_999
+
+
+def _check_label_pattern(pattern: str) -> str:
+    pattern = unicodedata.normalize("NFC", check_one_line(pattern))
+    hidden = _HIDDEN_CHARACTER.search(pattern)
+    if hidden:
+        raise PydanticCustomError(
+            "label_character",
+            "This space, dash or invisible character is not allowed in a sample ID",
+            {"position": hidden.start()},
+        )
+    if len(_NUMBER_PLACE.findall(pattern)) != 1:
+        raise PydanticCustomError("label_number", "The pattern needs one place for the number")
+    return pattern
+
+
+# Leaves room for a number with more digits than the pattern has places.
+LabelPatternText = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=LABEL_MAX_LENGTH - 10),
+    AfterValidator(_check_label_pattern),
+]
+
+# Text, because a JSON number would lose the decimal places: 0.10 would become 0.1. The exponent is
+# short, so that no value is too large to calculate with.
+ValueText = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        max_length=50,
+        pattern=r"^[+-]?[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]{1,3})?$",
+    ),
+]
+
+
+def _check_values(values: list[str]) -> list[str]:
+    if len({Decimal(value) for value in values}) < len(values):
+        raise PydanticCustomError("repeated_value", "The parameter has the same value twice")
+    return values
+
+
+class GridParameterValues(BaseModel):
+    """0.1 and 0.10 are the same value. One that occurs twice is refused with `repeated_value`, and
+    one that is too large or too small to calculate with, with `value_out_of_range`.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    parameter_id: UUID
+    values: Annotated[
+        list[ValueText],
+        AfterValidator(_check_values),
+        Field(
+            min_length=1,
+            max_length=MAX_NEW_SAMPLES,
+            description="In the unit of the parameter, as text with a decimal point. The decimal "
+            "places are kept: `0.10` stays `0.10`.",
+        ),
+    ]
+
+
+class NewSamples(BaseModel):
+    """`version` is the one of the series."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    label_pattern: Annotated[
+        LabelPatternText,
+        Field(
+            description="The sample IDs, with `#` for each digit of the number: `ABC-###` gives "
+            "`ABC-001`. A longer number takes more digits. A pattern without exactly one place for "
+            "the number is refused with `label_number`, and an invisible or special character with "
+            "`label_character` and its `position`."
+        ),
+    ]
+    first_number: Annotated[int, Field(ge=0, le=MAX_FIRST_NUMBER)] = 1
+    parameters: Annotated[
+        list[GridParameterValues],
+        Field(
+            max_length=MAX_PARAMETERS,
+            description="One sample is created for each combination of the values. The last "
+            "parameter changes first. A parameter of the series that is missing here stays "
+            "unknown in the new samples. One that the series does not have is refused with "
+            "`unknown_parameter`, one that is named twice with `repeated_parameter`, and more than "
+            f"{MAX_NEW_SAMPLES} combinations with `too_many_samples`.",
+        ),
+    ]
+    left_out: Annotated[
+        list[list[int]],
+        Field(
+            max_length=MAX_NEW_SAMPLES,
+            description="Combinations without a sample. Each is the index of a value for every "
+            "parameter of the request, counted from 0: `[19, 3]` is the 20th value of the first "
+            "and the 4th of the second. They take no number. A combination that does not exist is "
+            "refused with `unknown_combination`, and leaving out all of them with `no_samples`.",
+        ),
+    ] = []
+    copy_from_sample_id: Annotated[
+        UUID | None,
+        Field(
+            description="A sample of any series in the workspace that this person may see. The new "
+            "samples get its storage place, its tags and its person in charge, if that person may "
+            "see this series. The composition is not copied, because it depends on the parameters. "
+            "Any other ID is refused with `unknown_sample`."
+        ),
+    ] = None
+    version: int
+
+    @field_validator("parameters")
+    @classmethod
+    def _check_grid(cls, parameters: list[GridParameterValues]) -> list[GridParameterValues]:
+        if len({parameter.parameter_id for parameter in parameters}) < len(parameters):
+            raise PydanticCustomError("repeated_parameter", "A parameter is named twice")
+        if prod(len(parameter.values) for parameter in parameters) > MAX_NEW_SAMPLES:
+            raise PydanticCustomError("too_many_samples", "There are too many combinations")
+        return parameters
+
+    @field_validator("left_out")
+    @classmethod
+    def _check_left_out(cls, left_out: list[list[int]], info: ValidationInfo) -> list[list[int]]:
+        if "parameters" not in info.data:  # wrong itself, which is reported already
+            return left_out
+        counts = [len(parameter.values) for parameter in info.data["parameters"]]
+        for indexes in left_out:
+            if len(indexes) != len(counts) or not all(
+                0 <= index < count for index, count in zip(indexes, counts, strict=True)
+            ):
+                raise PydanticCustomError("unknown_combination", "There is no such combination")
+        if len({tuple(indexes) for indexes in left_out}) == prod(counts):
+            raise PydanticCustomError("no_samples", "All combinations are left out")
+        return left_out
+
+    def split_label_pattern(self) -> LabelPattern:
+        before, place, after = re.split("(#+)", self.label_pattern)
+        return LabelPattern(before, len(place), after)
+
+
+class SampleValue(ResponseModel):
+    """In the unit of the parameter, as text with the decimal places that were typed."""
+
+    parameter_id: UUID
+    value: str
+
+
+class CreatedSampleSummary(ResponseModel):
+    """`label` is the sample ID that people write on the container."""
+
+    id: UUID
+    label: str
+    values: list[SampleValue]
+
+    @classmethod
+    def of(cls, sample: CreatedSample) -> Self:
+        return cls(
+            id=sample.id,
+            label=sample.label,
+            values=[
+                SampleValue(parameter_id=parameter_id, value=f"{value:f}")
+                for parameter_id, value in sample.values.items()
+            ],
+        )
