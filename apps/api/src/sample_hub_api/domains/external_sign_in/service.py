@@ -265,8 +265,9 @@ async def _find_account(session: AsyncSession, provider: str, subject: str) -> A
         .where(AccountPassword.account_id == account.id)
         .with_for_update(read=True)
     )
-    # A new password can have disconnected the service while this waited for the lock.
-    account = await session.scalar(linked)
+    # A new password can have disconnected the service while this waited for the lock. A link that
+    # has moved to another account counts as gone too, because that one is not locked.
+    account = await session.scalar(linked.where(Account.id == account.id))
     return account
 
 
