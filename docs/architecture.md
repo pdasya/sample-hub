@@ -159,6 +159,15 @@ Google is the only one, with OpenID Connect. ORCID is not offered, because it do
 - **Rights are granted per table**, in the migration that creates it. A forgotten grant shows up at once, because the tests use the rights of the API.
 - **An account with events cannot be deleted**, so that it stays known who did what.
 
+### Quantities and units
+
+- **Quantities and units are rows in the database,** see [`quantities` and `units`](database.md#quantities-and-units). `GET /api/quantities` lists them for forms.
+- **A value that a person typed is kept twice:** as typed, in the unit it was typed in, and converted to SI. The typed one is the original and is what a person sees again. The one in SI is for comparing, plotting and calculating, so nothing that calculates has to ask for the unit.
+- **For parameter values the database converts,** in a trigger. The service only writes the typed value, so no code can forget the conversion or change one value without the other. Everywhere else `to_si()` and `from_si()` in `shared/quantities.py` do it, with the same factors. A test compares both for every unit.
+- **A unit is accepted only together with its quantity.** `find_unit()` refuses µΩ·m for a Seebeck coefficient. It cannot notice a unit that fits but is the wrong one, such as V/K typed instead of µV/K.
+- **The API converts for display, not the web app.** Every number in an answer has its unit in the name of the field or in a field `unit` next to it, and a test fails for one that does not.
+- **Known limit.** A person cannot add a quantity or a unit; a migration does it.
+
 ### File store
 
 - **Client:** `aiobotocore`, the asynchronous version of the AWS client, for the same reason as the asynchronous database access. It works with any host that offers an S3 interface.

@@ -34,6 +34,8 @@ PUBLIC = {
     ("POST", "/api/sign-ups/{sign_up_id}/code"),
     ("POST", "/api/sign-ups/{sign_up_id}/confirmation"),
 }
+# The same for everyone with an account, and nobody's data.
+REFERENCE = {("GET", "/api/quantities")}
 # Only about the signed-in person: their account, a list filtered by what they may open, a new
 # workspace of their own, or an invitation to their address.
 OWN = {
@@ -88,7 +90,7 @@ def with_a_workspace_from_elsewhere(app: FastAPI) -> set[tuple[str, str | None]]
 
 
 def test_only_listed_routes_lack_the_check_of_a_workspace() -> None:
-    assert without_workspace_check(create_app()) == PUBLIC | OWN
+    assert without_workspace_check(create_app()) == PUBLIC | OWN | REFERENCE
 
 
 def test_only_public_routes_are_open_without_signing_in() -> None:
@@ -118,5 +120,5 @@ def test_finds_a_route_without_the_right_check() -> None:
     async def get_invented(sample_id: str, access: OpenWorkspace) -> None: ...
 
     assert with_a_workspace_from_elsewhere(app) == {("GET", "/invented/samples/{sample_id}")}
-    assert without_workspace_check(app) - PUBLIC - OWN == {("GET", "/invented")}
+    assert without_workspace_check(app) - PUBLIC - OWN - REFERENCE == {("GET", "/invented")}
     assert changing_with_the_right_to_view(app) == {("DELETE", "/invented/{workspace_id}")}

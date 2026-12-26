@@ -1,7 +1,8 @@
 """Rules that keep the generated web types exact and stable."""
 
-from collections.abc import Iterator
-from typing import Any
+from collections.abc import Iterable, Iterator
+from decimal import Decimal
+from typing import Any, get_args
 
 from fastapi import FastAPI
 from pydantic import BaseModel
@@ -11,11 +12,21 @@ from sample_hub_api.shared.schemas import ResponseModel
 
 METHODS = {"get", "put", "post", "delete", "options", "head", "patch", "trace"}
 SCHEMA_PREFIX = "#/components/schemas/"
+# Units that a field can have in its name. Add one with the first field that needs it.
+UNIT_SUFFIXES = ("_k",)
 
 
 class InventedQuantity(ResponseModel):
     value: float
     unit: str = "K"
+
+
+class InventedNumbers(ResponseModel):
+    temperature_k: float
+    value: float
+    entered: Decimal
+    spread: list[float] | None
+    version: int
 
 
 class InventedRequest(BaseModel):
@@ -66,8 +77,48 @@ def optional_response_fields(description: dict[str, Any]) -> set[str]:
     return optional
 
 
+def _holds_a_number(annotation: Any) -> bool:
+    """Also inside a list or an optional field. A whole number is a count or a version."""
+    return annotation in (float, Decimal) or any(map(_holds_a_number, get_args(annotation)))
+
+
+def response_models(model: type[ResponseModel] = ResponseModel) -> Iterator[type[ResponseModel]]:
+    for child in model.__subclasses__():
+        yield child
+        yield from response_models(child)
+
+
+def numbers_without_a_unit(models: Iterable[type[ResponseModel]]) -> set[str]:
+    # Not from the description: a Decimal is an ordinary string there.
+    return {
+        f"{model.__name__}.{name}"
+        for model in models
+        for name, field in model.model_fields.items()
+        if _holds_a_number(field.annotation)
+        and "unit" not in model.model_fields
+        and not name.endswith(UNIT_SUFFIXES)
+    }
+
+
 def test_every_response_field_is_required(app: FastAPI) -> None:
     assert optional_response_fields(app.openapi()) == set(), "Extend ResponseModel."
+
+
+def test_every_number_in_a_response_has_its_unit() -> None:
+    ours = [model for model in response_models() if model.__module__.startswith("sample_hub_api.")]
+
+    assert ours
+    assert numbers_without_a_unit(ours) == set(), (
+        "Add a field `unit` next to the number, or name the unit in the field."
+    )
+
+
+def test_finds_a_number_without_a_unit() -> None:
+    assert numbers_without_a_unit([InventedNumbers, InventedQuantity]) == {
+        "InventedNumbers.value",
+        "InventedNumbers.entered",
+        "InventedNumbers.spread",
+    }
 
 
 def test_operation_names_are_unique(app: FastAPI) -> None:

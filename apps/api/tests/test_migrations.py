@@ -4,6 +4,7 @@ import psycopg
 import pytest
 from alembic import command
 from sqlalchemy import URL
+from sqlalchemy.exc import DBAPIError
 
 from tests.conftest import alembic_config, new_database
 
@@ -65,3 +66,71 @@ def test_local_account_has_a_personal_workspace_and_can_be_added_twice() -> None
             ).fetchall()
     assert owners == [("person@example.com",)]
     assert events == [("account.created", ["account", "workspace"])]
+
+
+def _add_parameters(connection: psycopg.Connection, units: list[str | None]) -> None:
+    """One sample with the value 600 for a parameter in each unit."""
+    connection.execute(
+        """
+        WITH account AS (
+            INSERT INTO accounts (name, email) VALUES ('Invented Person', 'person@example.com')
+            RETURNING id
+        ), workspace AS (
+            INSERT INTO workspaces (personal_account_id) SELECT id FROM account RETURNING id
+        )
+        INSERT INTO series (workspace_id, owner_id, name)
+        SELECT workspace.id, account.id, 'Invented' FROM workspace, account
+        """
+    )
+    connection.execute(
+        "INSERT INTO samples (workspace_id, series_id, label)"
+        " SELECT workspace_id, id, 'INVENTED-01' FROM series"
+    )
+    for number, unit in enumerate(units):
+        connection.execute(
+            "INSERT INTO series_parameters (series_id, name, unit) SELECT id, %s, %s FROM series",
+            [f"parameter {number}", unit],
+        )
+    connection.execute(
+        "INSERT INTO sample_parameter_values (sample_id, parameter_id, series_id, value)"
+        " SELECT samples.id, series_parameters.id, series_id, 600"
+        " FROM samples JOIN series_parameters USING (series_id)"
+    )
+
+
+def test_units_typed_as_text_become_units_of_a_quantity_and_back() -> None:
+    with new_database() as url:
+        command.upgrade(alembic_config(url), "22a9b30c46a7")
+        with psycopg.connect(_dsn(url)) as connection:
+            _add_parameters(connection, [None, "°C"])
+
+        command.upgrade(alembic_config(url), "c6d15f0b83ae")
+
+        with psycopg.connect(_dsn(url)) as connection:
+            values = connection.execute(
+                "SELECT quantities.code, units.symbol, value, value_si"
+                " FROM sample_parameter_values"
+                " JOIN series_parameters ON series_parameters.id = parameter_id"
+                " JOIN units ON units.id = unit_id"
+                " JOIN quantities ON quantities.id = quantity_id"
+                " ORDER BY series_parameters.name"
+            ).fetchall()
+        assert values == [("number", "1", 600, 600.0), ("temperature", "°C", 600, 873.15)]
+
+        command.downgrade(alembic_config(url), "22a9b30c46a7")
+
+        with psycopg.connect(_dsn(url)) as connection:
+            units = connection.execute("SELECT unit FROM series_parameters ORDER BY name")
+            assert units.fetchall() == [(None,), ("°C",)]
+
+
+# nm belongs to two quantities.
+@pytest.mark.parametrize("unit", ["invented", "nm"])
+def test_unit_that_names_no_single_quantity_stops_the_migration(unit: str) -> None:
+    with new_database() as url:
+        command.upgrade(alembic_config(url), "22a9b30c46a7")
+        with psycopg.connect(_dsn(url)) as connection:
+            _add_parameters(connection, [unit])
+
+        with pytest.raises(DBAPIError, match=f"fit no single quantity: {unit}"):
+            command.upgrade(alembic_config(url), "c6d15f0b83ae")

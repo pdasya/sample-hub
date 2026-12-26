@@ -2,7 +2,7 @@
 
 What the tables mean and how they belong together. The columns with their types are in the models in [`shared/db`](../apps/api/src/sample_hub_api/shared/db), and the rules for writing tables are in the [database skill](../.claude/skills/database/SKILL.md).
 
-So far there are only the tables for accounts, workspaces, series with their samples, and the event log. The tables for syntheses, pieces, steps, attempts and files come with their own tasks, see the [Roadmap](https://github.com/pdasya/sample-hub/issues/157).
+So far there are only the tables for accounts, workspaces, quantities with their units, series with their samples, and the event log. The tables for syntheses, pieces, steps, attempts and files come with their own tasks, see the [Roadmap](https://github.com/pdasya/sample-hub/issues/157).
 
 The API signs in as the role `sample_hub_api`, which owns no table and gets its rights table by table in the migrations.
 
@@ -137,6 +137,33 @@ One row is one email address that was invited into a shared workspace. Rows stay
 - `email_sent_at` is empty until the mail server has taken the email.
 - `outcome` is `accepted`, `declined`, `revoked` or `replaced`. Empty means that nothing of this has happened, also after `expires_at`. At most one row for each address in a workspace has it empty.
 
+## Quantities and units
+
+```mermaid
+erDiagram
+    quantities ||--o{ units : "is measured in"
+```
+
+Both tables are the same for every workspace. Migrations fill them, and the API can only read them, so a new quantity or unit comes with a migration. How values are converted is in ["Quantities and units"](architecture.md#quantities-and-units).
+
+### `quantities`
+
+One row is one physical quantity, such as the Seebeck coefficient. One with units cannot be deleted.
+
+- `code` is what the API and modules call it, such as `seebeck_coefficient`.
+- `name` is its English name for people.
+- The quantity `number` is for values without a unit, such as a composition x. Its unit is `1`, which screens do not show.
+
+### `units`
+
+One row is one unit of one quantity. The same symbol can belong to several quantities: `nm` is a unit of a length and of a lattice parameter. A unit in use cannot be deleted. Sorting by `id` gives the order for lists.
+
+- `symbol` is unique within the quantity, and the letter case counts. For the prefix micro only the micro sign is accepted, not the Greek letter that looks the same.
+- `si_factor` and `si_offset` convert to SI: value in SI = value × `si_factor` + `si_offset`. Only °C has an offset, 273.15. Each quantity has one unit with the factor 1 and no offset, which is the SI unit.
+- `is_default` marks the unit that screens show unless a person chose another. Each quantity has one; the database refuses a second, and a test checks that none is missing.
+
+A migration that corrects a factor or an offset must also calculate `value_si` of the parameter values again, with `UPDATE sample_parameter_values SET value = value`.
+
 ## Series and samples
 
 ```mermaid
@@ -148,6 +175,7 @@ erDiagram
     accounts |o--o{ samples : "is in charge of"
     samples ||--o{ sample_parameter_values : "has"
     series_parameters ||--o{ sample_parameter_values : "is given by"
+    units ||--o{ series_parameters : "is the unit of"
     samples ||--o{ sample_tags : "is marked with"
 ```
 
@@ -169,7 +197,7 @@ One row is one series of samples in one workspace. A workspace or an account wit
 One row is one quantity that varies in a series, such as a composition or an annealing temperature. A series can have any number of them, also none. All are equal, so nothing marks a main one. Sorting by `id` gives the order in which they were added. Deleted together with the series. A parameter that has values cannot be deleted before them.
 
 - `name` is unique within the series. Upper and lower case differ.
-- `unit` is the unit in which the values were entered, as text. Empty means a number without a unit. The API cannot change it, because that would change what every value means. Quantities and units as data come with [#37](https://github.com/pdasya/sample-hub/issues/37).
+- `unit_id` is the unit in which the values were entered. It also says which quantity varies, because each unit belongs to one. The API cannot change it, because that would change what every value means.
 
 ### `samples`
 
@@ -187,7 +215,8 @@ One row is one sample: one combination of the parameters of its series. A repeat
 One row is the value of one parameter for one sample. If there is no row, the value is not known. The database refuses a parameter of another series. Deleted together with the sample.
 
 - `series_id` is always the one of the sample and of the parameter. It is repeated here so that the database can compare them.
-- `value` is the number in the unit of the parameter, with the decimal places that were entered: `0.10` stays `0.10`. An exponent is not kept: `1.5e3` becomes `1500`. It is what was intended, not a measurement. There is no value in SI yet; it comes with [#37](https://github.com/pdasya/sample-hub/issues/37).
+- `value` is the number in the unit of the parameter, with the decimal places that were entered: `0.10` stays `0.10`. An exponent is not kept: `1.5e3` becomes `1500`. It is what was intended, not a measurement.
+- `value_si` is the same value in the SI unit of the quantity, for comparing and calculating. The trigger `set_value_si` calculates it whenever the row is written and replaces anything else that is sent, so the two cannot differ. A value too large or too small for double precision is refused.
 
 ### `sample_tags`
 

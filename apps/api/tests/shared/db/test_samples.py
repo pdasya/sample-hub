@@ -6,7 +6,7 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy import URL, Text, cast, func, select, text
-from sqlalchemy.exc import IntegrityError, ProgrammingError
+from sqlalchemy.exc import DataError, IntegrityError, ProgrammingError
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -20,6 +20,7 @@ from sample_hub_api.shared.db.samples import (
     SeriesParameter,
 )
 from sample_hub_api.shared.db.workspaces import Workspace
+from sample_hub_api.shared.quantities import find_unit
 from tests.factories import (
     make_account,
     make_parameter,
@@ -171,6 +172,43 @@ async def test_value_stays_as_entered(session: AsyncSession, series: Series) -> 
     assert await session.scalar(as_text) == "0.100"
 
 
+async def test_value_in_si_follows_the_value(session: AsyncSession, series: Series) -> None:
+    celsius = await find_unit(session, "temperature", "°C")
+    parameter = await make_parameter(session, series, unit_id=celsius.id)
+    await make_sample(session, series, {parameter: Decimal("600.0")})
+    value = (await session.scalars(select(SampleParameterValue))).one()
+    assert value.value_si == 873.15
+
+    value.value = Decimal("650.0")
+    await session.flush()
+    assert value.value_si == 923.15
+
+    # Neither a statement that forgets the value in SI nor one that invents it gets through.
+    await session.execute(text("UPDATE sample_parameter_values SET value = 0"))
+    await session.refresh(value)
+    assert value.value_si == 273.15
+
+    sample = await make_sample(session, series)
+    invented = SampleParameterValue(
+        sample_id=sample.id, parameter_id=parameter.id, series_id=series.id, value=Decimal(1)
+    )
+    invented.value_si = 1
+    session.add(invented)
+    await session.flush()
+    await session.refresh(invented)
+    assert invented.value_si == 274.15
+
+
+@pytest.mark.parametrize("value", ["1e400", "1e-400"])
+async def test_value_beyond_double_precision_is_refused(
+    session: AsyncSession, series: Series, value: str
+) -> None:
+    parameter = await make_parameter(session, series)
+
+    with pytest.raises(DataError, match="out of range"):
+        await make_sample(session, series, {parameter: Decimal(value)})
+
+
 @pytest.mark.parametrize("value", ["NaN", "Infinity", "-Infinity"])
 async def test_value_is_a_finite_number(session: AsyncSession, series: Series, value: str) -> None:
     parameter = await make_parameter(session, series)
@@ -232,7 +270,6 @@ async def test_account_with_samples_cannot_be_deleted(
         (Series, "name", 200),
         (Series, "formula", 200),
         (SeriesParameter, "name", 200),
-        (SeriesParameter, "unit", 40),
         (Sample, "label", 100),
         (Sample, "composition", 200),
         (Sample, "storage_place", 200),
@@ -273,7 +310,7 @@ async def test_database_refuses_a_wrong_text(
         "DELETE FROM samples",
         "UPDATE samples SET workspace_id = workspace_id",
         "UPDATE samples SET series_id = series_id",
-        "UPDATE series_parameters SET unit = 'K'",
+        "UPDATE series_parameters SET unit_id = unit_id",
         "UPDATE sample_parameter_values SET parameter_id = parameter_id",
     ],
 )
@@ -354,7 +391,10 @@ async def test_deleting_takes_only_the_parts_of_a_sample_or_a_series(
             Series(workspace_id=uuid4(), owner_id=uuid4(), name="Invented"),
             "series_(workspace|owner)_id_fkey",
         ),
-        (SeriesParameter(series_id=uuid4(), name="x"), "series_parameters_series_id_fkey"),
+        (
+            SeriesParameter(series_id=uuid4(), unit_id=uuid4(), name="x"),
+            "series_parameters_(series|unit)_id_fkey",
+        ),
         (SampleTag(sample_id=uuid4(), name="invented"), "sample_tags_sample_id_fkey"),
     ],
 )
