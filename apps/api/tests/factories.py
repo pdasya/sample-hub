@@ -11,11 +11,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sample_hub_api.shared.access.roles import Role
 from sample_hub_api.shared.auth.passwords import hash_password
 from sample_hub_api.shared.db.accounts import Account, AccountPassword, ExternalAccount, Provider
+from sample_hub_api.shared.db.pieces import Piece, PieceKind
 from sample_hub_api.shared.db.samples import (
     Sample,
     SampleParameterValue,
     Series,
     SeriesParameter,
+    Synthesis,
 )
 from sample_hub_api.shared.db.workspaces import (
     INVITATION_LIFETIME,
@@ -124,6 +126,18 @@ async def make_parameter(session: AsyncSession, series: Series, **values: Any) -
     return parameter
 
 
+async def make_synthesis(session: AsyncSession, series: Series, **values: Any) -> Synthesis:
+    defaults = {
+        "workspace_id": series.workspace_id,
+        "series_id": series.id,
+        "label": f"INVENTED-SYN-{next(_numbers):02}",
+    }
+    synthesis = Synthesis(**{**defaults, **values})
+    session.add(synthesis)
+    await session.flush()
+    return synthesis
+
+
 async def make_sample(
     session: AsyncSession,
     series: Series,
@@ -146,3 +160,17 @@ async def make_sample(
         )
     await session.flush()
     return sample
+
+
+async def make_piece(session: AsyncSession, sample: Sample, **values: Any) -> Piece:
+    defaults = {
+        "workspace_id": sample.workspace_id,
+        "series_id": sample.series_id,
+        "sample_id": sample.id,
+        "label": f"{sample.label}-C{next(_numbers)}",
+        "kind": PieceKind.CRYSTAL,
+    }
+    piece = Piece(**{**defaults, **values})
+    session.add(piece)
+    await session.flush()
+    return piece
