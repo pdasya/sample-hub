@@ -1,39 +1,11 @@
-import {
-  CircleAlertIcon,
-  LockIcon,
-  type LucideIcon,
-  UsersIcon,
-  WifiOffIcon,
-} from "lucide-react";
-import type { ReactNode } from "react";
+import { LockIcon, UsersIcon, WifiOffIcon } from "lucide-react";
 
 import { ApiError, ApiErrorCode } from "../api";
 import { PATHS, SHARED_STRINGS } from "../config";
-import { Alert, AlertDescription, AlertTitle } from "./alert";
 import { Button } from "./button";
+import { FailureAlert } from "./failure-alert";
 
 const STRINGS = SHARED_STRINGS.failedChange;
-
-const FailureAlert = ({
-  icon: Icon,
-  variant,
-  texts,
-  action,
-}: {
-  icon: LucideIcon;
-  variant: "default" | "warning" | "destructive";
-  texts: { title: string; explanation: string };
-  action?: ReactNode;
-}) => (
-  <Alert role="alert" variant={variant}>
-    <Icon aria-hidden="true" />
-    <AlertTitle>{texts.title}</AlertTitle>
-    <AlertDescription>
-      <p className="m-0">{texts.explanation}</p>
-      {action}
-    </AlertDescription>
-  </Alert>
-);
 
 /**
  * Stands next to the action that failed, and the screen stays as it is. The error only chooses the
@@ -103,28 +75,10 @@ export const ChangeFailedAlert = ({
         />
       );
     case ApiErrorCode.ValidationError:
-      return (
-        <FailureAlert
-          icon={CircleAlertIcon}
-          variant="destructive"
-          texts={STRINGS.invalid}
-        />
-      );
+      return <FailureAlert texts={STRINGS.invalid} />;
     case ApiErrorCode.NetworkError:
-      return (
-        <FailureAlert
-          icon={WifiOffIcon}
-          variant="destructive"
-          texts={STRINGS.lostConnection}
-        />
-      );
+      return <FailureAlert icon={WifiOffIcon} texts={STRINGS.lostConnection} />;
     default:
-      return (
-        <FailureAlert
-          icon={CircleAlertIcon}
-          variant="destructive"
-          texts={STRINGS.other}
-        />
-      );
+      return <FailureAlert texts={STRINGS.other} />;
   }
 };

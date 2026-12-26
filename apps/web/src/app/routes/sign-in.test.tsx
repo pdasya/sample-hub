@@ -11,6 +11,7 @@ import { RouterProvider } from "react-router/dom";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { SIGN_IN_STRINGS } from "@pages/sign-in/config/strings";
+import { SIGN_UP_STRINGS } from "@pages/sign-up/config/strings";
 import {
   ApiError,
   ApiErrorCode,
@@ -163,7 +164,7 @@ test("the link for a person without an account opens without signing in", async 
   fireEvent.click(screen.getByRole("link", { name: SIGN_IN_STRINGS.signUp }));
 
   expect(
-    await screen.findByRole("heading", { name: APP_STRINGS.signUp }),
+    await screen.findByRole("heading", { name: SIGN_UP_STRINGS.title }),
   ).toBeTruthy();
   expect(currentAddress()).toBe(PATHS.signUp);
 });
@@ -222,7 +223,7 @@ test("a lost connection is explained", async () => {
   await signIn();
 
   expect((await screen.findByRole("alert")).textContent).toContain(
-    SIGN_IN_STRINGS.failed.lostConnection.title,
+    SHARED_STRINGS.states.lostConnection.title,
   );
 });
 
@@ -233,7 +234,7 @@ test("a wrong address or an empty password is not sent", async () => {
   const email = await emailField();
   expect(document.activeElement).toBe(email);
   expect(email.getAttribute("aria-invalid")).toBe("true");
-  expect(screen.getByText(SIGN_IN_STRINGS.emailInvalid)).toBeTruthy();
+  expect(screen.getByText(SHARED_STRINGS.emailInvalid)).toBeTruthy();
   expect(screen.getByText(SIGN_IN_STRINGS.passwordMissing)).toBeTruthy();
   expect(server.received).toEqual([]);
 });
@@ -242,7 +243,7 @@ test("an address longer than the API accepts is not sent", async () => {
   await open(PATHS.signIn);
   await signIn(`${"a".repeat(255 - "@example.com".length)}@example.com`);
 
-  expect(screen.getByText(SIGN_IN_STRINGS.emailInvalid)).toBeTruthy();
+  expect(screen.getByText(SHARED_STRINGS.emailInvalid)).toBeTruthy();
   expect(server.received).toEqual([]);
 });
 
