@@ -1,30 +1,24 @@
 """Requests and responses of signing up."""
 
-import unicodedata
-from typing import Annotated
 from uuid import UUID
 
 from pydantic import (
-    AfterValidator,
     BaseModel,
     ConfigDict,
     SecretStr,
-    StringConstraints,
     ValidationInfo,
     field_validator,
 )
 from pydantic_core import PydanticCustomError
 
 from sample_hub_api.shared.auth.passwords import is_weak_password
-from sample_hub_api.shared.db.accounts import NAME_MAX_LENGTH
-from sample_hub_api.shared.schemas import CodeText, EmailAddress, PasswordText, ResponseModel
-
-
-def _check_name(name: str) -> str:
-    # Control characters, halves of surrogate pairs, separators of lines and of paragraphs.
-    if any(unicodedata.category(character) in {"Cc", "Cs", "Zl", "Zp"} for character in name):
-        raise ValueError("Control characters are not allowed")
-    return name
+from sample_hub_api.shared.schemas import (
+    CodeText,
+    EmailAddress,
+    NameText,
+    PasswordText,
+    ResponseModel,
+)
 
 
 class SignUpRequest(BaseModel):
@@ -35,11 +29,7 @@ class SignUpRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    name: Annotated[
-        str,
-        StringConstraints(strip_whitespace=True, min_length=1, max_length=NAME_MAX_LENGTH),
-        AfterValidator(_check_name),
-    ]
+    name: NameText
     email: EmailAddress
     password: PasswordText
 

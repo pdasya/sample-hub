@@ -405,6 +405,46 @@
             }
           }
         }
+      },
+      "post": {
+        "tags": [
+          "workspaces"
+        ],
+        "summary": "Create Workspace",
+        "description": "A new shared workspace. The person who creates it is its owner and only member.",
+        "operationId": "create_workspace",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspaceName"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceSummary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/workspaces/{workspace_id}": {
@@ -427,6 +467,58 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceSummary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "workspaces"
+        ],
+        "summary": "Rename Workspace",
+        "description": "Only for owners. 403 with `forbidden` also for a personal workspace, which has no name. 409\nwith `edit_conflict` if it was renamed after it was loaded.",
+        "operationId": "rename_workspace",
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspaceRenaming"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -957,6 +1049,45 @@
         ],
         "title": "WorkspaceMemberSummary"
       },
+      "WorkspaceName": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "WorkspaceName",
+        "description": "Names can repeat. Spaces around a name are removed."
+      },
+      "WorkspaceRenaming": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "version"
+        ],
+        "title": "WorkspaceRenaming",
+        "description": "`version` is the one of the workspace that the new name was chosen for."
+      },
       "WorkspaceSummary": {
         "properties": {
           "id": {
@@ -968,6 +1099,21 @@
             "type": "boolean",
             "title": "Is Personal"
           },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
           "role": {
             "$ref": "#/components/schemas/Role"
           }
@@ -976,10 +1122,12 @@
         "required": [
           "id",
           "is_personal",
+          "name",
+          "version",
           "role"
         ],
         "title": "WorkspaceSummary",
-        "description": "`role` is the one of the person who asks. In their personal workspace they are the owner.\n\nA personal workspace has no name of its own: the web app names it in its language."
+        "description": "`role` is the one of the person who asks. In their personal workspace they are the owner.\n\n`name` is null exactly for a personal workspace: the web app names it in its language."
       }
     }
   }
