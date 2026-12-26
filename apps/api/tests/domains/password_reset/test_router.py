@@ -9,7 +9,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sample_hub_api.domains.password_reset.service import CODES_LIMIT
-from sample_hub_api.shared.auth.attempts import EMAIL_LIMIT, SIGN_IN_LIMIT
+from sample_hub_api.shared.auth.attempts import EMAIL_LIMIT, SIGN_IN_LIMIT, count_attempt
 from sample_hub_api.shared.auth.codes import CODE_LIFETIME, MAX_CODE_ATTEMPTS
 from sample_hub_api.shared.db.accounts import (
     AccountSession,
@@ -218,16 +218,35 @@ async def test_new_codes_do_not_give_endless_guesses(
     monkeypatch.setattr("sample_hub_api.domains.password_reset.service.new_code", lambda: "482913")
     if has_account:
         await make_account_with_password(session, email=EMAIL)
+    unused = await start()
     for email in (EMAIL, EMAIL.upper()):
         started = await start(email)
         for _ in range(MAX_CODE_ATTEMPTS):
             assert (await finish(client, started, "000000")).json()["code"] == "wrong_code"
 
-    blocked = await finish(client, await start(), "482913")
+    sent = len(outbox.emails)
 
-    assert (blocked.status_code, blocked.json()["code"]) == (429, "too_many_attempts")
-    assert blocked.headers["retry-after"] == str(24 * 60 * 60)
+    blocked = [await finish(client, unused, "482913"), await start(), await start(EMAIL.upper())]
+
+    for answer in blocked:
+        assert (answer.status_code, answer.json()["code"]) == (429, "too_many_codes")
+        assert answer.headers["retry-after"] == str(24 * 60 * 60)
+    assert len(outbox.emails) == sent
     assert (CODES_LIMIT.max_attempts, CODES_LIMIT.window) == (10, timedelta(days=1))
+
+
+async def test_codes_are_sent_again_after_the_block(
+    client: AsyncClient, session: AsyncSession, outbox: Outbox, start: StartReset
+) -> None:
+    await make_account_with_password(session, email=EMAIL)
+    for _ in range(CODES_LIMIT.max_attempts):
+        await count_attempt(session, CODES_LIMIT, EMAIL)
+    assert (await start()).status_code == 429
+    await session.execute(update(PasswordResetAttempts).values(resets_at=func.now()))
+
+    finished = await finish(client, await start(), outbox.last_code())
+
+    assert finished.status_code == 200
 
 
 async def test_changed_password_starts_the_counts_anew(

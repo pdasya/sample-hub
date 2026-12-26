@@ -26,7 +26,8 @@ export const SIGN_UP_STRINGS = localized({
       signUpGone: {
         title: "This sign-up is closed",
         explanation:
-          "It was already confirmed or is more than a day old. Sign in, or use a different email to fill in the form again.",
+          "It was already confirmed or is more than a day old. Sign in, or fill in the form again.",
+        fillInAgain: "Fill in the form again",
       },
       other: {
         title: "This did not work",

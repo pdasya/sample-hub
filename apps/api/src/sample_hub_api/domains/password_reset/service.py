@@ -17,6 +17,7 @@ from sample_hub_api.shared.auth.attempts import (
     EMAIL_LIMIT,
     SIGN_IN_LIMIT,
     Limit,
+    check_attempts_left,
     count_attempt,
     count_email,
     delete_attempts,
@@ -51,6 +52,8 @@ class WeakPasswordError(Exception):
 
 async def start_password_reset(session: AsyncSession, email: str) -> tuple[UUID, Email | None]:
     """Returns the id of the reset and the email to send, if there is an account to send it to."""
+    # Before the email is counted. The answer is the same without an account.
+    await check_attempts_left(session, CODES_LIMIT, email)
     await count_email(session, email)
     code = new_code()
     code_hash = await hash_in_thread(code)

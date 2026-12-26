@@ -11,7 +11,7 @@ from pydantic import ConfigDict
 from sample_hub_api.shared.auth.attempts import TooManyAttemptsError
 from sample_hub_api.shared.auth.sessions import SESSION_LIFETIME, find_signed_in_account
 from sample_hub_api.shared.db.accounts import Account
-from sample_hub_api.shared.errors import ApiError
+from sample_hub_api.shared.errors import ApiError, ErrorCode
 from sample_hub_api.shared.http.session import DatabaseSession
 from sample_hub_api.shared.schemas import ResponseModel
 
@@ -26,10 +26,12 @@ class CurrentAccount(ResponseModel):
     email: str
 
 
-def too_many_attempts(error: TooManyAttemptsError) -> ApiError:
+def too_many_attempts(
+    error: TooManyAttemptsError, code: ErrorCode = "too_many_attempts"
+) -> ApiError:
     return ApiError(
         HTTPStatus.TOO_MANY_REQUESTS,
-        "too_many_attempts",
+        code,
         str(error),
         headers={"Retry-After": str(error.retry_after_s)},
     )

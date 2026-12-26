@@ -213,6 +213,14 @@ describe("the request", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  test("explains that no code works for now", async () => {
+    server.refuse = () => refusal(429, ApiErrorCode.TooManyCodes);
+    await openRequest();
+    await sendEmail();
+
+    await findAlert(FAILED.tooManyCodes.explanation);
+  });
+
   test("explains too many emails and a lost connection", async () => {
     server.refuse = () => refusal(429, ApiErrorCode.TooManyAttempts);
     await openRequest();
@@ -279,7 +287,7 @@ describe("the new password", () => {
   });
 
   test.each([
-    [ApiErrorCode.TooManyAttempts, 429, FAILED.tooManyCodes],
+    [ApiErrorCode.TooManyCodes, 429, FAILED.tooManyCodes],
     [ApiErrorCode.InternalError, 500, FAILED.other],
   ])("explains %s", async (reason, status, { title }) => {
     await openChange();
@@ -317,12 +325,15 @@ describe("a new code", () => {
     });
   });
 
-  test("is refused after too many emails, and it says why", async () => {
+  test.each([
+    [ApiErrorCode.TooManyAttempts, SHARED_STRINGS.tooManyEmails],
+    [ApiErrorCode.TooManyCodes, FAILED.tooManyCodes],
+  ])("is refused after %s, and it says why", async (reason, { title }) => {
     await openChange();
-    server.refuse = () => refusal(429, ApiErrorCode.TooManyAttempts);
+    server.refuse = () => refusal(429, reason);
     click(CODE_STRINGS.sendNew);
 
-    await findAlert(SHARED_STRINGS.tooManyEmails.title);
+    await findAlert(title);
   });
 
   test("can go to another address", async () => {

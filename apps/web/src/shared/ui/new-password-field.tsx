@@ -11,6 +11,10 @@ import { Field } from "./field";
 
 const STRINGS = SHARED_STRINGS.newPassword;
 
+/** For another reason than being too short, which more typing puts right. */
+const isRefused = (problem: PasswordProblem | undefined) =>
+  problem !== undefined && problem !== PasswordProblem.TooShort;
+
 /** The text about the length follows the typing and goes away when the password is long enough. */
 const errorText = (problem: PasswordProblem | undefined, length: number) => {
   switch (problem) {
@@ -18,6 +22,8 @@ const errorText = (problem: PasswordProblem | undefined, length: number) => {
       return undefined;
     case PasswordProblem.TooShort:
       return isLongEnough(length) ? undefined : STRINGS.tooShort(length);
+    case PasswordProblem.TooLong:
+      return STRINGS.tooLong;
     case PasswordProblem.TooEasy:
       return STRINGS.tooEasy;
     default:
@@ -25,22 +31,22 @@ const errorText = (problem: PasswordProblem | undefined, length: number) => {
   }
 };
 
-/** Leaves out the rule about the length while the error says the same. */
+/** Leaves out what the error already says, and praises no password that was refused. */
 const Rules = ({
   length,
-  isTooShortShown,
+  problem,
 }: {
   length: number;
-  isTooShortShown: boolean;
+  problem: PasswordProblem | undefined;
 }) => (
   <>
-    {isLongEnough(length) && (
+    {isLongEnough(length) && !isRefused(problem) && (
       <p className="m-0 flex items-center gap-1 text-success-foreground">
         <CheckIcon aria-hidden="true" className="size-3 flex-none" />
         {STRINGS.longEnough}
       </p>
     )}
-    {!isLongEnough(length) && !isTooShortShown && (
+    {!isLongEnough(length) && problem !== PasswordProblem.TooShort && (
       <p className="m-0">{STRINGS.length}</p>
     )}
     <p className="m-0">{STRINGS.notEmail}</p>
@@ -68,12 +74,7 @@ export const NewPasswordField = ({
   <Field
     ref={ref}
     label={label}
-    hint={
-      <Rules
-        length={length}
-        isTooShortShown={problem === PasswordProblem.TooShort}
-      />
-    }
+    hint={<Rules length={length} problem={problem} />}
     error={errorText(problem, length)}
     type="password"
     isSending={isSending}
