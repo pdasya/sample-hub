@@ -8,10 +8,10 @@ from uuid import UUID
 
 from sqlalchemy import ColumnElement, and_, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
 from sample_hub_api.shared.access.roles import Action, Role, may
 from sample_hub_api.shared.access.series import find_series_role, series_roles
+from sample_hub_api.shared.access.step_templates import select_step_templates
 from sample_hub_api.shared.access.step_types import is_usable_in
 from sample_hub_api.shared.db.accounts import Account
 from sample_hub_api.shared.db.quantities import Quantity, Unit
@@ -459,7 +459,7 @@ async def _insert_steps(
     template_id: UUID | None,
     added_type_ids: Sequence[UUID],
 ) -> list[Change]:
-    template_steps = await _load_template_steps(session, template_id)
+    template_steps = await _load_template_steps(session, workspace_id, template_id)
     sources: list[TemplateStep | StepType] = [step for step in template_steps if not step.is_extra]
     sources += await _find_added_steps(session, workspace_id, template_steps, added_type_ids)
 
@@ -496,16 +496,13 @@ async def _insert_steps(
 
 
 async def _load_template_steps(
-    session: AsyncSession, template_id: UUID | None
+    session: AsyncSession, workspace_id: UUID, template_id: UUID | None
 ) -> Sequence[TemplateStep]:
     """In their order, the extra ones included. None for an empty list."""
     if template_id is None:
         return []
-    template = await session.scalar(
-        select(StepTemplate)
-        .where(StepTemplate.id == template_id)
-        .options(selectinload(StepTemplate.steps).selectinload(TemplateStep.requirements))
-    )
+    query = select_step_templates(workspace_id).where(StepTemplate.id == template_id)
+    template = (await session.scalars(query)).unique().one_or_none()
     if template is None:
         raise StepTemplateNotFoundError
     return template.steps

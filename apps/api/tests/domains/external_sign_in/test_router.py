@@ -142,6 +142,8 @@ async def test_new_person_gets_an_account_and_is_signed_in(
         "account",
         "external_account",
         "workspace",
+        "step_template",
+        "step_template",
     ]
     assert event.changes[1]["new"] == {
         "account_id": account["id"],

@@ -1,12 +1,14 @@
-"""Ready sets of steps that a new series can start from.
+"""Sets of steps that a new series can start from.
 
-They are rows, so that a new one needs no change of the code. The migrations add them.
+Every workspace has its own and can change everything in them. It starts with copies of the ready
+ones, which belong to no workspace and which only migrations add.
 """
 
 from uuid import UUID
 
 from sqlalchemy import (
     CheckConstraint,
+    FetchedValue,
     ForeignKey,
     ForeignKeyConstraint,
     Index,
@@ -16,35 +18,57 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from sample_hub_api.shared.db.base import NAME_CHECK, Base
+from sample_hub_api.shared.db.base import NAME_CHECK, Base, TimestampMixin
 from sample_hub_api.shared.db.steps import DONE_ON_CHECK
 
 
-class StepTemplate(Base):
+class StepTemplate(TimestampMixin, Base):
     __tablename__ = "step_templates"
     __table_args__ = (
         UniqueConstraint("code"),
+        # The API may not write `code`, so it cannot add a ready template.
+        CheckConstraint("(workspace_id IS NULL) = (code IS NOT NULL)", name="ready"),
         CheckConstraint("code ~ '^[a-z]+(_[a-z]+)*$'", name="code"),
         CheckConstraint(NAME_CHECK, name="name"),
         Index(
             "step_templates_default_key",
-            "is_default",
+            "workspace_id",
             unique=True,
+            postgresql_nulls_not_distinct=True,
             postgresql_where=text("is_default"),
         ),
     )
 
-    # What the API calls it. The name is for people.
-    code: Mapped[str]
+    # Empty for the ready ones. The database copies those into every new workspace, so they do not
+    # keep an otherwise empty workspace from being deleted.
+    workspace_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE")
+    )
+    # Only of the ready ones. The default does not exist: it keeps the column, which the API may
+    # not write, out of the INSERT.
+    code: Mapped[str | None] = mapped_column(server_default=FetchedValue())
     name: Mapped[str]
     # The one that is chosen for a new series unless a person picks another.
     is_default: Mapped[bool] = mapped_column(server_default=text("false"))
+    # Also goes up when only the steps change.
+    version: Mapped[int] = mapped_column(server_default=text("1"))
 
     steps: Mapped[list["TemplateStep"]] = relationship(
         lazy="raise",
         passive_deletes="all",
         order_by="(TemplateStep.position, TemplateStep.id)",
     )
+
+    __mapper_args__ = {**Base.__mapper_args__, "version_id_col": version}
+
+
+Index(
+    "step_templates_name_key",
+    StepTemplate.workspace_id,
+    func.lower(StepTemplate.name),
+    unique=True,
+    postgresql_nulls_not_distinct=True,
+)
 
 
 class TemplateStep(Base):

@@ -1966,7 +1966,7 @@
           "steps"
         ],
         "summary": "List Step Templates",
-        "description": "The sets of steps that a new series can start with. So far they are the same in every\nworkspace.",
+        "description": "The sets of steps that a new series can start with. A new workspace has \"Crystals\" and\n\"Sintered samples\", and can change or delete them like its own.",
         "operationId": "list_step_templates",
         "parameters": [
           {
@@ -1994,6 +1994,176 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "steps"
+        ],
+        "summary": "Create Step Template",
+        "description": "To copy a template or the plan of a series, send its steps under a new name. 409 with\n`name_taken`, or with `edit_conflict` if someone else chose a default at the same moment.",
+        "operationId": "create_step_template",
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewStepTemplate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepTemplateSummary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/workspaces/{workspace_id}/step-templates/{template_id}": {
+      "put": {
+        "tags": [
+          "steps"
+        ],
+        "summary": "Change Step Template",
+        "description": "Replaces everything in the template. Existing series keep their steps. 409 with `name_taken`,\nor with `edit_conflict` if the template was changed after it was loaded.",
+        "operationId": "change_step_template",
+        "parameters": [
+          {
+            "name": "template_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Template Id"
+            }
+          },
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepTemplateChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepTemplateSummary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "steps"
+        ],
+        "summary": "Delete Step Template",
+        "description": "Existing series keep their steps. 409 with `edit_conflict` as above.",
+        "operationId": "delete_step_template",
+        "parameters": [
+          {
+            "name": "template_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Template Id"
+            }
+          },
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workspace Id"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Version"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "default": {
             "description": "Any error",
@@ -2237,7 +2407,7 @@
           "details"
         ],
         "title": "ErrorResponse",
-        "description": "The web app chooses its text by `code`. `message` is English text for developers.\n\n- `not_signed_in`: the request needs a session, and there is none or it has ended.\n- `wrong_credentials`: the address or the password is wrong. It is not said which.\n- `too_many_attempts`: refused for now. The header `Retry-After` says for how many seconds.\n- `too_many_codes`: too many wrong codes were entered for this address, so none works for now.\n  `Retry-After` as above.\n- `wrong_code`: the code from the email is wrong and can be entered again.\n- `code_expired`: no code works any more: it is too old, was used, or was entered wrongly too\n  often. A new one can be requested.\n- `forbidden`: the record is visible, but this person may not change it.\n- `not_found`: the record does not exist, or this person may not see it.\n- `edit_conflict`: someone else changed the record after it was loaded.\n- `name_taken`: another parameter of the series has this name.\n- `parameter_has_values`: samples have values for the parameter, and not as many as the request\n  agreed to remove.\n- `too_many_parameters`: the series has as many parameters as it can have.\n- `last_owner`: the workspace would be left without an owner. Someone else has to become one\n  first.\n- `already_member`: the invited address belongs to a member of the workspace.\n- `wrong_account`: the invitation is for another address than the one of this account.\n- `invitation_ended`: it was answered, revoked, replaced by a newer one, or has expired.\n- `too_many_invitations`: this person has invited too many people for now. `Retry-After` as\n  above.\n- `external_sign_in_ended`: signing in with another service cannot go on: it was finished, is\n  too old, or belongs to another browser. The person starts again.\n- `provider_failed`: the other service, such as Google, did not confirm who the person is, or\n  did not answer.\n- `validation_error`: `details` lists what is wrong in the request."
+        "description": "The web app chooses its text by `code`. `message` is English text for developers.\n\n- `not_signed_in`: the request needs a session, and there is none or it has ended.\n- `wrong_credentials`: the address or the password is wrong. It is not said which.\n- `too_many_attempts`: refused for now. The header `Retry-After` says for how many seconds.\n- `too_many_codes`: too many wrong codes were entered for this address, so none works for now.\n  `Retry-After` as above.\n- `wrong_code`: the code from the email is wrong and can be entered again.\n- `code_expired`: no code works any more: it is too old, was used, or was entered wrongly too\n  often. A new one can be requested.\n- `forbidden`: the record is visible, but this person may not change it.\n- `not_found`: the record does not exist, or this person may not see it.\n- `edit_conflict`: someone else changed the record after it was loaded.\n- `name_taken`: another parameter of the series, or another step template of the workspace, has\n  this name.\n- `parameter_has_values`: samples have values for the parameter, and not as many as the request\n  agreed to remove.\n- `too_many_parameters`: the series has as many parameters as it can have.\n- `last_owner`: the workspace would be left without an owner. Someone else has to become one\n  first.\n- `already_member`: the invited address belongs to a member of the workspace.\n- `wrong_account`: the invitation is for another address than the one of this account.\n- `invitation_ended`: it was answered, revoked, replaced by a newer one, or has expired.\n- `too_many_invitations`: this person has invited too many people for now. `Retry-After` as\n  above.\n- `external_sign_in_ended`: signing in with another service cannot go on: it was finished, is\n  too old, or belongs to another browser. The person starts again.\n- `provider_failed`: the other service, such as Google, did not confirm who the person is, or\n  did not answer.\n- `validation_error`: `details` lists what is wrong in the request."
       },
       "ExternalAccountLink": {
         "properties": {
@@ -2639,6 +2809,92 @@
         ],
         "title": "NewSeries",
         "description": "Two parameters with the same name are refused with the code `repeated_name`.\n\nEach wrong entry of `added_step_type_ids` is refused with `unknown_step_type`, or with\n`repeated_step` if the series would have two steps with the same name."
+      },
+      "NewStepTemplate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Unique in the workspace, whatever the letter case."
+          },
+          "is_default": {
+            "type": "boolean",
+            "title": "Is Default",
+            "description": "If true, the template that was the default one no longer is."
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/NewTemplateStep"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Steps",
+            "description": "In the order of the columns, which says nothing about what has to be done first."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "is_default",
+          "steps"
+        ],
+        "title": "NewStepTemplate",
+        "description": "A list of steps is also refused with one of these codes:\n\n- `unknown_step`: a step waits for one that is not in the list.\n- `waits_for_extra_step`: a step that every new series gets waits for an extra one.\n- `repeated_extra_step`: two extra steps have the same type.\n- `circular_steps`: steps wait for each other, so none of them could ever start."
+      },
+      "NewTemplateStep": {
+        "properties": {
+          "step_type_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Step Type Id",
+            "description": "A type from `/step-types` of the workspace. Any other is refused, and the detail of the error has the code `unknown_step_type`."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "description": "What the step is called in a new series. Two steps with the same name, whatever the letter case, are refused with `repeated_step`."
+          },
+          "done_on": {
+            "$ref": "#/components/schemas/DoneOn"
+          },
+          "is_optional": {
+            "type": "boolean",
+            "title": "Is Optional",
+            "description": "Does not count in the percentage."
+          },
+          "is_extra": {
+            "type": "boolean",
+            "title": "Is Extra",
+            "description": "A new series gets the step only if a person adds its type."
+          },
+          "required_steps": {
+            "items": {
+              "type": "integer",
+              "minimum": 0.0
+            },
+            "type": "array",
+            "uniqueItems": true,
+            "title": "Required Steps",
+            "description": "The steps that have to be done before this one, by their place in the list, counted from 0."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "step_type_id",
+          "name",
+          "done_on",
+          "is_optional",
+          "is_extra",
+          "required_steps"
+        ],
+        "title": "NewTemplateStep"
       },
       "OpenInvitation": {
         "properties": {
@@ -3286,16 +3542,52 @@
         "title": "StepResult",
         "description": "What a step needs before it can be confirmed as done."
       },
+      "StepTemplateChange": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Unique in the workspace, whatever the letter case."
+          },
+          "is_default": {
+            "type": "boolean",
+            "title": "Is Default",
+            "description": "If true, the template that was the default one no longer is."
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/NewTemplateStep"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Steps",
+            "description": "In the order of the columns, which says nothing about what has to be done first."
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "is_default",
+          "steps",
+          "version"
+        ],
+        "title": "StepTemplateChange",
+        "description": "`version` is the one of the template that the change was made for."
+      },
       "StepTemplateSummary": {
         "properties": {
           "id": {
             "type": "string",
             "format": "uuid",
             "title": "Id"
-          },
-          "code": {
-            "type": "string",
-            "title": "Code"
           },
           "name": {
             "type": "string",
@@ -3311,18 +3603,27 @@
             },
             "type": "array",
             "title": "Steps"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "can_edit": {
+            "type": "boolean",
+            "title": "Can Edit"
           }
         },
         "type": "object",
         "required": [
           "id",
-          "code",
           "name",
           "is_default",
-          "steps"
+          "steps",
+          "version",
+          "can_edit"
         ],
         "title": "StepTemplateSummary",
-        "description": "`steps` are in their order, the extra ones included. The default template is the one to\nchoose in a form at first."
+        "description": "`steps` are in their order, the extra ones included. The default template is the one to\nchoose in a form at first. A workspace can have none.\n\n`can_edit` says whether this person may change and delete the template. `version` goes up with\nevery change, also of a step."
       },
       "StepTypeSummary": {
         "properties": {
@@ -3439,7 +3740,7 @@
           "required_step_ids"
         ],
         "title": "TemplateStepSummary",
-        "description": "`required_step_ids` are the steps of the template that have to be done before this one.\n\nA new series gets an extra step only if a person adds its type."
+        "description": "`required_step_ids` are the steps of the template that have to be done before this one.\n\nA new series gets an extra step only if a person adds its type. A change of the steps gives all\nof them a new `id`."
       },
       "WorkspaceMemberSummary": {
         "properties": {

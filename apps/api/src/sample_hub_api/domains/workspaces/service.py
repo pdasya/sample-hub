@@ -13,6 +13,7 @@ from sample_hub_api.shared.access.workspaces import lock_members
 from sample_hub_api.shared.db.accounts import Account
 from sample_hub_api.shared.db.workspaces import Workspace, WorkspaceMember
 from sample_hub_api.shared.events import Change, record_event
+from sample_hub_api.shared.step_templates import describe_copied_templates
 
 
 class PersonalWorkspaceError(Exception):
@@ -55,6 +56,7 @@ async def create_workspace(session: AsyncSession, owner_id: UUID, name: str) -> 
                 old=None,
                 new={"workspace_id": workspace.id, "account_id": owner_id, "role": owner.role},
             ),
+            *await describe_copied_templates(session, workspace.id),
         ],
     )
     await session.commit()

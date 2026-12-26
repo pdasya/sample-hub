@@ -96,7 +96,22 @@ async def test_whoever_creates_a_workspace_is_its_owner_and_only_member(
     assert (member.account_id, member.role) == (person.id, "owner")
     event = (await session.scalars(select(Event).order_by(Event.id))).all()[0]
     assert (event.actor_id, event.action) == (person.id, "workspace.created")
-    assert event.changes == [
+    *changes, crystals, sintered = event.changes
+    templates = (await client.get(f"/api/workspaces/{first['id']}/step-templates")).json()
+    assert [crystals, sintered] == [
+        {
+            "kind": "step_template",
+            "id": template["id"],
+            "old": None,
+            "new": {
+                "workspace_id": first["id"],
+                "name": template["name"],
+                "is_default": template["is_default"],
+            },
+        }
+        for template in templates
+    ]
+    assert changes == [
         {"kind": "workspace", "id": first["id"], "old": None, "new": {"name": "Invented Group"}},
         {
             "kind": "workspace_member",

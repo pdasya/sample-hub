@@ -40,12 +40,15 @@ def test_existing_accounts_get_a_personal_workspace(emails: list[str]) -> None:
             expected = connection.execute(
                 "SELECT id::text, personal_account_id::text FROM workspaces ORDER BY id"
             ).fetchall()
-            events = connection.execute("SELECT actor_id, action, changes FROM events").fetchall()
+            events = connection.execute(
+                "SELECT actor_id, action, changes FROM events ORDER BY id"
+            ).fetchall()
     assert owners == emails
     if not emails:
         assert events == []
         return
-    ((actor_id, action, changes),) = events
+    (actor_id, action, changes), (_, copied, templates) = events
+    assert (copied, len(templates)) == ("step_template.copied", 2 * len(emails))
     assert (actor_id, action) == (None, "workspace.created")
     assert sorted(changes, key=lambda change: change["id"]) == [
         {"kind": "workspace", "id": id_, "old": None, "new": {"personal_account_id": account_id}}
@@ -63,9 +66,13 @@ def test_local_account_has_a_personal_workspace_and_can_be_added_twice() -> None
             owners = connection.execute(OWNERS).fetchall()
             events = connection.execute(
                 "SELECT action, jsonb_path_query_array(changes, '$[*].kind') FROM events"
+                " ORDER BY id"
             ).fetchall()
     assert owners == [("person@example.com",)]
-    assert events == [("account.created", ["account", "workspace"])]
+    assert events == [
+        ("account.created", ["account", "workspace"]),
+        ("step_template.copied", ["step_template", "step_template"]),
+    ]
 
 
 def _add_parameters(connection: psycopg.Connection, units: list[str | None]) -> None:
@@ -215,3 +222,43 @@ def test_reason_for_dropping_can_be_taken_back_only_while_no_sample_is_dropped()
 
         with pytest.raises(DBAPIError, match="would count again"):
             command.downgrade(alembic_config(url), "9e07eab5d456")
+
+
+CONTENT = """
+    SELECT templates.name, is_default, steps.name, steps.step_type_id, steps.done_on,
+        steps.position, steps.is_optional, steps.is_extra,
+        array_agg(required.name ORDER BY required.position)
+    FROM step_templates AS templates
+    JOIN template_steps AS steps ON steps.step_template_id = templates.id
+    LEFT JOIN template_requirements AS requirements ON requirements.step_id = steps.id
+    LEFT JOIN template_steps AS required ON required.id = requirements.required_step_id
+    WHERE workspace_id IS NOT DISTINCT FROM %s
+    GROUP BY templates.id, steps.id
+    ORDER BY templates.id, steps.position
+"""
+
+
+def test_every_workspace_gets_the_ready_templates_and_does_not_lose_its_own() -> None:
+    with new_database() as url:
+        command.upgrade(alembic_config(url), "aa402ddc0a41")
+        with psycopg.connect(_dsn(url)) as connection:
+            _add_parameters(connection, [])
+
+        command.upgrade(alembic_config(url), "d4b86f20c9e1")
+        command.downgrade(alembic_config(url), "aa402ddc0a41")
+        command.upgrade(alembic_config(url), "d4b86f20c9e1")
+
+        with psycopg.connect(_dsn(url)) as connection:
+            connection.execute("INSERT INTO workspaces (name) VALUES ('Invented Group')")
+            ready = connection.execute(CONTENT, [None]).fetchall()
+            workspaces = connection.execute("SELECT id FROM workspaces").fetchall()
+            copies = [connection.execute(CONTENT, row).fetchall() for row in workspaces]
+            assert len(ready) == 19
+            assert copies == [ready, ready]
+            connection.execute(
+                "INSERT INTO events (action, changes, sample_ids)"
+                " VALUES ('step_template.changed', '[{}]', '{}')"
+            )
+
+        with pytest.raises(DBAPIError, match="would be lost"):
+            command.downgrade(alembic_config(url), "aa402ddc0a41")

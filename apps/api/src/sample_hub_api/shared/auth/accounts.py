@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sample_hub_api.shared.db.accounts import Account, AccountPassword, ExternalAccount, Provider
 from sample_hub_api.shared.db.workspaces import Workspace
 from sample_hub_api.shared.events import Change, record_event
+from sample_hub_api.shared.step_templates import describe_copied_templates
 
 
 def describe_external_account(external: ExternalAccount) -> dict[str, object]:
@@ -61,6 +62,7 @@ async def create_account(
                 old=None,
                 new={"personal_account_id": account.id},
             ),
+            *await describe_copied_templates(session, workspace.id),
         ],
     )
     return account
