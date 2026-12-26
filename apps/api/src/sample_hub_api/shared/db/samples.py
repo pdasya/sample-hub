@@ -28,6 +28,7 @@ from sample_hub_api.shared.db.base import NAME_CHECK, Base, TimestampMixin, one_
 FORMULA_MAX_LENGTH = 200
 LABEL_MAX_LENGTH = 100
 STORAGE_PLACE_MAX_LENGTH = 200
+DROP_REASON_MAX_LENGTH = 2000
 
 # Text from a table or a file name can hold characters that nobody sees or tells from a space or a
 # hyphen: no-break space, soft hyphen, General Punctuation, minus sign, wide space, byte order mark.
@@ -179,6 +180,11 @@ class Sample(TimestampMixin, Base):
         CheckConstraint(
             one_line_check("storage_place", STORAGE_PLACE_MAX_LENGTH), name="storage_place"
         ),
+        CheckConstraint(
+            f"char_length(drop_reason) <= {DROP_REASON_MAX_LENGTH}"
+            " AND drop_reason ~ '[^[:space:]]'",
+            name="drop_reason",
+        ),
         Index(None, "series_id", "workspace_id"),
         Index(None, "synthesis_id", "series_id"),
         Index(None, "responsible_id"),
@@ -198,6 +204,8 @@ class Sample(TimestampMixin, Base):
     responsible_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("accounts.id", ondelete="RESTRICT")
     )
+    # Why the sample is out of the work, such as a broken ampoule. Empty while it is not dropped.
+    drop_reason: Mapped[str | None]
     version: Mapped[int] = mapped_column(server_default=text("1"))
 
     __mapper_args__ = {**Base.__mapper_args__, "version_id_col": version}

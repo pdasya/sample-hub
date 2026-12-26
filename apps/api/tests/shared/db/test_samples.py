@@ -270,6 +270,17 @@ async def test_parameter_with_values_cannot_be_deleted(
         await session.flush()
 
 
+@pytest.mark.parametrize("reason", ["", " \n", "a" * 2001])
+async def test_dropping_a_sample_needs_a_reason_with_text(
+    session: AsyncSession, series: Series, reason: str
+) -> None:
+    sample = await make_sample(session, series, drop_reason="Invented:\nthe ampoule broke")
+    assert sample.drop_reason is not None
+
+    with pytest.raises(IntegrityError, match="samples_drop_reason_check"):
+        await make_sample(session, series, drop_reason=reason)
+
+
 async def test_sample_has_a_storage_place_a_person_in_charge_and_tags(
     session: AsyncSession, owner: Account, series: Series
 ) -> None:
