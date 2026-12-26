@@ -66,6 +66,11 @@ export const MobileHeader = ({ focusPage }: { focusPage: () => void }) => {
         <SheetContent
           closeLabel={APP_STRINGS.closeMenu}
           aria-describedby={undefined}
+          onOpenAutoFocus={(event) => {
+            // By default the focus skips the links and lands on the button for signing out.
+            event.preventDefault();
+            (event.currentTarget as HTMLElement).focus();
+          }}
           onCloseAutoFocus={(event) => {
             // By default the focus returns to the menu button.
             if (!closedByPerson.current) {
