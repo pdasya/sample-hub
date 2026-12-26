@@ -5,6 +5,7 @@ export const SHARED_STRINGS = localized({
   en: {
     appName: "Sample Hub",
     goHome: "Go to Home",
+    roles: { owner: "Owner", editor: "Editor", viewer: "Viewer" },
     emailPlaceholder: "name@university.edu",
     emailInvalid: "Enter an email like name@university.edu",
     tryAgainOrTell:

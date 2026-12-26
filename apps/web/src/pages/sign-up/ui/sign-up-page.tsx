@@ -4,6 +4,7 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router";
 
 import { type Schema, sessionQuery } from "@shared/api";
 import { PATHS } from "@shared/config";
+import { readReturnState } from "@shared/lib/return-state";
 import { BarePage, PageHeading } from "@shared/ui/layout";
 import { LoadingState } from "@shared/ui/screen-states";
 import { AuthLayout } from "@widgets/auth-layout";
@@ -13,24 +14,23 @@ import { pendingState, readPendingSignUp } from "../model/pending-sign-up";
 import { ConfirmForm } from "./confirm-form";
 import { SignUpForm } from "./sign-up-form";
 
-const NOTHING_TYPED: Schema<"SignUpRequest"> = {
-  name: "",
-  email: "",
-  password: "",
-};
-
 export const SignUpPage = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { data: account, isFetched } = useQuery(sessionQuery);
+  const returning = readReturnState(location.state);
   // Kept here for the way back from the code to the form.
-  const [typed, setTyped] = useState(NOTHING_TYPED);
+  const [typed, setTyped] = useState<Schema<"SignUpRequest">>({
+    name: "",
+    email: returning.email,
+    password: "",
+  });
   const pending = readPendingSignUp(location.state);
 
   // Not `isSuccess`: a later check that failed without an answer does not sign anyone out.
   // Also after entering the code, or after signing in in another tab.
   if (account !== undefined) {
-    return <Navigate to={PATHS.home} replace />;
+    return <Navigate to={returning.returnPath} replace />;
   }
 
   // A signed-in person who comes back here in the history must not see the form for a moment. Not
@@ -46,7 +46,7 @@ export const SignUpPage = () => {
   const askForCode = (id: string, values: Schema<"SignUpRequest">) => {
     setTyped(values);
     void navigate(PATHS.signUp, {
-      state: pendingState({ id, email: values.email }),
+      state: { ...returning, ...pendingState({ id, email: values.email }) },
     });
   };
 
@@ -58,7 +58,7 @@ export const SignUpPage = () => {
         key={pending.id}
         signUp={pending}
         onChangeEmail={() => {
-          void navigate(PATHS.signUp, { replace: true });
+          void navigate(PATHS.signUp, { state: returning, replace: true });
         }}
       />
     );
@@ -77,6 +77,7 @@ export const SignUpPage = () => {
         {SIGN_UP_STRINGS.haveAccount}{" "}
         <Link
           to={PATHS.signIn}
+          state={returning}
           className="font-medium text-foreground underline"
         >
           {SIGN_UP_STRINGS.signIn}

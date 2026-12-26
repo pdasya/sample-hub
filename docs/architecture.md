@@ -99,9 +99,10 @@ Decided on 2026-12-25: the API uses SQLAlchemy asynchronously (`AsyncSession`), 
 
 ### Invitations
 
-- **An owner invites an email address with a role.** The email brings a link that works for 7 days. The page behind it, where a person accepts or declines, is not built yet ([#31](https://github.com/pdasya/sample-hub/issues/31)).
+- **An owner invites an email address with a role.** The email brings a link that works for 7 days. On the page behind it a person accepts, and is in the workspace straight away, or declines.
 - **Only an account with the invited address can answer.** Every account has a confirmed address, so it makes no difference whether it existed before. The API does not tell the owner whether it does.
 - **The link is no secret key.** It holds the id of the invitation. Whoever has it sees the invited address, the workspace, the role and who sent it, but cannot join. That is why the page can say which address to sign in with. Once the invitation has ended, the link shows only how.
+- **Whoever has to sign in, sign up or replace a password first comes back to the invitation,** with the invited address filled in. The way back travels in the history entry of the browser, so it is lost in another tab or browser. The link in the email still works there.
 - **One open invitation for each address in a workspace.** Inviting again replaces it, which also sends the email again or changes the role. An invitation ends when it is accepted, declined, revoked or replaced, or after 7 days.
 - **Someone who stops being an owner loses their open invitations too.** Otherwise they could come back as an owner through an invitation to another address of their own. All members see the list of open ones, and any owner can revoke them.
 - **Nobody can be invited into a personal workspace.**

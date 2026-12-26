@@ -9,7 +9,6 @@ export const APP_STRINGS = localized({
     space: "Space",
     chooseSpace: "Choose a space",
     personalSpace: { name: "Personal", access: "Only you" },
-    roles: { owner: "Owner", editor: "Editor", viewer: "Viewer" },
     newSpace: {
       title: "New space",
       explanation:

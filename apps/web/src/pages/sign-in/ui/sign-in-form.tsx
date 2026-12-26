@@ -10,6 +10,7 @@ import {
   startSession,
 } from "@shared/api";
 import { PATHS, SHARED_STRINGS } from "@shared/config";
+import type { ReturnState } from "@shared/lib/return-state";
 import { Button } from "@shared/ui/button";
 import { FailureAlert } from "@shared/ui/failure-alert";
 import { Field } from "@shared/ui/field";
@@ -34,7 +35,7 @@ const failureTexts = (error: Error) => {
   }
 };
 
-export const SignInForm = () => {
+export const SignInForm = ({ returning }: { returning: ReturnState }) => {
   const queryClient = useQueryClient();
   const email = useRef<HTMLInputElement>(null);
   const password = useRef<HTMLInputElement>(null);
@@ -42,7 +43,7 @@ export const SignInForm = () => {
 
   // Otherwise the focus would be lost with the screen that led here.
   useEffect(() => {
-    email.current?.focus();
+    (email.current?.value === "" ? email : password).current?.focus();
   }, []);
 
   const signIn = useMutation({
@@ -103,12 +104,17 @@ export const SignInForm = () => {
         name="email"
         autoComplete="username"
         placeholder={SHARED_STRINGS.emailPlaceholder}
+        defaultValue={returning.email}
       />
       <Field
         ref={password}
         label={SIGN_IN_STRINGS.password}
         labelAction={
-          <Link to={PATHS.resetPassword} className="text-foreground underline">
+          <Link
+            to={PATHS.resetPassword}
+            state={returning}
+            className="text-foreground underline"
+          >
             {SIGN_IN_STRINGS.forgotPassword}
           </Link>
         }

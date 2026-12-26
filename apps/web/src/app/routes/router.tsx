@@ -1,5 +1,6 @@
 import { createBrowserRouter } from "react-router";
 
+import { InvitationPage } from "@pages/invitation";
 import { NotBuiltPage } from "@pages/not-built";
 import { NotFoundPage } from "@pages/not-found";
 import { PasswordResetPage } from "@pages/password-reset";
@@ -30,6 +31,11 @@ export const router = createBrowserRouter([
   {
     path: PATHS.resetPassword,
     element: <PasswordResetPage />,
+    errorElement: pageError,
+  },
+  {
+    path: PATHS.invitation,
+    element: <InvitationPage />,
     errorElement: pageError,
   },
   {

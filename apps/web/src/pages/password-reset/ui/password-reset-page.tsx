@@ -4,6 +4,7 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router";
 
 import { sessionQuery } from "@shared/api";
 import { PATHS } from "@shared/config";
+import { readReturnState } from "@shared/lib/return-state";
 import { BarePage, PageHeading } from "@shared/ui/layout";
 import { LoadingState } from "@shared/ui/screen-states";
 import { AuthLayout } from "@widgets/auth-layout";
@@ -21,14 +22,15 @@ export const PasswordResetPage = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { data: account, isFetched } = useQuery(sessionQuery);
+  const returning = readReturnState(location.state);
   // Kept here for the way back from the code to the address.
-  const [typedEmail, setTypedEmail] = useState("");
+  const [typedEmail, setTypedEmail] = useState(returning.email);
   const pending = readPendingReset(location.state);
 
   // Not `isSuccess`: a later check that failed without an answer does not sign anyone out.
   // Also after saving the new password, or after signing in in another tab.
   if (account !== undefined) {
-    return <Navigate to={PATHS.home} replace />;
+    return <Navigate to={returning.returnPath} replace />;
   }
 
   // Not `isPending`: it is true again during every later check, and what was typed would be lost.
@@ -42,7 +44,10 @@ export const PasswordResetPage = () => {
 
   const askForCode = (reset: PendingReset, replace: boolean) => {
     setTypedEmail(reset.email);
-    void navigate(PATHS.resetPassword, { state: pendingState(reset), replace });
+    void navigate(PATHS.resetPassword, {
+      state: { ...returning, ...pendingState(reset) },
+      replace,
+    });
   };
 
   const renderForm = () =>
@@ -62,7 +67,10 @@ export const PasswordResetPage = () => {
         }}
         onChangeEmail={() => {
           setTypedEmail(pending.email);
-          void navigate(PATHS.resetPassword, { replace: true });
+          void navigate(PATHS.resetPassword, {
+            state: returning,
+            replace: true,
+          });
         }}
       />
     );
@@ -80,6 +88,7 @@ export const PasswordResetPage = () => {
       <p className="m-0 text-center">
         <Link
           to={PATHS.signIn}
+          state={returning}
           className="font-medium text-foreground underline"
         >
           {PASSWORD_RESET_STRINGS.backToSignIn}
