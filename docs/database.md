@@ -348,8 +348,8 @@ A number that a person types as the result of a step, such as a density, comes w
 One row is one original file in one workspace. The content is in the file store, and the row is added only once it is there completely. The API cannot change or delete a row, so a correction is another file. A workspace or an account with files cannot be deleted.
 
 - `workspace_id` says where the file belongs, not who may see it. A file with no measurement yet belongs to no series, and one that is linked from several series can belong to a closed one too. The routes decide access through the series, see [#95](https://github.com/pdasya/sample-hub/issues/95).
-- `name` is the name on the computer of the person, without folders and otherwise unchanged. Names can repeat.
-- `sha256` is the checksum of the content as it was uploaded. It is unique within the workspace, so the same content is stored once, whatever its name. Whoever uploads it again gets the row of the first upload, with the name and the person from then. Another workspace has a row of its own.
+- `name` is the name on the computer of the person, without folders and otherwise unchanged. Names can repeat, so the file store cannot use them as addresses. `id` never repeats.
+- `sha256` is the checksum of the content as it was uploaded. It is unique within the workspace, so the same content is stored once, whatever its name. Whoever uploads it again gets the row of the first upload, with the name and the person from then. The service therefore records the name that came this time in the event of the upload, and shows the first name and person only to someone who may open a series of that file. Another workspace has a row of its own.
 - `size_bytes` is the size of the content. An empty file is refused.
 - `uploaded_by_id` and `created_at` say who uploaded the file and when. The database sets the time.
 

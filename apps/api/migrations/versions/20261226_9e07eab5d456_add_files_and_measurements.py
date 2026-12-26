@@ -28,7 +28,8 @@ def upgrade() -> None:
         sa.Column("id", sa.Uuid(), server_default=sa.text("uuidv7()"), nullable=False),
         sa.CheckConstraint(
             "char_length(name) BETWEEN 1 AND 255"
-            " AND name ~ '[^[:space:]]' AND name !~ '[/[:cntrl:]]'",
+            " AND name ~ '[^[:space:]]' AND name !~ '[/[:cntrl:]]'"
+            " AND name NOT IN ('.', '..')",
             name=op.f("files_name_check"),
         ),
         sa.CheckConstraint("octet_length(sha256) = 32", name=op.f("files_sha256_check")),

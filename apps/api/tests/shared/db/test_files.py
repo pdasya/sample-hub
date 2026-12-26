@@ -188,6 +188,7 @@ async def test_file_keeps_its_name(
         ({"name": "  "}, "name"),
         ({"name": "a" * 256}, "name"),
         ({"name": "folder/invented.dat"}, "name"),
+        ({"name": ".."}, "name"),
         ({"name": "invented\n.dat"}, "name"),
         ({"size_bytes": 0}, "size_bytes"),
         ({"sha256": b"too short"}, "sha256"),

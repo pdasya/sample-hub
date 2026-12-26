@@ -38,7 +38,8 @@ class File(Base):
         # Kept as the person had it, so spaces around it are allowed.
         CheckConstraint(
             f"char_length(name) BETWEEN 1 AND {FILE_NAME_MAX_LENGTH}"
-            " AND name ~ '[^[:space:]]' AND name !~ '[/[:cntrl:]]'",
+            " AND name ~ '[^[:space:]]' AND name !~ '[/[:cntrl:]]'"
+            " AND name NOT IN ('.', '..')",
             name="name",
         ),
         CheckConstraint("size_bytes > 0", name="size_bytes"),
