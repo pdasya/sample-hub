@@ -53,6 +53,7 @@ export const NewPasswordField = ({
   problem,
   length,
   onLengthChange,
+  isSending,
   defaultValue,
 }: {
   ref: Ref<HTMLInputElement>;
@@ -61,6 +62,7 @@ export const NewPasswordField = ({
   /** From `passwordLength`. The form holds it, because it also reads what was filled in unseen. */
   length: number;
   onLengthChange: (length: number) => void;
+  isSending: boolean;
   defaultValue?: string;
 }) => (
   <Field
@@ -74,6 +76,7 @@ export const NewPasswordField = ({
     }
     error={errorText(problem, length)}
     type="password"
+    isSending={isSending}
     name="password"
     autoComplete="new-password"
     defaultValue={defaultValue}

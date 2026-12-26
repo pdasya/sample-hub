@@ -114,6 +114,7 @@ export const SignInForm = () => {
         }
         error={invalid.password ? SIGN_IN_STRINGS.passwordMissing : undefined}
         type="password"
+        isSending={signIn.isPending}
         name="password"
         autoComplete="current-password"
       />
