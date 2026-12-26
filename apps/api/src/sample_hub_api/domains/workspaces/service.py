@@ -20,15 +20,25 @@ class NotAllowedError(Exception):
     """The right to manage the members was lost after the request was checked."""
 
 
+class EditConflictError(Exception):
+    """Someone else changed it after it was loaded."""
+
+
 class LastOwnerError(Exception):
     """The workspace would be left without an owner."""
 
 
 async def list_members(
     session: AsyncSession, workspace_id: UUID
-) -> Sequence[Row[UUID, str, str, str]]:
+) -> Sequence[Row[UUID, str, str, str, int]]:
     query = (
-        select(WorkspaceMember.account_id, Account.name, Account.email, WorkspaceMember.role)
+        select(
+            WorkspaceMember.account_id,
+            Account.name,
+            Account.email,
+            WorkspaceMember.role,
+            WorkspaceMember.version,
+        )
         .join(Account, Account.id == WorkspaceMember.account_id)
         .where(WorkspaceMember.workspace_id == workspace_id)
         .order_by(WorkspaceMember.id)
@@ -37,9 +47,16 @@ async def list_members(
 
 
 async def change_role(
-    session: AsyncSession, actor_id: UUID, workspace_id: UUID, account_id: UUID, role: Role
+    session: AsyncSession,
+    actor_id: UUID,
+    workspace_id: UUID,
+    account_id: UUID,
+    role: Role,
+    version: int,
 ) -> None:
     member = await _lock_member(session, actor_id, workspace_id, account_id, new_role=role)
+    if member.version != version:
+        raise EditConflictError
     if member.role == role:
         return
     # A removed member has no row any more, so the event itself says who it was and where.

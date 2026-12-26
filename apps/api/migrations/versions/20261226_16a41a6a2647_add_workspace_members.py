@@ -17,6 +17,7 @@ def upgrade() -> None:
         sa.Column("workspace_id", sa.Uuid(), nullable=False),
         sa.Column("account_id", sa.Uuid(), nullable=False),
         sa.Column("role", sa.Text(), nullable=False),
+        sa.Column("version", sa.Integer(), server_default=sa.text("1"), nullable=False),
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),
@@ -55,7 +56,7 @@ def upgrade() -> None:
     )
     # A member keeps their account and workspace: only the role can change.
     op.execute("GRANT SELECT, INSERT, DELETE ON workspace_members TO sample_hub_api")
-    op.execute("GRANT UPDATE (role, updated_at) ON workspace_members TO sample_hub_api")
+    op.execute("GRANT UPDATE (role, version, updated_at) ON workspace_members TO sample_hub_api")
 
 
 def downgrade() -> None:

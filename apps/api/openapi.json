@@ -409,7 +409,7 @@
           "workspaces"
         ],
         "summary": "Change Member Role",
-        "description": "Only for owners. 409 with `last_owner` if nobody else is an owner.",
+        "description": "Only for owners. 409 with `last_owner` if nobody else is an owner, and with `edit_conflict`\nif the role was changed after the list was loaded.",
         "operationId": "change_member_role",
         "parameters": [
           {
@@ -694,14 +694,20 @@
         "properties": {
           "role": {
             "$ref": "#/components/schemas/Role"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "role"
+          "role",
+          "version"
         ],
-        "title": "RoleChange"
+        "title": "RoleChange",
+        "description": "`version` is the one of the member that the new role was chosen for."
       },
       "SignUpCode": {
         "properties": {
@@ -783,6 +789,10 @@
           },
           "role": {
             "$ref": "#/components/schemas/Role"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
           }
         },
         "type": "object",
@@ -790,7 +800,8 @@
           "account_id",
           "name",
           "email",
-          "role"
+          "role",
+          "version"
         ],
         "title": "WorkspaceMemberSummary"
       },

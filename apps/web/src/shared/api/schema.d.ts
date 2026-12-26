@@ -206,7 +206,8 @@ export interface paths {
         head?: never;
         /**
          * Change Member Role
-         * @description Only for owners. 409 with `last_owner` if nobody else is an owner.
+         * @description Only for owners. 409 with `last_owner` if nobody else is an owner, and with `edit_conflict`
+         *     if the role was changed after the list was loaded.
          */
         patch: operations["change_member_role"];
         trace?: never;
@@ -308,9 +309,14 @@ export interface components {
          * @enum {string}
          */
         Role: "owner" | "editor" | "viewer";
-        /** RoleChange */
+        /**
+         * RoleChange
+         * @description `version` is the one of the member that the new role was chosen for.
+         */
         RoleChange: {
             role: components["schemas"]["Role"];
+            /** Version */
+            version: number;
         };
         /** SignUpCode */
         SignUpCode: {
@@ -357,6 +363,8 @@ export interface components {
             /** Email */
             email: string;
             role: components["schemas"]["Role"];
+            /** Version */
+            version: number;
         };
         /**
          * WorkspaceSummary

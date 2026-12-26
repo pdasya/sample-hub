@@ -43,8 +43,10 @@ async def list_workspace_members(
 ) -> list[WorkspaceMemberSummary]:
     """Everyone in a shared workspace. The list of a personal one is empty: it has no members."""
     return [
-        WorkspaceMemberSummary(account_id=account_id, name=name, email=email, role=Role(role))
-        for account_id, name, email, role in await service.list_members(
+        WorkspaceMemberSummary(
+            account_id=account_id, name=name, email=email, role=Role(role), version=version
+        )
+        for account_id, name, email, role, version in await service.list_members(
             session, access.workspace.id
         )
     ]
@@ -58,9 +60,13 @@ async def change_member_role(
     actor: SignedInAccount,
     session: DatabaseSession,
 ) -> None:
-    """Only for owners. 409 with `last_owner` if nobody else is an owner."""
+    """Only for owners. 409 with `last_owner` if nobody else is an owner, and with `edit_conflict`
+    if the role was changed after the list was loaded.
+    """
     with _refusals():
-        await service.change_role(session, actor.id, access.workspace.id, account_id, body.role)
+        await service.change_role(
+            session, actor.id, access.workspace.id, account_id, body.role, body.version
+        )
 
 
 @router.delete("/{workspace_id}/members/{account_id}", status_code=HTTPStatus.NO_CONTENT)
@@ -89,6 +95,10 @@ def _refusals() -> Iterator[None]:
         raise HTTPException(HTTPStatus.NOT_FOUND, "No such member") from error
     except service.NotAllowedError as error:
         raise HTTPException(HTTPStatus.FORBIDDEN, "The role does not allow this") from error
+    except service.EditConflictError as error:
+        raise ApiError(
+            HTTPStatus.CONFLICT, "edit_conflict", "Someone else changed this in the meantime"
+        ) from error
     except service.LastOwnerError as error:
         raise ApiError(
             HTTPStatus.CONFLICT, "last_owner", "The workspace needs another owner first"

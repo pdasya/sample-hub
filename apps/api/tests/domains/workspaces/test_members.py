@@ -33,7 +33,10 @@ async def change_and_remove(
     client: AsyncClient, workspace: Workspace, account: Account
 ) -> list[Response]:
     path = members_path(workspace, account)
-    return [await client.patch(path, json={"role": "viewer"}), await client.delete(path)]
+    return [
+        await client.patch(path, json={"role": "viewer", "version": 1}),
+        await client.delete(path),
+    ]
 
 
 async def stored_roles(session: AsyncSession, workspace: Workspace) -> dict[object, str]:
@@ -70,6 +73,7 @@ async def test_every_member_sees_the_workspace_and_its_members(
             "name": account.name,
             "email": account.email,
             "role": account_role,
+            "version": 1,
         }
         for account, account_role in ((owner, Role.OWNER), (person, role))
     ]
@@ -135,8 +139,10 @@ async def test_owner_changes_a_role(client: AsyncClient, session: AsyncSession) 
     await sign_in(client, owner)
 
     answers = [
-        await client.patch(members_path(workspace, person), json={"role": "editor"})
-        for _ in range(2)
+        await client.patch(
+            members_path(workspace, person), json={"role": "editor", "version": version}
+        )
+        for version in (1, 2)
     ]
 
     assert [answer.status_code for answer in answers] == [204, 204]
@@ -190,7 +196,7 @@ async def test_last_owner_stays_the_owner(client: AsyncClient, session: AsyncSes
     await sign_in(client, owner)
 
     answers = await change_and_remove(client, workspace, owner)
-    same = await client.patch(members_path(workspace, owner), json={"role": "owner"})
+    same = await client.patch(members_path(workspace, owner), json={"role": "owner", "version": 1})
 
     assert [(answer.status_code, answer.json()["code"]) for answer in answers] == [
         (409, "last_owner")
@@ -213,10 +219,34 @@ async def test_wrong_requests_about_a_member(client: AsyncClient, session: Async
     await sign_in(client, owner)
     unknown = await change_and_remove(client, workspace, stranger)
     invalid = [
-        await client.patch(path, json={"role": "admin"}),
-        await client.patch(path, json={"role": "viewer", "account_id": str(owner.id)}),
+        await client.patch(path, json={"role": "admin", "version": 1}),
+        await client.patch(path, json={"role": "viewer"}),
+        await client.patch(
+            path, json={"role": "viewer", "version": 1, "account_id": str(owner.id)}
+        ),
     ]
 
     assert {answer.status_code for answer in signed_out} == {401}
     assert {answer.status_code for answer in unknown} == {404}
     assert {answer.status_code for answer in invalid} == {422}
+
+
+async def test_change_of_an_outdated_role_is_refused(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    owner = await make_account_with_password(session)
+    person = await make_account(session)
+    workspace = await make_shared_workspace(session, {owner: Role.OWNER, person: Role.EDITOR})
+    await sign_in(client, owner)
+    path = members_path(workspace, person)
+
+    # Both were chosen while the list still said "editor".
+    first = await client.patch(path, json={"role": "viewer", "version": 1})
+    second = await client.patch(path, json={"role": "owner", "version": 1})
+
+    assert first.status_code == 204
+    assert (second.status_code, second.json()["code"]) == (409, "edit_conflict")
+    assert await stored_roles(session, workspace) == {owner.id: "owner", person.id: "viewer"}
+    assert len(await stored_events(session)) == 1
+    members = (await client.get(members_path(workspace))).json()
+    assert [member["version"] for member in members] == [1, 2]

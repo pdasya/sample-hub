@@ -24,9 +24,13 @@ class WorkspaceMemberSummary(ResponseModel):
     name: str
     email: str
     role: Role
+    version: int
 
 
 class RoleChange(BaseModel):
+    """`version` is the one of the member that the new role was chosen for."""
+
     model_config = ConfigDict(extra="forbid")
 
     role: Role
+    version: int
