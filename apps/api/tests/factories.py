@@ -4,12 +4,18 @@ from collections.abc import Mapping
 from itertools import count
 from typing import Any
 
+from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sample_hub_api.shared.access.roles import Role
 from sample_hub_api.shared.auth.passwords import hash_password
 from sample_hub_api.shared.db.accounts import Account, AccountPassword
-from sample_hub_api.shared.db.workspaces import Workspace, WorkspaceMember
+from sample_hub_api.shared.db.workspaces import (
+    INVITATION_LIFETIME,
+    Invitation,
+    Workspace,
+    WorkspaceMember,
+)
 
 PASSWORD = "invented-password"
 
@@ -62,3 +68,19 @@ async def make_member(
     session.add(member)
     await session.flush()
     return member
+
+
+async def make_invitation(
+    session: AsyncSession, workspace: Workspace, invited_by: Account, **values: Any
+) -> Invitation:
+    defaults = {
+        "email": f"invited-{next(_numbers)}@example.com",
+        "role": Role.VIEWER,
+        "expires_at": func.now() + INVITATION_LIFETIME,
+    }
+    invitation = Invitation(
+        workspace_id=workspace.id, invited_by_id=invited_by.id, **{**defaults, **values}
+    )
+    session.add(invitation)
+    await session.flush()
+    return invitation

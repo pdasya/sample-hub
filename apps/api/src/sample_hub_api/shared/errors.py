@@ -22,6 +22,10 @@ ErrorCode = Literal[
     "not_found",
     "edit_conflict",
     "last_owner",
+    "already_member",
+    "wrong_account",
+    "invitation_ended",
+    "too_many_invitations",
     "validation_error",
     "http_error",
     "internal_error",
@@ -52,6 +56,11 @@ class ErrorResponse(ResponseModel):
     - `edit_conflict`: someone else changed the record after it was loaded.
     - `last_owner`: the workspace would be left without an owner. Someone else has to become one
       first.
+    - `already_member`: the invited address belongs to a member of the workspace.
+    - `wrong_account`: the invitation is for another address than the one of this account.
+    - `invitation_ended`: it was answered, revoked, replaced by a newer one, or has expired.
+    - `too_many_invitations`: this person has invited too many people for now. `Retry-After` as
+      above.
     - `validation_error`: `details` lists what is wrong in the request.
     """
 

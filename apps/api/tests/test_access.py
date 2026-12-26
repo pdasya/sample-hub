@@ -21,16 +21,19 @@ PUBLIC = {
     ("POST", "/api/password-resets"),
     ("POST", "/api/password-resets/{reset_id}/password"),
     ("DELETE", "/api/session"),
+    # Whoever has the link may see the invitation. Answering needs the invited address.
+    ("GET", "/api/invitations/{invitation_id}"),
     ("POST", "/api/sign-ups"),
     ("POST", "/api/sign-ups/{sign_up_id}/code"),
     ("POST", "/api/sign-ups/{sign_up_id}/confirmation"),
 }
-# Only about the signed-in person: their account, a list filtered by what they may open, or a new
-# workspace of their own.
+# Only about the signed-in person: their account, a list filtered by what they may open, a new
+# workspace of their own, or an invitation to their address.
 OWN = {
     ("GET", "/api/session"),
     ("GET", "/api/workspaces"),
     ("POST", "/api/workspaces"),
+    ("POST", "/api/invitations/{invitation_id}/answer"),
 }
 
 

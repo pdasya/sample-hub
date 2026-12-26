@@ -10,12 +10,13 @@ from procrastinate import PsycopgConnector
 from sqlalchemy import make_url
 
 from sample_hub_api.app.settings import Settings, open_configured_mailer
+from sample_hub_api.domains.invitations.worker import send_invitation
 from sample_hub_api.domains.password_reset.worker import send_changed_notice
 from sample_hub_api.shared.db.engine import create_sessionmaker, open_engine
 from sample_hub_api.shared.jobs import WorkerResources, job_queue, restart_stalled_jobs
 
 # Importing a task adds it to the queue. The worker does not know a task that is missing here.
-TASKS = (restart_stalled_jobs, send_changed_notice)
+TASKS = (restart_stalled_jobs, send_changed_notice, send_invitation)
 
 # Jobs wait for the mail server most of the time.
 _CONCURRENCY = 4
@@ -36,7 +37,11 @@ async def run_worker(settings: Settings, *, wait: bool = True) -> None:
         open_engine(database_url) as engine,
         open_configured_mailer(settings) as mailer,
     ):
-        resources = WorkerResources(sessions=create_sessionmaker(engine), mailer=mailer)
+        resources = WorkerResources(
+            sessions=create_sessionmaker(engine),
+            mailer=mailer,
+            web_url=str(settings.web_url).rstrip("/"),
+        )
         with job_queue.replace_connector(connector):
             async with job_queue.open_async():
                 await job_queue.run_worker_async(

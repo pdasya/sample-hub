@@ -53,7 +53,7 @@ Decided on 2026-12-25: the API uses SQLAlchemy asynchronously (`AsyncSession`), 
 
 ### Accounts and sign-in
 
-- **Anyone can sign up, but an account alone opens no shared data.** A person joins a shared workspace only by invitation. Not built yet: invitations ([#30](https://github.com/pdasya/sample-hub/issues/30)).
+- **Anyone can sign up, but an account alone opens no shared data.** A person joins a shared workspace only by [invitation](#invitations).
 - **The account is separate from the way of signing in.** `accounts` holds the person's name and email address, and `account_passwords` the hash of the password. Another way, such as a university sign-in, is one more table that points at the account, so no account has to be moved or changed.
 - **An email address is unique regardless of letter case**, through a unique index on `lower(email)`. It is stored as typed, and only visible ASCII characters are accepted, so that invisible characters or lookalikes from other alphabets cannot make a second address that looks the same.
 - **Passwords:** Argon2id from `argon2-cffi`, with 64 MiB of memory (the second recommended option of RFC 9106). The API and the database refuse a value that does not start like an Argon2id hash, `$argon2id$`.
@@ -95,7 +95,19 @@ Decided on 2026-12-25: the API uses SQLAlchemy asynchronously (`AsyncSession`), 
 - **A workspace always keeps an owner.** The last one can neither be removed nor get a lower role, also when two owners remove each other at the same moment.
 - **A removed member loses access with the next request.** Their account and what they added stay.
 - **The open workspace is in the address of every screen,** as in `/workspaces/<id>/series`, so a link opens the same one for a colleague. `/` leads to the personal workspace.
-- **Not built yet:** the screen for the members ([#32](https://github.com/pdasya/sample-hub/issues/32)) and inviting people ([#30](https://github.com/pdasya/sample-hub/issues/30)).
+- **Not built yet:** the screens for the members and for inviting them ([#32](https://github.com/pdasya/sample-hub/issues/32)).
+
+### Invitations
+
+- **An owner invites an email address with a role.** The email brings a link that works for 7 days. The page behind it, where a person accepts or declines, is not built yet ([#31](https://github.com/pdasya/sample-hub/issues/31)).
+- **Only an account with the invited address can answer.** Every account has a confirmed address, so it makes no difference whether it existed before. The API does not tell the owner whether it does.
+- **The link is no secret key.** It holds the id of the invitation. Whoever has it sees the invited address, the workspace, the role and who sent it, but cannot join. That is why the page can say which address to sign in with. Once the invitation has ended, the link shows only how.
+- **One open invitation for each address in a workspace.** Inviting again replaces it, which also sends the email again or changes the role. An invitation ends when it is accepted, declined, revoked or replaced, or after 7 days.
+- **An open invitation stays when the owner who sent it leaves.** All members see the list of open ones, and any owner can revoke them.
+- **Nobody can be invited into a personal workspace.**
+- **The email names only the address of the owner,** not their name or the workspace. Anyone can sign up and choose both, and could send their own text or link to strangers in our name.
+- **50 invitations by one person within a day,** for the same reason. They also count for the 5 emails to one mailbox within an hour.
+- **The email is a [stored job](#stored-jobs).** The list says when the mail server took it, so an owner sees if it did not.
 
 ### Email
 
@@ -111,7 +123,7 @@ Decided on 2026-12-25: the API uses SQLAlchemy asynchronously (`AsyncSession`), 
 - **A job that fails is repeated 7 times,** after 1, 5 and 15 minutes and then after 1, 3, 6 and 12 hours, together almost a day. Stopping the worker in the middle of a job counts as one of them. An address that the mail server refuses for good is not tried again. A job that was given up stays in the table as `failed`, and the log says so. Nobody is told yet, see [#122](https://github.com/pdasya/sample-hub/issues/122).
 - **A job can run twice,** for example if the worker is killed right after sending an email. So each one must do no harm the second time.
 - **A job whose worker was killed starts again** within about five minutes, as soon as a worker runs. So does one that has been running for an hour, because then its end could not be saved. After 7 repeats it is given up.
-- **A job holds only ids.** Email addresses, codes and tokens would stay in the table, in its backups and in the log. The worker looks up or creates them when it runs the job.
+- **A job holds only ids.** Email addresses, codes and tokens would stay in the table, in its backups and in the log. The worker looks them up when it runs the job.
 - **A new version of the worker starts before the new API.** A worker gives up a job whose task it does not know.
 - **Jobs write no events,** and their table `procrastinate_events` has nothing to do with the [event log](#event-log).
 

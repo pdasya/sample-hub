@@ -68,3 +68,17 @@ async def find_workspace(
     query = _open_workspaces(account_id).where(Workspace.id == workspace_id)
     row = (await session.execute(query)).one_or_none()
     return WorkspaceAccess(row[0], Role(row[1])) if row else None
+
+
+async def lock_members(session: AsyncSession, workspace_id: UUID) -> dict[UUID, WorkspaceMember]:
+    """The members of a shared workspace by account, locked until the end of the transaction.
+
+    For everything that depends on who the owners are at this moment.
+    """
+    query = (
+        select(WorkspaceMember)
+        .where(WorkspaceMember.workspace_id == workspace_id)
+        .order_by(WorkspaceMember.id)
+        .with_for_update()
+    )
+    return {member.account_id: member for member in await session.scalars(query)}

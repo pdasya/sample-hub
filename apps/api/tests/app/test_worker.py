@@ -57,6 +57,7 @@ def mail_server(monkeypatch: pytest.MonkeyPatch) -> type[MailServer]:
 def settings(database_url: URL) -> Settings:
     values: dict[str, Any] = {
         "database_url": database_url.render_as_string(hide_password=False),
+        "web_url": "https://hub.example.com",
         "s3_endpoint_url": "http://files.example.com",
         "s3_region": "invented",
         "s3_bucket": "invented",

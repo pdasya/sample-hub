@@ -271,10 +271,108 @@ export interface paths {
         patch: operations["change_member_role"];
         trace?: never;
     };
+    "/api/workspaces/{workspace_id}/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Workspace Invitations
+         * @description The invitations that nobody has answered or revoked. Empty for a personal workspace.
+         */
+        get: operations["list_workspace_invitations"];
+        put?: never;
+        /**
+         * Invite Member
+         * @description Sends an email with a link that works for 7 days.
+         *
+         *     An open invitation of the same address is replaced, and its link stops working. Only for owners.
+         *     403 with `forbidden` also for a personal workspace, which nobody else can join. 409 with
+         *     `already_member`. After 5 emails to one address within an hour, the ones with codes included:
+         *     429 with `too_many_attempts`. After 50 invitations by one person within a day: 429 with
+         *     `too_many_invitations`. The answer does not say whether the address has an account.
+         */
+        post: operations["invite_member"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspace_id}/invitations/{invitation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke Invitation
+         * @description Its link stops working at once. Only for owners. 404 also if it was answered already.
+         */
+        delete: operations["revoke_invitation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invitations/{invitation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Invitation
+         * @description Works without signing in, for everyone who has the link. The id cannot be guessed.
+         */
+        get: operations["get_invitation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invitations/{invitation_id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer Invitation
+         * @description Accepting makes the person a member at once.
+         *
+         *     403 with `wrong_account` if the account has another address than the invited one. 410 with
+         *     `invitation_ended` if it was answered, revoked, replaced or has expired.
+         */
+        post: operations["answer_invitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * Answer
+         * @enum {string}
+         */
+        Answer: "accept" | "decline";
         /** Credentials */
         Credentials: {
             /** Email */
@@ -329,6 +427,11 @@ export interface components {
          *     - `edit_conflict`: someone else changed the record after it was loaded.
          *     - `last_owner`: the workspace would be left without an owner. Someone else has to become one
          *       first.
+         *     - `already_member`: the invited address belongs to a member of the workspace.
+         *     - `wrong_account`: the invitation is for another address than the one of this account.
+         *     - `invitation_ended`: it was answered, revoked, replaced by a newer one, or has expired.
+         *     - `too_many_invitations`: this person has invited too many people for now. `Retry-After` as
+         *       above.
          *     - `validation_error`: `details` lists what is wrong in the request.
          */
         ErrorResponse: {
@@ -336,11 +439,63 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "not_signed_in" | "wrong_credentials" | "too_many_attempts" | "too_many_codes" | "wrong_code" | "code_expired" | "forbidden" | "not_found" | "edit_conflict" | "last_owner" | "validation_error" | "http_error" | "internal_error";
+            code: "not_signed_in" | "wrong_credentials" | "too_many_attempts" | "too_many_codes" | "wrong_code" | "code_expired" | "forbidden" | "not_found" | "edit_conflict" | "last_owner" | "already_member" | "wrong_account" | "invitation_ended" | "too_many_invitations" | "validation_error" | "http_error" | "internal_error";
             /** Message */
             message: string;
             /** Details */
             details: components["schemas"]["ErrorDetail"][];
+        };
+        /** InvitationAnswer */
+        InvitationAnswer: {
+            answer: components["schemas"]["Answer"];
+        };
+        /**
+         * InvitationAnswered
+         * @description `workspace_id` is the workspace that is open now, or null after declining.
+         */
+        InvitationAnswered: {
+            /** Workspace Id */
+            workspace_id: string | null;
+        };
+        /**
+         * InvitationDetails
+         * @description `email` is the invited address: only an account with it can answer.
+         */
+        InvitationDetails: {
+            /** Email */
+            email: string;
+            /** Workspace Name */
+            workspace_name: string;
+            role: components["schemas"]["Role"];
+            /** Invited By Name */
+            invited_by_name: string;
+            /** Invited By Email */
+            invited_by_email: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+        };
+        /**
+         * InvitationView
+         * @description What the link in the email shows. `details` is null unless the state is `open`.
+         *
+         *     `replaced` means that a newer invitation was sent to the same address.
+         */
+        InvitationView: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "open" | "expired" | "accepted" | "declined" | "revoked" | "replaced";
+            details: components["schemas"]["InvitationDetails"] | null;
+        };
+        /** NewInvitation */
+        NewInvitation: {
+            /** Email */
+            email: string;
+            role: components["schemas"]["Role"];
         };
         /**
          * NewPassword
@@ -354,6 +509,36 @@ export interface components {
              * Format: password
              */
             password: string;
+        };
+        /**
+         * OpenInvitation
+         * @description `email_sent_at` is null until the mail server has taken the email.
+         *
+         *     One that has expired stays in the list until it is revoked or replaced.
+         */
+        OpenInvitation: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Email */
+            email: string;
+            role: components["schemas"]["Role"];
+            /** Invited By Name */
+            invited_by_name: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Email Sent At */
+            email_sent_at: string | null;
         };
         /** PasswordResetRequest */
         PasswordResetRequest: {
@@ -1006,6 +1191,168 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_workspace_invitations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenInvitation"][];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    invite_member: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewInvitation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenInvitation"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    revoke_invitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitation_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_invitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationView"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    answer_invitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationAnswer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationAnswered"];
+                };
             };
             /** @description Any error */
             default: {

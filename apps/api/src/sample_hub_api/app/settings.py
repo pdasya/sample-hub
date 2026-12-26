@@ -3,7 +3,7 @@
 from contextlib import AbstractAsyncContextManager
 from typing import Literal, Self
 
-from pydantic import SecretStr, model_validator
+from pydantic import HttpUrl, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from sample_hub_api.shared.email.mailer import Mailer, open_mailer
@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     )
 
     database_url: SecretStr
+
+    # Where people open the web app, for links in emails.
+    web_url: HttpUrl
 
     # False only where the browser has no HTTPS: Safari refuses a Secure cookie on http://localhost.
     session_cookie_secure: bool = True

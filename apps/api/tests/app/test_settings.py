@@ -18,6 +18,7 @@ def required(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SAMPLE_HUB_S3_ACCESS_KEY_ID", "invented")
     monkeypatch.setenv("SAMPLE_HUB_S3_SECRET_ACCESS_KEY", "invented")
 
+    monkeypatch.setenv("SAMPLE_HUB_WEB_URL", "https://hub.example.com")
     monkeypatch.setenv("SAMPLE_HUB_SMTP_PORT", "25")
 
 

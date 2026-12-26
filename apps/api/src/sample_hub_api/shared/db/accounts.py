@@ -27,14 +27,14 @@ EMAIL_PATTERN = "^[!-?A-~]+@[!-?A-~]+$"
 
 # Visible ASCII only: with an invisible or lookalike character, two addresses that look the same
 # could each have an account. 254 is the longest address that mail can be sent to.
-_EMAIL_CHECK = f"char_length(email) <= {EMAIL_MAX_LENGTH} AND email ~ '{EMAIL_PATTERN}'"
+EMAIL_CHECK = f"char_length(email) <= {EMAIL_MAX_LENGTH} AND email ~ '{EMAIL_PATTERN}'"
 
 
 class Account(TimestampMixin, Base):
     __tablename__ = "accounts"
     __table_args__ = (
         CheckConstraint(NAME_CHECK, name="name"),
-        CheckConstraint(_EMAIL_CHECK, name="email"),
+        CheckConstraint(EMAIL_CHECK, name="email"),
     )
 
     name: Mapped[str]
@@ -104,7 +104,7 @@ class SignUp(Base):
     __tablename__ = "sign_ups"
     __table_args__ = (
         CheckConstraint(NAME_CHECK, name="name"),
-        CheckConstraint(_EMAIL_CHECK, name="email"),
+        CheckConstraint(EMAIL_CHECK, name="email"),
         CheckConstraint("starts_with(password_hash, '$argon2id$')", name="password_hash"),
         CheckConstraint("starts_with(code_hash, '$argon2id$')", name="code_hash"),
         CheckConstraint("code_attempts >= 0", name="code_attempts"),
@@ -129,7 +129,7 @@ class PasswordReset(Base):
 
     __tablename__ = "password_resets"
     __table_args__ = (
-        CheckConstraint(_EMAIL_CHECK, name="email"),
+        CheckConstraint(EMAIL_CHECK, name="email"),
         CheckConstraint("starts_with(code_hash, '$argon2id$')", name="code_hash"),
         CheckConstraint("code_attempts >= 0", name="code_attempts"),
     )
