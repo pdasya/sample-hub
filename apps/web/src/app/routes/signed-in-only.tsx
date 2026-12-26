@@ -5,6 +5,7 @@ import { Navigate, useLocation } from "react-router";
 import { returnState } from "@pages/sign-in";
 import { ApiError, ApiErrorCode, sessionQuery } from "@shared/api";
 import { PATHS } from "@shared/config";
+import { BarePage } from "@shared/ui/layout";
 import { LoadFailedState, LoadingState } from "@shared/ui/screen-states";
 
 /**
@@ -26,7 +27,7 @@ export const SignedInOnly = ({ children }: { children: ReactNode }) => {
   }
 
   return (
-    <main className="min-h-dvh bg-(--color-zinc-50) px-4 pt-6 lg:px-8">
+    <BarePage>
       {error === null ? (
         <LoadingState />
       ) : (
@@ -37,6 +38,6 @@ export const SignedInOnly = ({ children }: { children: ReactNode }) => {
           }}
         />
       )}
-    </main>
+    </BarePage>
   );
 };

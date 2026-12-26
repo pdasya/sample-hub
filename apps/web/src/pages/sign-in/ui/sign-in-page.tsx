@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation } from "react-router";
 
 import { sessionQuery } from "@shared/api";
 import { PATHS } from "@shared/config";
-import { PageHeading } from "@shared/ui/layout";
+import { BarePage, PageHeading } from "@shared/ui/layout";
 import { LoadingState } from "@shared/ui/screen-states";
 import { AuthLayout } from "@widgets/auth-layout";
 
@@ -13,19 +13,28 @@ import { SignInForm } from "./sign-in-form";
 
 export const SignInPage = () => {
   const location = useLocation();
-  const { isSuccess, isFetched } = useQuery(sessionQuery);
+  const { data: account, isFetched } = useQuery(sessionQuery);
 
+  // Not `isSuccess`: a later check that failed without an answer does not sign anyone out.
   // Also after signing in with the form or in another tab.
-  if (isSuccess) {
+  if (account !== undefined) {
     return <Navigate to={readReturnPath(location.state)} replace />;
+  }
+
+  // A signed-in person who comes back here in the history must not see the form for a moment. Not
+  // `isPending`: it is true again during every later check, and the form would lose what was typed.
+  if (!isFetched) {
+    return (
+      <BarePage>
+        <LoadingState />
+      </BarePage>
+    );
   }
 
   return (
     <AuthLayout>
       <PageHeading title={SIGN_IN_STRINGS.title} />
-      {/* Not `isPending`: it is true again during every later check, and the form would lose what
-          was typed. */}
-      {isFetched ? <SignInForm /> : <LoadingState />}
+      <SignInForm />
       <p className="m-0 text-center text-(--color-zinc-600)">
         {SIGN_IN_STRINGS.noAccount}{" "}
         <Link
