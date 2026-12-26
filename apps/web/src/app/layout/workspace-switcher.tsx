@@ -4,7 +4,7 @@ import { type ComponentProps, useId, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 
 import type { Schema } from "@shared/api";
-import { workspacePaths } from "@shared/config";
+import { SHARED_STRINGS, workspacePaths } from "@shared/config";
 import { Button } from "@shared/ui/button";
 import {
   DropdownMenu,
@@ -45,7 +45,7 @@ const WorkspaceItem = ({
         <span className="text-xs text-(--color-zinc-600)">
           {workspace.is_personal
             ? APP_STRINGS.personalSpace.access
-            : APP_STRINGS.roles[workspace.role]}
+            : SHARED_STRINGS.roles[workspace.role]}
         </span>
       </span>
       {isOpen && <CheckIcon aria-hidden="true" />}

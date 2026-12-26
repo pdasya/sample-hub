@@ -5,6 +5,8 @@ export const PATHS = {
   signIn: "/sign-in",
   signUp: "/sign-up",
   resetPassword: "/reset-password",
+  /** The API writes this address into the email. */
+  invitation: "/invitations/:invitationId",
 } as const;
 
 /**

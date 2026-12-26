@@ -3,22 +3,22 @@ import { Link, Navigate, useLocation } from "react-router";
 
 import { sessionQuery } from "@shared/api";
 import { PATHS } from "@shared/config";
+import { readReturnState } from "@shared/lib/return-state";
 import { BarePage, PageHeading } from "@shared/ui/layout";
 import { LoadingState } from "@shared/ui/screen-states";
 import { AuthLayout } from "@widgets/auth-layout";
 
 import { SIGN_IN_STRINGS } from "../config/strings";
-import { readReturnPath } from "../model/return-path";
 import { SignInForm } from "./sign-in-form";
 
 export const SignInPage = () => {
-  const location = useLocation();
+  const returning = readReturnState(useLocation().state);
   const { data: account, isFetched } = useQuery(sessionQuery);
 
   // Not `isSuccess`: a later check that failed without an answer does not sign anyone out.
   // Also after signing in with the form or in another tab.
   if (account !== undefined) {
-    return <Navigate to={readReturnPath(location.state)} replace />;
+    return <Navigate to={returning.returnPath} replace />;
   }
 
   // A signed-in person who comes back here in the history must not see the form for a moment. Not
@@ -34,11 +34,12 @@ export const SignInPage = () => {
   return (
     <AuthLayout>
       <PageHeading title={SIGN_IN_STRINGS.title} />
-      <SignInForm />
+      <SignInForm returning={returning} />
       <p className="m-0 text-center text-(--color-zinc-600)">
         {SIGN_IN_STRINGS.noAccount}{" "}
         <Link
           to={PATHS.signUp}
+          state={returning}
           className="font-medium text-foreground underline"
         >
           {SIGN_IN_STRINGS.signUp}

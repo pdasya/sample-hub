@@ -29,7 +29,7 @@ vi.hoisted(() => {
 
 type Workspace = Schema<"WorkspaceSummary">;
 
-const { newSpace, personalSpace, roles, screens } = APP_STRINGS;
+const { newSpace, personalSpace, screens } = APP_STRINGS;
 const PERSONAL: Workspace = {
   id: "00000000-0000-0000-0000-0000000000a1",
   is_personal: true,
@@ -199,7 +199,7 @@ test("the menu lists each workspace with the role and marks the open one", async
   const items = menu.getAllByRole("menuitem");
   expect(items.map(({ textContent }) => textContent)).toEqual([
     `${personalSpace.name} ${personalSpace.access}`,
-    `Invented Group ${roles.viewer}`,
+    `Invented Group ${SHARED_STRINGS.roles.viewer}`,
     newSpace.title,
   ]);
   expect(items.map((item) => item.getAttribute("aria-current"))).toEqual([

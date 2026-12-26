@@ -2,9 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Fragment, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router";
 
-import { returnState } from "@pages/sign-in";
 import { ApiError, ApiErrorCode, sessionQuery } from "@shared/api";
 import { PATHS } from "@shared/config";
+import { returnState } from "@shared/lib/return-state";
 import { BarePage } from "@shared/ui/layout";
 import { LoadFailedState, LoadingState } from "@shared/ui/screen-states";
 

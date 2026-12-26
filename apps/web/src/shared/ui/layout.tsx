@@ -1,14 +1,17 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 
 import { SHARED_STRINGS } from "../config";
 
 /** The heading of a screen, which also names the browser tab. One for each page. */
 export const PageHeading = ({
+  titleRef,
   title,
   subtitle,
   status,
   actions,
 }: {
+  /** For moving the focus to the title when the page changes under the person. */
+  titleRef?: Ref<HTMLHeadingElement> | undefined;
   title: string;
   subtitle?: string;
   status?: ReactNode;
@@ -18,7 +21,11 @@ export const PageHeading = ({
     <title>{`${title} · ${SHARED_STRINGS.appName}`}</title>
     <div>
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="m-0 text-2xl font-semibold tracking-[-0.02em]">
+        <h1
+          ref={titleRef}
+          tabIndex={titleRef === undefined ? undefined : -1}
+          className="m-0 text-2xl font-semibold tracking-[-0.02em] outline-none"
+        >
           {title}
         </h1>
         {status}
