@@ -4,7 +4,14 @@ from datetime import datetime
 from enum import StrEnum, auto
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, ForeignKey, ForeignKeyConstraint, Index, text
+from sqlalchemy import (
+    CheckConstraint,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from sample_hub_api.shared.db.base import Base, TimestampMixin
@@ -47,6 +54,8 @@ class Attempt(TimestampMixin, Base):
             ondelete="RESTRICT",
             onupdate="CASCADE",
         ),
+        # For the foreign key of the measurements, which keeps them in the series of their attempt.
+        UniqueConstraint("id", "series_id"),
         CheckConstraint(
             "(done_on = 'synthesis') = (synthesis_id IS NOT NULL)"
             " AND (done_on = 'synthesis') = (sample_id IS NULL)"

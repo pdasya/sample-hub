@@ -2,7 +2,7 @@
 
 What the tables mean and how they belong together. The columns with their types are in the models in [`shared/db`](../apps/api/src/sample_hub_api/shared/db), and the rules for writing tables are in the [database skill](../.claude/skills/database/SKILL.md).
 
-So far there are only the tables for accounts, workspaces, quantities with their units, series with their samples, syntheses and pieces, step types and step templates, the steps of a series with their attempts, and the event log. The tables for files, measurements and results come with their own tasks, see the [Roadmap](https://github.com/pdasya/sample-hub/issues/157).
+So far there are only the tables for accounts, workspaces, quantities with their units, series with their samples, syntheses and pieces, step types and step templates, the steps of a series with their attempts, files and measurements, and the event log. The table for calculated results comes with [#147](https://github.com/pdasya/sample-hub/issues/147), see the [Roadmap](https://github.com/pdasya/sample-hub/issues/157).
 
 The API signs in as the role `sample_hub_api`, which owns no table and gets its rights table by table in the migrations.
 
@@ -288,7 +288,7 @@ One row is one type of step, such as an annealing or a Hall measurement. A new t
 - `kind` is `preparation` or `measurement`.
 - `result` is what a step needs before it can be confirmed as done: a `file`, a `number`, the `masses` of a weighing, or nothing but the confirmation (`check`).
 - `unit_id` is the usual unit of a result that is a number, and also says which quantity it is. It is set exactly for those.
-- `done_on` is what the step is usually done on, with the values of `series_steps.done_on`. A new step starts with it.
+- `done_on` is what the step is usually done on, with the values of `series_steps.done_on`. A step that does not come from a template starts with it.
 
 What a repeated step does to later ones is not stored yet, see [#73](https://github.com/pdasya/sample-hub/issues/73) and [#92](https://github.com/pdasya/sample-hub/issues/92).
 
@@ -297,7 +297,7 @@ What a repeated step does to later ones is not stored yet, see [#73](https://git
 One row is one step in the plan of one series. Together the rows are the plan. Deleted together with the series. A step with attempts or skipped by a sample cannot be deleted, only hidden. The API cannot change its type.
 
 - `step_type_id` is a built-in type or one of the same workspace. The database does not check that. Every service that adds a step filters with `is_usable_in()` (`shared/access/step_types.py`), or it would show a type of another workspace.
-- `name` starts as the one of the type and can be changed. It is unique among the visible steps of the series, whatever the letter case.
+- `name` starts as the one of the template step, or of the type if the step does not come from a template, and can be changed. It is unique among the visible steps of the series, whatever the letter case.
 - `done_on` is what the step is done on: the whole batch (`synthesis`), the whole `sample`, or a piece, named by its `kind`. It cannot change once the step has attempts. A measurement on powder of the whole batch is done on the `synthesis`, so that it is recorded once for all its samples. `powder` is for a powder that is a piece of one sample.
 - `position` gives the order of the columns, the smallest first. Two steps can have the same one, so lists sort by `position` and `id`. It says nothing about what has to be done first.
 - `is_optional` means that the step does not count in the percentage.
@@ -316,8 +316,9 @@ One row is a set of steps that a new series can start with. The series gets copi
 
 ### `template_steps`
 
-One row is one step of a template. Deleted together with the template. `name`, `done_on`, `position` and `is_optional` are copied to `series_steps` and mean the same there. The names of the steps of one template differ, whatever the letter case.
+One row is one step of a template. Deleted together with the template. `name`, `done_on`, `position` and `is_optional` are copied to `series_steps` and mean the same there. The names of the steps of one template differ, whatever the letter case. A step type that a template uses cannot be deleted.
 
+- `step_type_id` is always a built-in type. The database does not check that, but only migrations write here. Group templates ([#50](https://github.com/pdasya/sample-hub/issues/50)) will have to check it, because creating a series copies the type without asking whose it is.
 - `is_extra` means that a new series gets the step only if a person adds its type. The row says how the step fits into this set: a Hall measurement is done on a crystal after the annealing in one, and on a bar after pressing in another. A template has at most one extra step of a type.
 
 ### `template_requirements`
@@ -343,6 +344,51 @@ One row is one execution of a step. Repeating the step adds a row, and the earli
 - `performed_by_id` and `started_at` say who did the work and when it began. Empty means unknown, as after an import.
 - `confirmed_by_id` and `confirmed_at` say who confirmed that the step is done, and when. Both are set in the state `done` and empty in the state `in_progress`. An attempt in the state `redo` keeps them if it had been confirmed before. The database does not check that the step has the file, the number or the masses that its type asks for.
 - `version` goes up with every change that the API makes, as in `workspace_members`.
+
+## Files and measurements
+
+```mermaid
+erDiagram
+    workspaces ||--o{ files : "holds"
+    accounts ||--o{ files : "uploaded"
+    series ||--o{ measurements : "contains"
+    attempts ||--o{ measurements : "produces"
+    measurements ||--o{ measurement_files : "is recorded in"
+    files ||--o{ measurement_files : "is linked by"
+```
+
+No route uses these tables yet. Three things are kept apart:
+
+- **A file** is what an instrument wrote. It never changes.
+- **A measurement** is what was measured in one attempt. It can exist before its file, and one file can belong to several measurements.
+- **A result** is what a module calculated. Its table comes with [#147](https://github.com/pdasya/sample-hub/issues/147) and will refer to these rows without changing them. The same holds for the tables that [readers](https://github.com/pdasya/sample-hub/issues/130) get from files.
+
+A number that a person types as the result of a step, such as a density, comes with [#105](https://github.com/pdasya/sample-hub/issues/105). A file of a preparation step or of a whole sample, which belongs to no measurement, gets its link with [#94](https://github.com/pdasya/sample-hub/issues/94).
+
+### `files`
+
+One row is one original file in one workspace. The content is in the file store, and the row is added only once it is there completely. The API cannot change or delete a row, so a correction is another file. A workspace or an account with files cannot be deleted.
+
+- `workspace_id` says where the file belongs, not who may see it. A file with no measurement yet belongs to no series, and one that is linked from several series can belong to a closed one too. The routes decide access through the series, see [#95](https://github.com/pdasya/sample-hub/issues/95).
+- `name` is the name on the computer of the person, without folders and otherwise unchanged. Names can repeat, so the file store cannot use them as addresses. `id` never repeats.
+- `sha256` is the checksum of the content as it was uploaded. It is unique within the workspace, so the same content is stored once, whatever its name. Whoever uploads it again gets the row of the first upload, with the name and the person from then. The service therefore records the name that came this time in the event of the upload, and shows the first name and person only to someone who may open a series of that file. Another workspace has a row of its own.
+- `size_bytes` is the size of the content. An empty file is refused.
+- `uploaded_by_id` and `created_at` say who uploaded the file and when. The database sets the time.
+
+### `measurements`
+
+One row is one measurement in one attempt. The person confirms the attempt, not the measurement. An attempt can have several, for example when the diffusivity and the heat capacity of one step come from two instruments. An attempt with measurements cannot be deleted. The API cannot delete a measurement or move it to another attempt. When a crystal moves to another sample, its measurements move along with the attempts.
+
+- `workspace_id` and `series_id` are always the ones of the attempt. They are repeated here so that the database can compare the workspace with the one of the files.
+- `name` tells the measurements of one attempt apart. It is unique within the attempt, whatever the letter case. Empty is the usual case of only one, and at most one can be without a name.
+
+The database does not check that the step of the attempt is a measurement. Every service that adds one has to.
+
+A measurement has no `version` of its own. Whoever adds or renames one, or adds or removes a file, also raises the `version` of its attempt in the same transaction. Otherwise a person could confirm an attempt whose files have just been changed.
+
+### `measurement_files`
+
+One row says that one file belongs to one measurement, both of the same workspace. The two can be of different series. Deleting the row takes the file from this measurement only: the file itself and its other links stay. A measurement or a file with links cannot be deleted.
 
 ## Stored jobs
 

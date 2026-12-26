@@ -4,7 +4,7 @@ from collections.abc import AsyncIterator, Sequence
 from typing import Any
 
 import pytest
-from sqlalchemy import URL, func, select
+from sqlalchemy import URL, delete, func, select
 from sqlalchemy.exc import IntegrityError, ProgrammingError
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
@@ -123,21 +123,35 @@ async def test_a_step_waits_only_for_another_one_of_its_template(
     other = await _make_step(owner_session, template, name="Second")
     foreign = await _make_step(owner_session, await _make_template(owner_session, code="other"))
 
-    async def require(required: TemplateStep) -> None:
+    async def require(required: TemplateStep, *, of: TemplateStep = step) -> None:
         async with owner_session.begin_nested():
             owner_session.add(
                 TemplateRequirement(
-                    step_template_id=template.id, step_id=step.id, required_step_id=required.id
+                    step_template_id=template.id, step_id=of.id, required_step_id=required.id
                 )
             )
 
     await require(other)
     with pytest.raises(IntegrityError, match="step_id_required_step_id_key"):
         await require(other)
+    with pytest.raises(IntegrityError, match="requirements_step_id_step_template_id_fkey"):
+        await require(other, of=foreign)
     with pytest.raises(IntegrityError, match="not_itself"):
         await require(step)
     with pytest.raises(IntegrityError, match="required_step_id_step_template_id_fkey"):
         await require(foreign)
+
+
+async def test_type_of_a_template_step_cannot_be_deleted(owner_session: AsyncSession) -> None:
+    with pytest.raises(IntegrityError, match="template_steps_step_type_id_fkey"):
+        await owner_session.execute(delete(StepType).where(StepType.code == "hall"))
+
+
+async def test_templates_use_only_built_in_types(session: AsyncSession) -> None:
+    """A new series copies them without asking whose they are."""
+    query = select(TemplateStep.id).join(StepType).where(StepType.workspace_id.is_not(None))
+
+    assert (await session.scalars(query)).all() == []
 
 
 async def test_deleting_a_template_deletes_its_steps(owner_session: AsyncSession) -> None:
