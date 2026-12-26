@@ -254,8 +254,9 @@ def upgrade() -> None:
             name=op.f("attempts_done_on_check"),
         ),
         sa.CheckConstraint(
-            "(state = 'done') = (confirmed_at IS NOT NULL)"
-            " AND (state = 'done') = (confirmed_by_id IS NOT NULL)",
+            "(confirmed_at IS NULL) = (confirmed_by_id IS NULL)"
+            " AND (state <> 'done' OR confirmed_at IS NOT NULL)"
+            " AND (state <> 'in_progress' OR confirmed_at IS NULL)",
             name=op.f("attempts_confirmed_check"),
         ),
         sa.CheckConstraint(

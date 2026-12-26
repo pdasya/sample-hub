@@ -182,7 +182,10 @@ async def make_step(
     session: AsyncSession, series: Series, code: str = "annealing", **values: Any
 ) -> SeriesStep:
     """A step of a built-in type, unless `step_type_id` names another."""
-    step_type = (await session.scalars(select(StepType).where(StepType.code == code))).one()
+    is_wanted = (
+        StepType.id == values["step_type_id"] if "step_type_id" in values else StepType.code == code
+    )
+    step_type = (await session.scalars(select(StepType).where(is_wanted))).one()
     defaults = {
         "step_type_id": step_type.id,
         "name": f"{step_type.name} {next(_numbers)}",

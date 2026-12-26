@@ -39,8 +39,8 @@ class Attempt(TimestampMixin, Base):
             ["sample_id", "series_id"], ["samples.id", "samples.series_id"], ondelete="RESTRICT"
         ),
         # Only a piece of the kind that the step is done on. When the piece moves to another sample,
-        # the database moves its attempts along. A new kind of the piece is refused, because
-        # `done_on` would no longer be the one of the step.
+        # the database moves its attempts along, without a new version. A new kind of the piece is
+        # refused, because `done_on` would no longer be the one of the step.
         ForeignKeyConstraint(
             ["piece_id", "sample_id", "done_on"],
             ["pieces.id", "pieces.sample_id", "pieces.kind"],
@@ -61,8 +61,9 @@ class Attempt(TimestampMixin, Base):
             name="redo_reason_text",
         ),
         CheckConstraint(
-            "(state = 'done') = (confirmed_at IS NOT NULL)"
-            " AND (state = 'done') = (confirmed_by_id IS NOT NULL)",
+            "(confirmed_at IS NULL) = (confirmed_by_id IS NULL)"
+            " AND (state <> 'done' OR confirmed_at IS NOT NULL)"
+            " AND (state <> 'in_progress' OR confirmed_at IS NULL)",
             name="confirmed",
         ),
         CheckConstraint("NOT (is_main AND state = 'redo')", name="main_not_redo"),
@@ -110,7 +111,7 @@ class Attempt(TimestampMixin, Base):
         ForeignKey("accounts.id", ondelete="RESTRICT")
     )
     started_at: Mapped[datetime | None]
-    # Who confirmed that the step is done.
+    # Who confirmed that the step is done. Kept if the attempt is sent to Redo afterwards.
     confirmed_by_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("accounts.id", ondelete="RESTRICT")
     )

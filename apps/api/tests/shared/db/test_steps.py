@@ -3,9 +3,10 @@
 from typing import Any
 
 import pytest
-from sqlalchemy import func, select, text
+from sqlalchemy import URL, func, select, text
 from sqlalchemy.exc import IntegrityError, ProgrammingError
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.pool import NullPool
 
 from sample_hub_api.shared.db.accounts import Account
 from sample_hub_api.shared.db.pieces import PieceKind
@@ -68,7 +69,7 @@ async def test_new_step_type_is_only_a_record(
 ) -> None:
     """With the rights of the API, so neither a migration nor a release is needed."""
     polishing = await _add_type(session, workspace)
-    step = await make_step(session, series, step_type_id=polishing.id, done_on=polishing.done_on)
+    step = await make_step(session, series, step_type_id=polishing.id)
     crystal = await make_piece(session, await make_sample(session, series))
 
     attempt = await make_attempt(session, step, crystal)
@@ -124,6 +125,29 @@ async def test_database_refuses_a_wrong_type(
 ) -> None:
     with pytest.raises(IntegrityError, match=f"step_types_{constraint}_check"):
         await _add_type(session, workspace, **values)
+
+
+@pytest.mark.parametrize(
+    ("code", "constraint"),
+    [("annealing", "step_types_code_key"), ("Two words", "step_types_code_check")],
+)
+async def test_built_in_type_has_a_code_of_its_own(
+    owner_url: URL, code: str, constraint: str
+) -> None:
+    """As the owner of the tables, like a migration."""
+    engine = create_async_engine(owner_url, poolclass=NullPool)
+    try:
+        with pytest.raises(IntegrityError, match=constraint):
+            async with engine.begin() as connection:
+                await connection.execute(
+                    text(
+                        "INSERT INTO step_types (code, name, kind, result, done_on)"
+                        " VALUES (:code, 'Invented', 'preparation', 'check', 'sample')"
+                    ),
+                    {"code": code},
+                )
+    finally:
+        await engine.dispose()
 
 
 async def test_only_a_number_has_a_unit(session: AsyncSession, workspace: Workspace) -> None:

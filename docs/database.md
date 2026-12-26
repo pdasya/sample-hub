@@ -307,18 +307,18 @@ One row says that one sample does not need one step of its series. Deleting the 
 
 ### `attempts`
 
-One row is one execution of a step. Repeating the step adds a row, and the earlier one stays. A step without an attempt is still to be done, so there is no state for that. A step, a synthesis, a sample, a piece or an account with attempts cannot be deleted. The API cannot delete an attempt or move it to another step or piece. Sorting by `id` gives the order in which attempts were added.
+One row is one execution of a step. Repeating the step adds a row, and the earlier one stays. A step without an attempt is still to be done, so there is no state for that. A step, a synthesis, a sample, a piece or an account with attempts cannot be deleted. The API cannot delete an attempt or move it to another step or piece. How to mark one that was entered by mistake is not decided yet; the first route that adds attempts needs it, see [#62](https://github.com/pdasya/sample-hub/issues/62). Sorting by `id` gives the order in which attempts were added.
 
 - `series_id` and `done_on` are always the ones of the step. They are repeated here so that the database can compare them with the synthesis, the sample and the piece.
 - `synthesis_id` is set exactly for a step on the whole batch. The attempt is stored once, and every sample reads it through its `synthesis_id`. A sample without a synthesis can have no attempts of such a step.
 - `sample_id` is set for all other steps.
-- `piece_id` is set exactly for a step on a piece. The piece is of that kind and of that sample. When it moves to another sample, the database changes `sample_id` of its attempts, also of the main ones, but not their `version`. If both samples have a main attempt of the same step, the move is refused until one of them is no longer the main one.
+- `piece_id` is set exactly for a step on a piece. The piece is of that kind and of that sample. When it moves to another sample, the database changes `sample_id` of its attempts, also of the main ones, but not their `version`. Every service that moves pieces therefore raises the `version` of these attempts in the same transaction. Otherwise someone who still sees the attempt at the old sample could confirm it for the new one. If both samples have a main attempt of the same step, the move is refused until one of them is no longer the main one.
 - `state` is `in_progress`, `done` or `redo`.
 - `redo_reason` says why the step has to be repeated. It is set exactly in the state `redo`.
 - `is_main` marks the attempt that plots and modules read. A step has at most one for each sample, across all its pieces, or for each synthesis. One in the state `redo` cannot be the main one.
 - `is_in_history` means that the attempt is no longer valid because an earlier step was repeated. It does not count in any status. Which attempt becomes the main one when the main one goes to history is not decided yet, see [#64](https://github.com/pdasya/sample-hub/issues/64). The database allows a main attempt in history until then.
 - `performed_by_id` and `started_at` say who did the work and when it began. Empty means unknown, as after an import.
-- `confirmed_by_id` and `confirmed_at` say who confirmed that the step is done, and when. Both are set exactly in the state `done`. The database does not check that the step has the file, the number or the masses that its type asks for.
+- `confirmed_by_id` and `confirmed_at` say who confirmed that the step is done, and when. Both are set in the state `done` and empty in the state `in_progress`. An attempt in the state `redo` keeps them if it had been confirmed before. The database does not check that the step has the file, the number or the masses that its type asks for.
 - `version` goes up with every change that the API makes, as in `workspace_members`.
 
 ## Stored jobs

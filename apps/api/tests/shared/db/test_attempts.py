@@ -227,6 +227,7 @@ async def test_synthesis_has_one_main_attempt_of_a_step(
         ({"state": AttemptState.DONE}, "confirmed"),
         ({"state": AttemptState.DONE, "confirmed_at": func.now()}, "confirmed"),
         ({"confirmed_at": func.now()}, "confirmed"),
+        ({**REDO, "confirmed_at": func.now()}, "confirmed"),
     ],
 )
 async def test_database_refuses_a_wrong_attempt(
@@ -254,11 +255,21 @@ async def test_api_can_confirm_an_attempt_and_send_it_to_redo(
     attempt.confirmed_by_id, attempt.confirmed_at = owner.id, func.now()
     await session.flush()
     attempt.state, attempt.redo_reason = AttemptState.REDO, "Invented reason"
-    attempt.confirmed_by_id = attempt.confirmed_at = None
     attempt.is_main, attempt.is_in_history = False, True
     await session.flush()
 
-    assert attempt.version == 3
+    assert (attempt.version, attempt.confirmed_by_id) == (3, owner.id)
+
+
+async def test_attempt_in_progress_is_not_confirmed(
+    session: AsyncSession, owner: Account, series: Series, sample: Sample
+) -> None:
+    step = await make_step(session, series, done_on=DoneOn.SAMPLE)
+    confirmed = {"confirmed_by_id": owner.id, "confirmed_at": func.now()}
+    await make_attempt(session, step, sample, state=AttemptState.DONE, **confirmed)
+
+    with pytest.raises(IntegrityError, match="attempts_confirmed_check"):
+        await make_attempt(session, step, sample, **confirmed)
 
 
 async def test_outdated_version_is_refused(
