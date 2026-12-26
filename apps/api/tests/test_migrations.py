@@ -153,3 +153,31 @@ def test_unit_that_names_no_single_quantity_stops_the_migration(unit: str) -> No
 
         with pytest.raises(DBAPIError, match=f"fit no single quantity: {unit}"):
             command.upgrade(alembic_config(url), "c6d15f0b83ae")
+
+
+def test_steps_are_added_to_a_database_with_pieces_and_not_lost() -> None:
+    with new_database() as url:
+        command.upgrade(alembic_config(url), "d2e532a6f764")
+        with psycopg.connect(_dsn(url)) as connection:
+            _add_parameters(connection, [])
+            connection.execute(
+                "INSERT INTO pieces (workspace_id, series_id, sample_id, label, kind)"
+                " SELECT workspace_id, series_id, id, 'INVENTED-01-C1', 'crystal' FROM samples"
+            )
+
+        command.upgrade(alembic_config(url), "11f271f12652")
+        command.downgrade(alembic_config(url), "d2e532a6f764")
+        command.upgrade(alembic_config(url), "11f271f12652")
+
+        with psycopg.connect(_dsn(url)) as connection:
+            assert connection.execute("SELECT label FROM pieces").fetchall() == [
+                ("INVENTED-01-C1",)
+            ]
+            connection.execute(
+                "INSERT INTO series_steps (series_id, step_type_id, name, done_on, position)"
+                " SELECT series.id, step_types.id, step_types.name, done_on, 1"
+                " FROM series, step_types WHERE code = 'annealing'"
+            )
+
+        with pytest.raises(DBAPIError, match="would be lost"):
+            command.downgrade(alembic_config(url), "d2e532a6f764")

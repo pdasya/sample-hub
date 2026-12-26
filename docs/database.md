@@ -2,7 +2,7 @@
 
 What the tables mean and how they belong together. The columns with their types are in the models in [`shared/db`](../apps/api/src/sample_hub_api/shared/db), and the rules for writing tables are in the [database skill](../.claude/skills/database/SKILL.md).
 
-So far there are only the tables for accounts, workspaces, quantities with their units, series with their samples, syntheses and pieces, and the event log. The tables for steps, attempts and files come with their own tasks, see the [Roadmap](https://github.com/pdasya/sample-hub/issues/157).
+So far there are only the tables for accounts, workspaces, quantities with their units, series with their samples, syntheses and pieces, step types, the steps of a series with their attempts, and the event log. The tables for files, measurements and results come with their own tasks, see the [Roadmap](https://github.com/pdasya/sample-hub/issues/157).
 
 The API signs in as the role `sample_hub_api`, which owns no table and gets its rights table by table in the migrations.
 
@@ -241,12 +241,85 @@ One row is one tag of one sample. A sample cannot have the same tag twice, whate
 One row is one piece of a sample with a record of its own: a crystal, a powder, a pellet, a bar or a disc. A sample with pieces cannot be deleted, nor a pellet that something was cut from. Dimensions, the storage place and dropping a piece come with [#72](https://github.com/pdasya/sample-hub/issues/72).
 
 - `workspace_id` and `series_id` are always the ones of the sample.
-- `sample_id` is the sample that the piece belongs to now. A crystal that moves to another sample stays the same row, so everything that refers to it moves along. The event of the move names both samples. A piece can move only within its series. The database does not check that both samples come from the same synthesis. Every service that moves pieces has to, or the piece would get the weighing of another batch.
+- `sample_id` is the sample that the piece belongs to now. A crystal that moves to another sample stays the same row, so everything that refers to it moves along, its [attempts](#attempts) included. The event of the move names both samples. A piece can move only within its series. The database does not check that both samples come from the same synthesis. Every service that moves pieces has to, or the piece would get the weighing of another batch.
 - `label` is what people call the ID of the piece. The rules are those of `samples.label`. It is unique among the pieces of the workspace, so a piece can keep it when it moves. The database does not check that it differs from the labels of samples and syntheses.
-- `kind` is `crystal`, `powder`, `pellet`, `bar` or `disc`. The API can correct a wrong one, because it cannot delete the piece.
+- `kind` is `crystal`, `powder`, `pellet`, `bar` or `disc`. The API can correct a wrong one, because it cannot delete the piece. Once the piece has attempts, the database refuses that.
 - `cut_from_id` is the pellet that a bar or a disc was cut from. These two always have one, and the other kinds never do. The pellet is of the same series, but can belong to another sample, because each of the two can move alone.
 - `cut_from_kind` is always `pellet`. The database fills it in and uses it to refuse a bar that was cut from anything else.
 - `version` goes up with every change, as in `workspace_members`.
+
+## Steps and attempts
+
+```mermaid
+erDiagram
+    workspaces |o--o{ step_types : "adds"
+    units |o--o{ step_types : "is the usual unit of"
+    step_types ||--o{ series_steps : "is used as"
+    series ||--o{ series_steps : "plans"
+    series_steps ||--o{ step_requirements : "waits for"
+    series_steps ||--o{ step_requirements : "is waited for by"
+    samples ||--o{ skipped_steps : "does without"
+    series_steps ||--o{ skipped_steps : "is skipped by"
+    series_steps ||--o{ attempts : "is done in"
+    syntheses |o--o{ attempts : "goes through"
+    samples |o--o{ attempts : "goes through"
+    pieces |o--o{ attempts : "goes through"
+    accounts |o--o{ attempts : "did"
+    accounts |o--o{ attempts : "confirmed"
+```
+
+No route uses these tables yet. No table holds the status of a cell in the matrix. It is worked out from the attempts, see [#39](https://github.com/pdasya/sample-hub/issues/39).
+
+Steps, requirements and skipped steps have no `version` of their own. Whoever changes a step or a requirement also raises the `version` of the series, and whoever skips a step the one of the sample, as for [parameters and values](#series-and-samples).
+
+### `step_types`
+
+One row is one type of step, such as an annealing or a Hall measurement. A new type is only a new row: the code asks for the properties below, never for a particular type. The API can add types to a workspace, but cannot change or delete any, because that would change what earlier steps mean. A type with steps cannot be deleted, nor a workspace with types.
+
+- `workspace_id` is the workspace that the type belongs to. Empty means a built-in type, which every workspace can use. Migrations add those.
+- `code` is the permanent name of a built-in type, such as `annealing`. Types of a workspace have none. The API may not write this column, so it cannot add a built-in type.
+- `name` is unique within the workspace, whatever the letter case, and among the built-in types.
+- `kind` is `preparation` or `measurement`.
+- `result` is what a step needs before it can be confirmed as done: a `file`, a `number`, the `masses` of a weighing, or nothing but the confirmation (`check`).
+- `unit_id` is the usual unit of a result that is a number, and also says which quantity it is. It is set exactly for those.
+- `done_on` is what the step is usually done on, with the values of `series_steps.done_on`. A new step starts with it.
+
+What a repeated step does to later ones is not stored yet, see [#73](https://github.com/pdasya/sample-hub/issues/73) and [#92](https://github.com/pdasya/sample-hub/issues/92).
+
+### `series_steps`
+
+One row is one step in the plan of one series. Together the rows are the plan. Deleted together with the series. A step with attempts or skipped by a sample cannot be deleted, only hidden. The API cannot change its type.
+
+- `step_type_id` is a built-in type or one of the same workspace. The database does not check that. Every service that adds a step has to, or it would show a type of another workspace.
+- `name` starts as the one of the type and can be changed. It is unique among the visible steps of the series, whatever the letter case.
+- `done_on` is what the step is done on: the whole batch (`synthesis`), the whole `sample`, or a piece, named by its `kind`. It cannot change once the step has attempts. A measurement on powder of the whole batch is done on the `synthesis`, so that it is recorded once for all its samples. `powder` is for a powder that is a piece of one sample.
+- `position` gives the order of the columns, the smallest first. Two steps can have the same one, so lists sort by `position` and `id`. It says nothing about what has to be done first.
+- `is_optional` means that the step does not count in the percentage.
+- `is_hidden` means that the step was removed from the plan. It keeps its attempts, its requirements and its place, and can be shown again unless a visible step has taken its name.
+
+### `step_requirements`
+
+One row says that `required_step_id` has to be done before `step_id`, both of the same series. Deleted together with either of the two steps. Whoever deletes a step names the requirements that go with it in the event. The database refuses a step that requires itself, but not a longer circle, which the service has to refuse, see [#48](https://github.com/pdasya/sample-hub/issues/48).
+
+### `skipped_steps`
+
+One row says that one sample does not need one step of its series. Deleting the row takes that back. Deleted together with the sample.
+
+### `attempts`
+
+One row is one execution of a step. Repeating the step adds a row, and the earlier one stays. A step without an attempt is still to be done, so there is no state for that. A step, a synthesis, a sample, a piece or an account with attempts cannot be deleted. The API cannot delete an attempt or move it to another step or piece. Sorting by `id` gives the order in which attempts were added.
+
+- `series_id` and `done_on` are always the ones of the step. They are repeated here so that the database can compare them with the synthesis, the sample and the piece.
+- `synthesis_id` is set exactly for a step on the whole batch. The attempt is stored once, and every sample reads it through its `synthesis_id`. A sample without a synthesis can have no attempts of such a step.
+- `sample_id` is set for all other steps.
+- `piece_id` is set exactly for a step on a piece. The piece is of that kind and of that sample. When it moves to another sample, the database changes `sample_id` of its attempts, also of the main ones, but not their `version`. If both samples have a main attempt of the same step, the move is refused until one of them is no longer the main one.
+- `state` is `in_progress`, `done` or `redo`.
+- `redo_reason` says why the step has to be repeated. It is set exactly in the state `redo`.
+- `is_main` marks the attempt that plots and modules read. A step has at most one for each sample, across all its pieces, or for each synthesis. One in the state `redo` cannot be the main one.
+- `is_in_history` means that the attempt is no longer valid because an earlier step was repeated. It does not count in any status. Which attempt becomes the main one when the main one goes to history is not decided yet, see [#64](https://github.com/pdasya/sample-hub/issues/64). The database allows a main attempt in history until then.
+- `performed_by_id` and `started_at` say who did the work and when it began. Empty means unknown, as after an import.
+- `confirmed_by_id` and `confirmed_at` say who confirmed that the step is done, and when. Both are set exactly in the state `done`. The database does not check that the step has the file, the number or the masses that its type asks for.
+- `version` goes up with every change that the API makes, as in `workspace_members`.
 
 ## Stored jobs
 
