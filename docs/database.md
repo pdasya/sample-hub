@@ -178,7 +178,7 @@ One row is one quantity that varies in a series, such as a composition or an ann
 
 ### `syntheses`
 
-One row is one batch of material. Several samples of a series can share it, for example when parts of it are annealed at different temperatures. A series with syntheses cannot be deleted, nor a synthesis with samples. The API cannot move a synthesis to another series, because the steps done on it belong to the plan of its series. The link between a repeated synthesis and the earlier one comes with [#75](https://github.com/pdasya/sample-hub/issues/75).
+One row is one batch of material. Several samples of a series can share it, for example when parts of it are annealed at different temperatures. A series with syntheses cannot be deleted, nor a synthesis with samples. The API cannot move a synthesis to another series, because the steps done on it belong to the plan of its series. The API cannot delete a synthesis that has lost its samples either, so it keeps its label. The link between a repeated synthesis and the earlier one comes with [#75](https://github.com/pdasya/sample-hub/issues/75).
 
 - `workspace_id` is always the one of the series, as in `samples`.
 - `label` is what people call the ID of the synthesis. The rules are those of `samples.label`. It is unique among the syntheses of the workspace.
@@ -212,9 +212,9 @@ One row is one tag of one sample. A sample cannot have the same tag twice, whate
 One row is one piece of a sample with a record of its own: a crystal, a powder, a pellet, a bar or a disc. A sample with pieces cannot be deleted, nor a pellet that something was cut from. Dimensions, the storage place and dropping a piece come with [#72](https://github.com/pdasya/sample-hub/issues/72).
 
 - `workspace_id` and `series_id` are always the ones of the sample.
-- `sample_id` is the sample that the piece belongs to now. A crystal that moves to another sample stays the same row, so everything that refers to it moves along. The event of the move names both samples. A piece can move only within its series. The database does not check that both samples come from the same synthesis.
+- `sample_id` is the sample that the piece belongs to now. A crystal that moves to another sample stays the same row, so everything that refers to it moves along. The event of the move names both samples. A piece can move only within its series. The database does not check that both samples come from the same synthesis. Every service that moves pieces has to, or the piece would get the weighing of another batch.
 - `label` is what people call the ID of the piece. The rules are those of `samples.label`. It is unique among the pieces of the workspace, so a piece can keep it when it moves. The database does not check that it differs from the labels of samples and syntheses.
-- `kind` is `crystal`, `powder`, `pellet`, `bar` or `disc`.
+- `kind` is `crystal`, `powder`, `pellet`, `bar` or `disc`. The API can correct a wrong one, because it cannot delete the piece.
 - `cut_from_id` is the pellet that a bar or a disc was cut from. These two always have one, and the other kinds never do. The pellet is of the same series, but can belong to another sample, because each of the two can move alone.
 - `cut_from_kind` is always `pellet`. The database fills it in and uses it to refuse a bar that was cut from anything else.
 - `version` goes up with every change, as in `workspace_members`.
