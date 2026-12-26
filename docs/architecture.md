@@ -15,22 +15,22 @@ Sample Hub is one application with a small core. Analysis tools such as SeeBand,
 
 ## Stack
 
-| Part                        | Choice                                                                                                    |
-| --------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Interface                   | React, TypeScript, Vite, Tailwind and shadcn, as in seeband-web                                           |
-| Navigation in the web app   | React Router, with the routes listed in code                                                              |
-| Matrix of samples and steps | TanStack Table                                                                                            |
-| Tests of the web app        | Vitest with Testing Library and jsdom, as in seeband-web                                                  |
-| API                         | Python and FastAPI                                                                                        |
-| Requests of the web app     | openapi-fetch with the generated types, and TanStack Query                                                |
-| API types                   | TypeScript types generated from the API's OpenAPI description                                             |
-| Database                    | PostgreSQL 18, with SQLAlchemy and Alembic                                                                |
-| Files                       | Behind an S3-compatible interface, so that the host can change                                            |
-| Job queue                   | Procrastinate, which keeps it in PostgreSQL                                                               |
-| Email                       | SMTP, with Mailpit as the local mail server                                                               |
-| Sign-in                     | Email and password, or Google. ORCID follows with [#203](https://github.com/pdasya/sample-hub/issues/203) |
-| Repository                  | Public, separate from seeband-web                                                                         |
-| Hosting                     | Cloud, provider not chosen. Docker Compose on a local machine until then                                  |
+| Part                        | Choice                                                                   |
+| --------------------------- | ------------------------------------------------------------------------ |
+| Interface                   | React, TypeScript, Vite, Tailwind and shadcn, as in seeband-web          |
+| Navigation in the web app   | React Router, with the routes listed in code                             |
+| Matrix of samples and steps | TanStack Table                                                           |
+| Tests of the web app        | Vitest with Testing Library and jsdom, as in seeband-web                 |
+| API                         | Python and FastAPI                                                       |
+| Requests of the web app     | openapi-fetch with the generated types, and TanStack Query               |
+| API types                   | TypeScript types generated from the API's OpenAPI description            |
+| Database                    | PostgreSQL 18, with SQLAlchemy and Alembic                               |
+| Files                       | Behind an S3-compatible interface, so that the host can change           |
+| Job queue                   | Procrastinate, which keeps it in PostgreSQL                              |
+| Email                       | SMTP, with Mailpit as the local mail server                              |
+| Sign-in                     | Email and password, or Google                                            |
+| Repository                  | Public, separate from seeband-web                                        |
+| Hosting                     | Cloud, provider not chosen. Docker Compose on a local machine until then |
 
 No real data is uploaded until the university's rules on keeping it in the cloud are known.
 
@@ -77,7 +77,7 @@ Decided on 2026-12-25: the API uses SQLAlchemy asynchronously (`AsyncSession`), 
 
 ### Signing in with another service
 
-Google works today, and ORCID follows with [#203](https://github.com/pdasya/sample-hub/issues/203). Both use OpenID Connect, so they share the code and the rules.
+Google is the only one, with OpenID Connect. ORCID is not offered, because it does not send the email address of the person.
 
 - **An account there is recognised by its permanent identifier** (`sub`), never by its email address, which can change and be given to someone else. Later changes of the address there change nothing here.
 - **The first time creates an account,** with the name and the address from the service and a personal workspace. It needs no password.
