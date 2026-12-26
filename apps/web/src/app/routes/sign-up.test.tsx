@@ -42,6 +42,7 @@ const PERSONAL: Schema<"WorkspaceSummary"> = {
   name: null,
   version: 1,
   role: "owner",
+  can_manage: false,
 };
 const SIGN_UP_ID = "00000000-0000-0000-0000-000000000009";
 const SIGN_UP_PATH = "/api/sign-ups";

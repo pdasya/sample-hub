@@ -1,6 +1,7 @@
 import { createBrowserRouter } from "react-router";
 
 import { InvitationPage } from "@pages/invitation";
+import { MembersPage } from "@pages/members";
 import { NotBuiltPage } from "@pages/not-built";
 import { NotFoundPage } from "@pages/not-found";
 import { PasswordResetPage } from "@pages/password-reset";
@@ -64,7 +65,7 @@ export const router = createBrowserRouter([
               },
               {
                 path: WORKSPACE_PATTERNS.members,
-                element: <NotBuiltPage title={screens.members} />,
+                element: <MembersPage />,
               },
               {
                 path: WORKSPACE_PATTERNS.samples,

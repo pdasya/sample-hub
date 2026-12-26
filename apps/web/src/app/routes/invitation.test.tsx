@@ -52,6 +52,7 @@ const GROUP: Schema<"WorkspaceSummary"> = {
   name: "Invented Group",
   version: 1,
   role: "editor",
+  can_manage: false,
 };
 const OPEN: Schema<"InvitationView"> = {
   state: "open",

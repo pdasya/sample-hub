@@ -36,7 +36,14 @@ async def test_only_the_owner_sees_a_personal_workspace(
     ]
 
     assert listed.json() == [
-        {"id": str(own.id), "is_personal": True, "name": None, "version": 1, "role": "owner"}
+        {
+            "id": str(own.id),
+            "is_personal": True,
+            "name": None,
+            "version": 1,
+            "role": "owner",
+            "can_manage": False,
+        }
     ]
     assert {answer.status_code for answer in refused} == {404}
     assert refused[0].json() == refused[1].json() == refused[2].json()
@@ -76,9 +83,11 @@ async def test_whoever_creates_a_workspace_is_its_owner_and_only_member(
         "name": "Invented Group",
         "version": 1,
         "role": "owner",
+        "can_manage": True,
     }
     listed = (await client.get("/api/workspaces")).json()
     assert [workspace["role"] for workspace in listed] == ["viewer", "owner", "owner"]
+    assert [workspace["can_manage"] for workspace in listed] == [False, True, True]
     member = (
         await session.scalars(
             select(WorkspaceMember).where(WorkspaceMember.workspace_id == first["id"])

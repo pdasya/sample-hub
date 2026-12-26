@@ -71,6 +71,7 @@ async def test_every_member_sees_the_workspace_and_its_members(
         "name": workspace.name,
         "version": 1,
         "role": role,
+        "can_manage": role == Role.OWNER,
     }
     assert listed.json() == [opened.json()]
     assert members.json() == [
