@@ -64,7 +64,8 @@ class ErrorResponse(ResponseModel):
     - `forbidden`: the record is visible, but this person may not change it.
     - `not_found`: the record does not exist, or this person may not see it.
     - `edit_conflict`: someone else changed the record after it was loaded.
-    - `name_taken`: another parameter of the series has this name.
+    - `name_taken`: another parameter of the series, or another step template of the workspace, has
+      this name.
     - `parameter_has_values`: samples have values for the parameter, and not as many as the request
       agreed to remove.
     - `too_many_parameters`: the series has as many parameters as it can have.

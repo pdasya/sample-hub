@@ -82,16 +82,12 @@ async def test_lists_the_templates_with_what_each_step_waits_for(
 
     assert answer.status_code == 200
     crystals, sintered = answer.json()
-    assert (crystals["code"], crystals["name"], crystals["is_default"]) == (
-        "crystals",
-        "Crystals",
-        True,
-    )
-    assert (sintered["code"], sintered["name"], sintered["is_default"]) == (
-        "sintered_samples",
-        "Sintered samples",
-        False,
-    )
+    assert (crystals["name"], crystals["is_default"]) == ("Crystals", True)
+    assert (sintered["name"], sintered["is_default"]) == ("Sintered samples", False)
+    assert [(item["version"], item["can_edit"]) for item in (crystals, sintered)] == [
+        (1, False),
+        (1, False),
+    ]
     names = {step["id"]: step["name"] for step in crystals["steps"]}
     plan = [
         (

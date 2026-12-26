@@ -377,7 +377,7 @@ def _refusals() -> Iterator[None]:
                 {
                     "type": "unknown_step_template",
                     "loc": ("body", "step_template_id"),
-                    "msg": "There is no such step template",
+                    "msg": "There is no such step template in this workspace",
                 }
             ]
         ) from error

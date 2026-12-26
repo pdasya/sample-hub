@@ -1,7 +1,7 @@
 """The steps that a new series starts with."""
 
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from httpx2 import AsyncClient, Response
@@ -58,6 +58,17 @@ async def add_type(session: AsyncSession, workspace: Workspace, name: str) -> St
     return step_type
 
 
+async def find_template(
+    session: AsyncSession, workspace: Workspace, name: str | None
+) -> UUID | None:
+    found: UUID | None = await session.scalar(
+        select(StepTemplate.id).where(
+            StepTemplate.workspace_id == workspace.id, StepTemplate.name == name
+        )
+    )
+    return found
+
+
 async def create(
     client: AsyncClient,
     session: AsyncSession,
@@ -65,8 +76,8 @@ async def create(
     template: str | None,
     added: list[str] | None = None,
 ) -> Response:
-    """The template and the added types by their codes."""
-    template_id = await session.scalar(select(StepTemplate.id).where(StepTemplate.code == template))
+    """The template by its name, the added types by their codes."""
+    template_id = await find_template(session, workspace, template)
     body: dict[str, Any] = {
         "name": "Invented Series",
         "formula": None,
@@ -91,7 +102,7 @@ def plan_of(series: dict[str, Any]) -> Plan:
 
 
 @pytest.mark.parametrize(
-    ("template", "plan"), [("crystals", CRYSTALS), ("sintered_samples", SINTERED), (None, [])]
+    ("template", "plan"), [("Crystals", CRYSTALS), ("Sintered samples", SINTERED), (None, [])]
 )
 async def test_a_new_series_gets_the_steps_of_the_template(
     client: AsyncClient,
@@ -114,7 +125,7 @@ async def test_a_new_series_gets_the_steps_of_the_template(
 async def test_the_event_names_every_step_and_what_it_waits_for(
     client: AsyncClient, session: AsyncSession, workspace: Workspace
 ) -> None:
-    series = (await create(client, session, workspace, "crystals")).json()
+    series = (await create(client, session, workspace, "Crystals")).json()
 
     event = (await session.scalars(select(Event))).one()
     assert event.action == "series.created"
@@ -149,18 +160,18 @@ async def test_the_event_names_every_step_and_what_it_waits_for(
     ("template", "added", "plan"),
     [
         (
-            "crystals",
+            "Crystals",
             ["hall", "xrd"],
             [*CRYSTALS, ("Hall", "crystal", ["Annealing"]), ("XRD", "synthesis", ["Synthesis"])],
         ),
         # Thermal also waits for pressing, but this series has none.
         (
-            "crystals",
+            "Crystals",
             ["density", "thermal"],
             [*CRYSTALS, ("Density", "pellet", []), ("Thermal (D, Cp)", "disc", ["Density"])],
         ),
         # Already in the template with XRD and Hall. This type is not among its steps.
-        ("sintered_samples", ["annealing"], [*SINTERED, ("Annealing", "crystal", [])]),
+        ("Sintered samples", ["annealing"], [*SINTERED, ("Annealing", "crystal", [])]),
         (None, ["xrd", "hall"], [("XRD", "synthesis", []), ("Hall", "crystal", [])]),
     ],
 )
@@ -213,9 +224,7 @@ async def test_wrong_added_types_are_refused_one_by_one(
     types = {
         code: type_id for code, type_id in await session.execute(select(StepType.code, StepType.id))
     }
-    template_id = await session.scalar(
-        select(StepTemplate.id).where(StepTemplate.code == "crystals")
-    )
+    template_id = await find_template(session, workspace, "Crystals")
 
     refused = await client.post(
         f"/api/workspaces/{workspace.id}/series",
@@ -251,13 +260,23 @@ async def test_wrong_added_types_are_refused_one_by_one(
 async def test_an_unknown_template_is_refused(
     client: AsyncClient, session: AsyncSession, workspace: Workspace
 ) -> None:
+    person = await make_account_with_password(session)
+    other = await make_shared_workspace(session, {person: Role.OWNER})
+    ready = await session.scalar(select(StepTemplate.id).where(StepTemplate.code == "crystals"))
+    for template_id in (uuid4(), await find_template(session, other, "Crystals"), ready):
+        await refuse_template(client, session, workspace, template_id)
+
+
+async def refuse_template(
+    client: AsyncClient, session: AsyncSession, workspace: Workspace, template_id: UUID | None
+) -> None:
     refused = await client.post(
         f"/api/workspaces/{workspace.id}/series",
         json={
             "name": "Invented Series",
             "formula": None,
             "parameters": [],
-            "step_template_id": str(uuid4()),
+            "step_template_id": str(template_id),
         },
     )
 

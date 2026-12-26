@@ -107,7 +107,7 @@ async def test_created_account_is_one_event_without_secrets(
 
     event = (await session.scalars(select(Event))).one()
 
-    account, password, workspace = event.changes
+    account, password, workspace, *templates = event.changes
     assert (str(event.actor_id), event.action) == (account_id, "account.created")
     assert account == {
         "kind": "account",
@@ -118,6 +118,10 @@ async def test_created_account_is_one_event_without_secrets(
     assert (password["kind"], password["old"], password["new"]) == ("account_password", {}, {})
     assert (workspace["kind"], workspace["old"]) == ("workspace", None)
     assert workspace["new"] == {"personal_account_id": account_id}
+    assert [(template["kind"], template["new"]["name"]) for template in templates] == [
+        ("step_template", "Crystals"),
+        ("step_template", "Sintered samples"),
+    ]
 
 
 async def test_new_account_has_one_personal_workspace(
