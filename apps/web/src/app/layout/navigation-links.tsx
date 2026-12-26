@@ -68,7 +68,7 @@ export const NavigationLinks = () => {
 
   return (
     <>
-      <LinkGroup title={APP_STRINGS.workspace}>
+      <LinkGroup title={APP_STRINGS.inThisSpace}>
         {SCREEN_LINKS.map(({ id, icon: Icon }) => (
           <NavigationLink key={id} to={paths[id]} end={id === "home"}>
             <Icon aria-hidden="true" className="size-4 flex-none" />

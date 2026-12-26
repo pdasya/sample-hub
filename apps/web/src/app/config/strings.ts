@@ -5,7 +5,7 @@ export const APP_STRINGS = localized({
     skipToContent: "Skip to content",
     menu: "Menu",
     closeMenu: "Close menu",
-    workspace: "Workspace",
+    inThisSpace: "In this space",
     space: "Space",
     chooseSpace: "Choose a space",
     personalSpace: { name: "Personal", access: "Only you" },
