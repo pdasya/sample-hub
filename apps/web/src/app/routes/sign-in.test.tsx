@@ -150,6 +150,31 @@ test("the sign-in screen opened directly leads to Home", async () => {
   });
 });
 
+test.each([PATHS.signIn, PATHS.signUp])(
+  "a signed-in person who comes back to %s does not see its form",
+  async (path) => {
+    server.isSignedIn = true;
+    let letAnswer: () => void = () => undefined;
+    const isAllowed = new Promise<void>((resolve) => {
+      letAnswer = resolve;
+    });
+    vi.stubGlobal("fetch", async (request: Request) => {
+      await isAllowed;
+
+      return answer(request);
+    });
+    await open(path);
+
+    expect(screen.getByRole("status")).toBeTruthy();
+    expect(screen.queryByRole("heading")).toBeNull();
+
+    letAnswer();
+    expect(
+      await screen.findByRole("heading", { name: APP_STRINGS.screens.home }),
+    ).toBeTruthy();
+  },
+);
+
 test("an address of another site is not opened after signing in", async () => {
   server.isSignedIn = true;
   await open(PATHS.signIn, { returnPath: "//example.com" });
@@ -161,7 +186,9 @@ test("an address of another site is not opened after signing in", async () => {
 
 test("the link for a person without an account opens without signing in", async () => {
   await open(PATHS.signIn);
-  fireEvent.click(screen.getByRole("link", { name: SIGN_IN_STRINGS.signUp }));
+  fireEvent.click(
+    await screen.findByRole("link", { name: SIGN_IN_STRINGS.signUp }),
+  );
 
   expect(
     await screen.findByRole("heading", { name: SIGN_UP_STRINGS.title }),

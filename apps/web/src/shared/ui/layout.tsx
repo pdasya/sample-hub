@@ -33,6 +33,13 @@ export const PageHeading = ({
   </div>
 );
 
+/** A page without the navigation, before it is known which screen the person gets. */
+export const BarePage = ({ children }: { children: ReactNode }) => (
+  <main className="min-h-dvh bg-(--color-zinc-50) px-4 pt-6 lg:px-8">
+    {children}
+  </main>
+);
+
 export const Panel = ({
   title,
   subtitle,
