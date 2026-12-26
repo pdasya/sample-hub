@@ -17,6 +17,9 @@ export const SHARED_STRINGS = localized({
     showPassword: "Show password",
     hidePassword: "Hide password",
     newPassword: {
+      length: "At least 15 characters. A phrase of a few words works well.",
+      longEnough: "Long enough",
+      notEmail: "Not your email address.",
       tooShort: (length: number) =>
         `Use at least 15 characters. Now it has ${String(length)}.`,
       tooEasy:
