@@ -100,8 +100,9 @@ async def change_member_role(
 async def remove_workspace_member(
     account_id: UUID, access: ManagedWorkspace, actor: SignedInAccount, session: DatabaseSession
 ) -> None:
-    """Closes the workspace to this person at once. Their account and what they added stay, but
-    their open invitations are revoked.
+    """Closes the workspace to this person at once. Their account and what they added stay, also
+    the series that they own, but their roles in other series are removed and their open
+    invitations revoked.
 
     Only for owners. 409 with `last_owner` if nobody else is an owner.
     """

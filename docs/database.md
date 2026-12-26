@@ -170,6 +170,8 @@ A migration that corrects a factor, an offset or the unit of a parameter must al
 erDiagram
     workspaces ||--o{ series : "holds"
     accounts ||--o{ series : "owns"
+    series ||--o{ series_members : "is open to"
+    workspace_members ||--o{ series_members : "gets a role through"
     series ||--o{ series_parameters : "varies"
     series ||--o{ samples : "consists of"
     series ||--o{ syntheses : "is made in"
@@ -184,7 +186,7 @@ erDiagram
     samples ||--o{ sample_tags : "is marked with"
 ```
 
-The rules for changing a series are in ["Series"](architecture.md#series). No route uses the tables of samples, syntheses and pieces yet. The API cannot delete a series, a synthesis, a sample or a piece; that comes with the trash, see [#87](https://github.com/pdasya/sample-hub/issues/87).
+The rules for changing a series are in ["Series"](architecture.md#series), and who may do it in ["Access to a series"](architecture.md#access-to-a-series). No route uses the tables of samples, syntheses and pieces yet. The API cannot delete a series, a synthesis, a sample or a piece; that comes with the trash, see [#87](https://github.com/pdasya/sample-hub/issues/87).
 
 Parameters, values and tags have no `version` of their own. Whoever changes one also raises the `version` of its series or sample in the same transaction, so that two people do not overwrite each other. The database does not check this.
 
@@ -192,12 +194,20 @@ Whoever adds or changes a value locks the series of the sample first, `FOR KEY S
 
 ### `series`
 
-One row is one series of samples in one workspace. A workspace or an account with series cannot be deleted. The API can change only the name and the formula, with the version.
+One row is one series of samples in one workspace. A workspace or an account with series cannot be deleted. The API can change only the name, the formula and the access of the group, with the version.
 
 - `name` can repeat within a workspace.
 - `formula` is the general formula, with variables in it, as typed. The API refuses one that it cannot read; the database checks only the length and that it is one line. Empty means that the samples have none in common, as in a series for trials.
-- `owner_id` is the person whose series it is. The database does not check that they belong to the workspace.
+- `owner_id` is the person whose series it is. The database does not check that they belong to the workspace, and someone who left it stays the owner here without having access.
+- `group_access` says what members of the workspace may do without a role of their own: `none`, `view` or `edit`. A new series has `view`.
 - `version` goes up with every change, as in `workspace_members`.
+
+### `series_members`
+
+One row is the role that one member of the workspace was given in one series. The owner of the series has no row. A person has at most one role in a series. Deleted together with the series.
+
+- `workspace_id` is always the one of the series. It is repeated here so that the database can refuse a person who does not belong to the workspace. A member with such a role cannot be removed from the workspace before it, so the API removes both together.
+- `role` is `editor` or `viewer`. It is the only thing that the API can change. There is no `version`: a change names the role that was shown before.
 
 ### `series_parameters`
 

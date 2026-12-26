@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from sample_hub_api.shared.access.invitations import revoke_invitations_of
 from sample_hub_api.shared.access.roles import Action, Role, may
+from sample_hub_api.shared.access.series import remove_series_roles_of
 from sample_hub_api.shared.access.workspaces import lock_members
 from sample_hub_api.shared.db.accounts import Account
 from sample_hub_api.shared.db.workspaces import Workspace, WorkspaceMember
@@ -136,6 +137,7 @@ async def remove_member(
 ) -> None:
     member = await _lock_member(session, actor_id, workspace_id, account_id, new_role=None)
     old = {"workspace_id": workspace_id, "account_id": account_id, "role": member.role}
+    series_roles = await remove_series_roles_of(session, workspace_id, account_id)
     await session.delete(member)
     record_event(
         session,
@@ -143,6 +145,7 @@ async def remove_member(
         action="workspace_member.removed",
         changes=[
             Change(kind="workspace_member", id=member.id, old=old, new=None),
+            *series_roles,
             *await revoke_invitations_of(session, workspace_id, account_id),
         ],
     )
