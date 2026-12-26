@@ -102,6 +102,14 @@ beforeEach(() => {
     received: [],
   });
   vi.stubGlobal("fetch", answer);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+    },
+  );
   vi.stubGlobal("matchMedia", () => new EventTarget());
   vi.stubGlobal("scrollTo", vi.fn());
 });
@@ -505,10 +513,40 @@ test("signing out leaves the open screen only when the sign-in form can be shown
   expect(
     screen.getByRole("heading", { name: APP_STRINGS.screens.series }),
   ).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: APP_STRINGS.signingOut }),
+  ).toBeTruthy();
 
   letAnswer();
   expect(await emailField()).toBeTruthy();
   expect(currentAddress()).toBe(PATHS.signIn);
+});
+
+test("the icon for signing out shows its name on keyboard focus", async () => {
+  server.isSignedIn = true;
+  await open(SCREENS.series);
+  await screen.findByText(PERSON.name);
+
+  const button = screen.getByRole("button", { name: APP_STRINGS.signOut });
+  fireEvent.focus(button);
+
+  const hint = await screen.findByRole("tooltip");
+  expect(hint.textContent).toBe(APP_STRINGS.signOut);
+  expect(button.hasAttribute("aria-describedby")).toBe(false);
+});
+
+test("opening the menu on a phone does not put the focus on signing out", async () => {
+  server.isSignedIn = true;
+  await open(SCREENS.series);
+  await screen.findByText(PERSON.name);
+
+  fireEvent.click(screen.getByRole("button", { name: APP_STRINGS.menu }));
+
+  const menu = await screen.findByRole("dialog", { name: APP_STRINGS.menu });
+  await waitFor(() => {
+    expect(document.activeElement).toBe(menu);
+  });
+  expect(screen.queryByRole("tooltip")).toBeNull();
 });
 
 test("a failed sign-out says so", async () => {
