@@ -56,7 +56,8 @@ async def find_cell_statuses(session: AsyncSession, sample_ids: Select[UUID]) ->
     """For the samples that the query `sample_ids` selects, each with every step of its series.
 
     Hidden steps and dropped samples are included; the caller leaves out what it does not show.
-    Whether the person may see the samples has to be checked in `sample_ids`.
+    Whether the person may see the samples has to be checked in `sample_ids`. It runs more than
+    once, so with a limit it has to order by something unique.
     """
     cells = await session.execute(
         select(Sample.id, SeriesStep.id, SkippedStep.id.is_not(None))
