@@ -38,3 +38,9 @@
     cursor: pointer;
   }
 }
+
+/* Under the cover of an ended session nothing of the first person may be printed or copied. */
+body:has(> [data-signed-out-cover][data-state="open"])
+  > :not([data-signed-out-cover], [data-slot="alert-dialog-overlay"]) {
+  visibility: hidden;
+}

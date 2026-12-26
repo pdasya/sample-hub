@@ -34,7 +34,12 @@ export const SignedInOnly = ({ children }: { children: ReactNode }) => {
       <>
         {/* Another person starts with fresh screens, without what the previous one typed. */}
         <Fragment key={data?.id ?? shownId}>{children}</Fragment>
-        <SignedOutCover isOpen={isCovered} />
+        <SignedOutCover
+          isOpen={isCovered}
+          onReturn={() => {
+            void refetch();
+          }}
+        />
       </>
     );
   }

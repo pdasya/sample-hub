@@ -1,6 +1,6 @@
 import { type SubmitEvent, useId, useRef, useState } from "react";
 
-import { ApiErrorCode, type Schema } from "@shared/api";
+import { ApiErrorCode, hasCode, type Schema } from "@shared/api";
 import { SHARED_STRINGS } from "@shared/config";
 import { looksLikeEmail } from "@shared/lib/email";
 import { useUnsavedInput } from "@shared/lib/unsaved-input";
@@ -11,7 +11,7 @@ import { RadioGroup, RadioGroupItem } from "@shared/ui/radio-group";
 
 import { ROLES } from "../config/roles";
 import { MEMBERS_STRINGS } from "../config/strings";
-import { hasCode, type useInvite } from "../model/changes";
+import type { useInvite } from "../model/changes";
 import { ChangeFailed } from "./change-failed";
 import { RoleIcon } from "./role-icon";
 

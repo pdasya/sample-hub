@@ -1,7 +1,7 @@
 import type { components } from "./schema";
 
 export { apiQuery, apiRequest } from "./client";
-export { ApiError, ApiErrorCode, readDetails } from "./errors";
+export { ApiError, ApiErrorCode, hasCode, readDetails } from "./errors";
 export { createQueryClient } from "./query-client";
 export type { paths } from "./schema";
 export { sessionQuery, startSession } from "./session";

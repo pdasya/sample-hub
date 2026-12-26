@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type SubmitEvent, useRef, useState } from "react";
 
-import { ApiError, ApiErrorCode, apiRequest, type Schema } from "@shared/api";
+import { ApiErrorCode, apiRequest, hasCode, type Schema } from "@shared/api";
 import { useUnsavedInput } from "@shared/lib/unsaved-input";
 import { Button } from "@shared/ui/button";
 import { ChangeFailedAlert } from "@shared/ui/change-failed-alert";
@@ -12,9 +12,6 @@ import { APP_STRINGS } from "../config/strings";
 import { workspacesQuery } from "./open-workspace";
 
 const STRINGS = APP_STRINGS.newSpace;
-
-const hasCode = (error: Error | null, code: ApiErrorCode) =>
-  error instanceof ApiError && error.code === code;
 
 const isNameRefused = (error: Error | null) =>
   hasCode(error, ApiErrorCode.ValidationError);

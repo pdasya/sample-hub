@@ -210,9 +210,27 @@ test("another person gets neither the input nor what was loaded", async () => {
   await returnToTab();
 
   expect(await screen.findByText(OTHER_PERSON.name)).toBeTruthy();
+  await waitFor(() => {
+    expect(document.activeElement).toBe(screen.getByRole("main"));
+  });
   expect(screen.queryByRole("alertdialog")).toBeNull();
   expect(screen.queryByDisplayValue(TYPED_NAME)).toBeNull();
   expect(queryClient.getQueryData(LOADED_KEY)).toBeUndefined();
+});
+
+test("signing in in a window next to this one is noticed too", async () => {
+  const { returnToTab } = await open(workspacePaths(PERSONAL.id).series);
+  await typeName();
+  server.account = undefined;
+  await returnToTab();
+  await findCover();
+
+  server.account = PERSON;
+  fireEvent.focus(window);
+
+  await waitFor(() => {
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
 });
 
 test("the cover stays when the server cannot be reached", async () => {

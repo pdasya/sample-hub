@@ -1,13 +1,10 @@
 import { useMutation } from "@tanstack/react-query";
 import { matchPath, useNavigate } from "react-router";
 
-import { ApiError, ApiErrorCode, apiRequest, type Schema } from "@shared/api";
+import { ApiErrorCode, apiRequest, hasCode, type Schema } from "@shared/api";
 import { PATHS, workspacePaths } from "@shared/config";
 
 import { useRefresh } from "./queries";
-
-export const hasCode = (error: Error | null, code: ApiErrorCode) =>
-  error instanceof ApiError && error.code === code;
 
 /** After a success the change stays pending until the lists show it. */
 const useRefreshAfterChange = (workspaceId: string) => {
