@@ -4,6 +4,7 @@ import type { Ref } from "react";
 import { SHARED_STRINGS } from "../config";
 import {
   isLongEnough,
+  isTooLong,
   passwordLength,
   PasswordProblem,
 } from "../lib/new-password";
@@ -11,11 +12,11 @@ import { Field } from "./field";
 
 const STRINGS = SHARED_STRINGS.newPassword;
 
-/** For another reason than being too short, which more typing puts right. */
-const isRefused = (problem: PasswordProblem | undefined) =>
-  problem !== undefined && problem !== PasswordProblem.TooShort;
+/** Refused for its content, so its length is no reason for praise. */
+const isUnusable = (problem: PasswordProblem | undefined) =>
+  problem === PasswordProblem.TooEasy || problem === PasswordProblem.Invalid;
 
-/** The text about the length follows the typing and goes away when the password is long enough. */
+/** The text about the length follows the typing and goes away when it is right. */
 const errorText = (problem: PasswordProblem | undefined, length: number) => {
   switch (problem) {
     case undefined:
@@ -23,7 +24,7 @@ const errorText = (problem: PasswordProblem | undefined, length: number) => {
     case PasswordProblem.TooShort:
       return isLongEnough(length) ? undefined : STRINGS.tooShort(length);
     case PasswordProblem.TooLong:
-      return STRINGS.tooLong;
+      return isTooLong(length) ? STRINGS.tooLong : undefined;
     case PasswordProblem.TooEasy:
       return STRINGS.tooEasy;
     default:
@@ -40,7 +41,7 @@ const Rules = ({
   problem: PasswordProblem | undefined;
 }) => (
   <>
-    {isLongEnough(length) && !isRefused(problem) && (
+    {isLongEnough(length) && !isTooLong(length) && !isUnusable(problem) && (
       <p className="m-0 flex items-center gap-1 text-success-foreground">
         <CheckIcon aria-hidden="true" className="size-3 flex-none" />
         {STRINGS.longEnough}

@@ -284,6 +284,10 @@ describe("the form", () => {
     expect(screen.getByText(PASSWORD_STRINGS.tooLong)).toBeTruthy();
     expect(screen.queryByText(PASSWORD_STRINGS.longEnough)).toBeNull();
     expect(server.received).toEqual([]);
+
+    type(await field(SIGN_UP_STRINGS.password), VALUES.password);
+    expect(screen.queryByText(PASSWORD_STRINGS.tooLong)).toBeNull();
+    expect(screen.getByText(PASSWORD_STRINGS.longEnough)).toBeTruthy();
   });
 
   test("shows what the API refuses next to its field and keeps what was typed", async () => {
@@ -455,7 +459,7 @@ describe("the code", () => {
 
     await findAlert(FAILED.signUpGone.title);
     const button = screen.getByRole("button", {
-      name: FAILED.signUpGone.fillInAgain,
+      name: FAILED.signUpGone.action,
     });
     expect(screen.getAllByRole("button")).toEqual([button]);
     expect(document.activeElement).toBe(button);

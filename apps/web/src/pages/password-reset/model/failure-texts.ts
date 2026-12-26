@@ -24,8 +24,6 @@ export const sendingFailed = (error: Error) => {
 /** The password can have been changed although the answer was lost. */
 export const changeFailed = (error: Error) => {
   switch (codeOf(error)) {
-    case ApiErrorCode.TooManyCodes:
-      return FAILED.tooManyCodes;
     case ApiErrorCode.NetworkError:
       return FAILED.lostConnection;
     default:

@@ -13,6 +13,7 @@ from sample_hub_api.shared.auth.attempts import EMAIL_LIMIT, SIGN_IN_LIMIT, coun
 from sample_hub_api.shared.auth.codes import CODE_LIFETIME, MAX_CODE_ATTEMPTS
 from sample_hub_api.shared.db.accounts import (
     AccountSession,
+    EmailAttempts,
     PasswordReset,
     PasswordResetAttempts,
 )
@@ -219,19 +220,31 @@ async def test_new_codes_do_not_give_endless_guesses(
     if has_account:
         await make_account_with_password(session, email=EMAIL)
     unused = await start()
+    guesses: list[str] = []
     for email in (EMAIL, EMAIL.upper()):
         started = await start(email)
-        for _ in range(MAX_CODE_ATTEMPTS):
-            assert (await finish(client, started, "000000")).json()["code"] == "wrong_code"
+        guesses += [
+            (await finish(client, started, "000000")).json()["code"]
+            for _ in range(MAX_CODE_ATTEMPTS)
+        ]
 
     sent = len(outbox.emails)
 
-    blocked = [await finish(client, unused, "482913"), await start(), await start(EMAIL.upper())]
+    counted = await session.scalar(select(EmailAttempts.attempts))
 
+    blocked = [
+        await finish(client, started, "482913"),
+        await finish(client, unused, "482913"),
+        await start(),
+        await start(EMAIL.upper()),
+    ]
+
+    assert guesses == ["wrong_code"] * 9 + ["too_many_codes"]
     for answer in blocked:
         assert (answer.status_code, answer.json()["code"]) == (429, "too_many_codes")
         assert answer.headers["retry-after"] == str(24 * 60 * 60)
     assert len(outbox.emails) == sent
+    assert await session.scalar(select(EmailAttempts.attempts)) == counted
     assert (CODES_LIMIT.max_attempts, CODES_LIMIT.window) == (10, timedelta(days=1))
 
 

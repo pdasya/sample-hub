@@ -7,10 +7,8 @@ export enum PasswordProblem {
   Invalid,
 }
 
-/** The codes of the API that have a text of their own. */
+/** The code of the API for a password that is long enough, but easy to guess. */
 enum DetailCode {
-  TooLong = "too_long",
-  /** Long enough, but easy to guess. */
   WeakPassword = "weak_password",
 }
 
@@ -23,6 +21,8 @@ export const passwordLength = (password: string) =>
 
 export const isLongEnough = (length: number) => length >= PASSWORD_MIN_LENGTH;
 
+export const isTooLong = (length: number) => length > PASSWORD_MAX_LENGTH;
+
 /** What can be seen without the API, which checks everything again and more. */
 export const findPasswordProblem = (password: string) => {
   const length = passwordLength(password);
@@ -31,7 +31,7 @@ export const findPasswordProblem = (password: string) => {
     return PasswordProblem.TooShort;
   }
 
-  return length > PASSWORD_MAX_LENGTH ? PasswordProblem.TooLong : undefined;
+  return isTooLong(length) ? PasswordProblem.TooLong : undefined;
 };
 
 /** What the API refused about the password. Undefined if it did not refuse it. */
@@ -40,14 +40,11 @@ export const readPasswordProblem = (error: Error | null) => {
     ({ location }) => location[1] === "password",
   );
 
-  switch (detail?.code) {
-    case undefined:
-      return undefined;
-    case DetailCode.WeakPassword:
-      return PasswordProblem.TooEasy;
-    case DetailCode.TooLong:
-      return PasswordProblem.TooLong;
-    default:
-      return PasswordProblem.Invalid;
+  if (detail === undefined) {
+    return undefined;
   }
+
+  return detail.code === (DetailCode.WeakPassword as string)
+    ? PasswordProblem.TooEasy
+    : PasswordProblem.Invalid;
 };

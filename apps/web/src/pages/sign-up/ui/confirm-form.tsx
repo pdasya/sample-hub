@@ -5,6 +5,7 @@ import { SHARED_STRINGS } from "@shared/config";
 import { CODE_LENGTH } from "@shared/lib/code-digits";
 import { codeProblem } from "@shared/lib/code-problem";
 import { Button } from "@shared/ui/button";
+import { ClosedForm } from "@shared/ui/closed-form";
 import { CodeField } from "@shared/ui/code-field";
 import { FailureAlert } from "@shared/ui/failure-alert";
 import { NewCodeButton, NoEmailHelp } from "@shared/ui/new-code";
@@ -15,29 +16,9 @@ import { failureTexts } from "../model/failure-texts";
 import type { PendingSignUp } from "../model/pending-sign-up";
 
 const STRINGS = SIGN_UP_STRINGS.confirm;
-const GONE = SIGN_UP_STRINGS.failed.signUpGone;
 
 const isGone = (error: Error | null) =>
   error instanceof ApiError && error.code === ApiErrorCode.NotFound;
-
-/** Instead of the form: neither a code nor a new one can help any more. */
-const ClosedSignUp = ({ onFillInAgain }: { onFillInAgain: () => void }) => {
-  const button = useRef<HTMLButtonElement>(null);
-
-  // The button that had the focus is gone.
-  useEffect(() => {
-    button.current?.focus();
-  }, []);
-
-  return (
-    <>
-      <FailureAlert texts={GONE} />
-      <Button ref={button} type="button" size="lg" onClick={onFillInAgain}>
-        {GONE.fillInAgain}
-      </Button>
-    </>
-  );
-};
 
 export const ConfirmForm = ({
   signUp: { id, email },
@@ -103,7 +84,12 @@ export const ConfirmForm = ({
   };
 
   if (isGone(renew.error)) {
-    return <ClosedSignUp onFillInAgain={onChangeEmail} />;
+    return (
+      <ClosedForm
+        texts={SIGN_UP_STRINGS.failed.signUpGone}
+        onAction={onChangeEmail}
+      />
+    );
   }
 
   const problem = isIncomplete

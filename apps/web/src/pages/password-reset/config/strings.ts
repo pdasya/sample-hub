@@ -32,6 +32,7 @@ export const PASSWORD_RESET_STRINGS = localized({
         title: "Too many wrong codes",
         explanation:
           "To protect the account, no code works for this email for up to a day. Try again later. You can still sign in with your current password.",
+        action: "Use a different email",
       },
       other: {
         title: "This did not work",

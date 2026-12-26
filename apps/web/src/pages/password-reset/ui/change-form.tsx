@@ -1,5 +1,6 @@
 import { type SubmitEvent, useEffect, useRef, useState } from "react";
 
+import { ApiError, ApiErrorCode } from "@shared/api";
 import { SHARED_STRINGS } from "@shared/config";
 import { CODE_LENGTH } from "@shared/lib/code-digits";
 import { codeProblem } from "@shared/lib/code-problem";
@@ -10,6 +11,7 @@ import {
   readPasswordProblem,
 } from "@shared/lib/new-password";
 import { Button } from "@shared/ui/button";
+import { ClosedForm } from "@shared/ui/closed-form";
 import { CodeField } from "@shared/ui/code-field";
 import { FailureAlert } from "@shared/ui/failure-alert";
 import { NewCodeButton, NoEmailHelp } from "@shared/ui/new-code";
@@ -22,6 +24,9 @@ import { useChangePassword, useSendCode } from "../model/requests";
 
 const STRINGS = PASSWORD_RESET_STRINGS.change;
 const CODE_STRINGS = SHARED_STRINGS.emailCode;
+
+const isBlocked = (error: Error | null) =>
+  error instanceof ApiError && error.code === ApiErrorCode.TooManyCodes;
 
 export const ChangeForm = ({
   reset: { id, email },
@@ -114,6 +119,15 @@ export const ChangeForm = ({
       },
     });
   };
+
+  if (isBlocked(change.error) || isBlocked(renew.error)) {
+    return (
+      <ClosedForm
+        texts={PASSWORD_RESET_STRINGS.failed.tooManyCodes}
+        onAction={onChangeEmail}
+      />
+    );
+  }
 
   const problem = isIncomplete
     ? CODE_STRINGS.incomplete
