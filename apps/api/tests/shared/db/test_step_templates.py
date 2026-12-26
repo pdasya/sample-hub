@@ -19,7 +19,7 @@ from sample_hub_api.shared.db.steps import DoneOn, StepType
 
 @pytest.fixture
 async def owner_session(owner_url: URL) -> AsyncIterator[AsyncSession]:
-    """The API cannot write templates, so the rules are tried as the owner of the tables."""
+    """The API cannot write ready templates, so the rules are tried as the owner of the tables."""
     engine = create_async_engine(owner_url, poolclass=NullPool, hide_parameters=True)
     async with AsyncSession(engine, expire_on_commit=False) as session:
         yield session
@@ -75,7 +75,7 @@ async def test_no_usual_step_waits_for_an_extra_one(session: AsyncSession) -> No
     ]
 
 
-async def test_api_cannot_change_templates(session: AsyncSession) -> None:
+async def test_api_cannot_add_ready_templates(session: AsyncSession) -> None:
     with pytest.raises(ProgrammingError, match="permission denied"):
         await _make_template(session)
 
@@ -87,6 +87,8 @@ async def test_api_cannot_change_templates(session: AsyncSession) -> None:
         ({"code": "Not a code"}, "step_templates_code_check"),
         ({"name": ""}, "step_templates_name_check"),
         ({"is_default": True}, "step_templates_default_key"),
+        ({"name": "CRYSTALS"}, "step_templates_name_key"),
+        ({"code": None}, "step_templates_ready_check"),
     ],
 )
 async def test_wrong_templates_are_refused(
@@ -121,7 +123,9 @@ async def test_a_step_waits_only_for_another_one_of_its_template(
     template = await _make_template(owner_session)
     step = await _make_step(owner_session, template)
     other = await _make_step(owner_session, template, name="Second")
-    foreign = await _make_step(owner_session, await _make_template(owner_session, code="other"))
+    foreign = await _make_step(
+        owner_session, await _make_template(owner_session, code="other", name="Other")
+    )
 
     async def require(required: TemplateStep, *, of: TemplateStep = step) -> None:
         async with owner_session.begin_nested():
@@ -147,8 +151,8 @@ async def test_type_of_a_template_step_cannot_be_deleted(owner_session: AsyncSes
         await owner_session.execute(delete(StepType).where(StepType.code == "hall"))
 
 
-async def test_templates_use_only_built_in_types(session: AsyncSession) -> None:
-    """A new series copies them without asking whose they are."""
+async def test_ready_templates_use_only_built_in_types(session: AsyncSession) -> None:
+    """Every workspace gets a copy."""
     query = select(TemplateStep.id).join(StepType).where(StepType.workspace_id.is_not(None))
 
     assert (await session.scalars(query)).all() == []

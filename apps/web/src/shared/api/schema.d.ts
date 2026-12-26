@@ -756,13 +756,43 @@ export interface paths {
         };
         /**
          * List Step Templates
-         * @description The sets of steps that a new series can start with. So far they are the same in every
-         *     workspace.
+         * @description The sets of steps that a new series can start with. A new workspace has "Crystals" and
+         *     "Sintered samples", and can change or delete them like its own.
          */
         get: operations["list_step_templates"];
         put?: never;
-        post?: never;
+        /**
+         * Create Step Template
+         * @description To copy a template or the plan of a series, send its steps under a new name. 409 with
+         *     `name_taken`, or with `edit_conflict` if someone else chose a default at the same moment.
+         */
+        post: operations["create_step_template"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspace_id}/step-templates/{template_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Step Template
+         * @description Replaces everything in the template. Existing series keep their steps. 409 with `name_taken`,
+         *     or with `edit_conflict` if the template was changed after it was loaded.
+         */
+        put: operations["change_step_template"];
+        post?: never;
+        /**
+         * Delete Step Template
+         * @description Existing series keep their steps. 409 with `edit_conflict` as above.
+         */
+        delete: operations["delete_step_template"];
         options?: never;
         head?: never;
         patch?: never;
@@ -891,7 +921,8 @@ export interface components {
          *     - `forbidden`: the record is visible, but this person may not change it.
          *     - `not_found`: the record does not exist, or this person may not see it.
          *     - `edit_conflict`: someone else changed the record after it was loaded.
-         *     - `name_taken`: another parameter of the series has this name.
+         *     - `name_taken`: another parameter of the series, or another step template of the workspace, has
+         *       this name.
          *     - `parameter_has_values`: samples have values for the parameter, and not as many as the request
          *       agreed to remove.
          *     - `too_many_parameters`: the series has as many parameters as it can have.
@@ -1156,6 +1187,62 @@ export interface components {
              * @default []
              */
             added_step_type_ids?: string[];
+        };
+        /**
+         * NewStepTemplate
+         * @description A list of steps is also refused with one of these codes:
+         *
+         *     - `unknown_step`: a step waits for one that is not in the list.
+         *     - `waits_for_extra_step`: a step that every new series gets waits for an extra one.
+         *     - `repeated_extra_step`: two extra steps have the same type.
+         *     - `circular_steps`: steps wait for each other, so none of them could ever start.
+         */
+        NewStepTemplate: {
+            /**
+             * Name
+             * @description Unique in the workspace, whatever the letter case.
+             */
+            name: string;
+            /**
+             * Is Default
+             * @description If true, the template that was the default one no longer is.
+             */
+            is_default: boolean;
+            /**
+             * Steps
+             * @description In the order of the columns, which says nothing about what has to be done first.
+             */
+            steps: components["schemas"]["NewTemplateStep"][];
+        };
+        /** NewTemplateStep */
+        NewTemplateStep: {
+            /**
+             * Step Type Id
+             * Format: uuid
+             * @description A type from `/step-types` of the workspace. Any other is refused, and the detail of the error has the code `unknown_step_type`.
+             */
+            step_type_id: string;
+            /**
+             * Name
+             * @description What the step is called in a new series. Two steps with the same name, whatever the letter case, are refused with `repeated_step`.
+             */
+            name: string;
+            done_on: components["schemas"]["DoneOn"];
+            /**
+             * Is Optional
+             * @description Does not count in the percentage.
+             */
+            is_optional: boolean;
+            /**
+             * Is Extra
+             * @description A new series gets the step only if a person adds its type.
+             */
+            is_extra: boolean;
+            /**
+             * Required Steps
+             * @description The steps that have to be done before this one, by their place in the list, counted from 0.
+             */
+            required_steps: number[];
         };
         /**
          * OpenInvitation
@@ -1499,9 +1586,35 @@ export interface components {
          */
         StepResult: "file" | "number" | "masses" | "check";
         /**
+         * StepTemplateChange
+         * @description `version` is the one of the template that the change was made for.
+         */
+        StepTemplateChange: {
+            /**
+             * Name
+             * @description Unique in the workspace, whatever the letter case.
+             */
+            name: string;
+            /**
+             * Is Default
+             * @description If true, the template that was the default one no longer is.
+             */
+            is_default: boolean;
+            /**
+             * Steps
+             * @description In the order of the columns, which says nothing about what has to be done first.
+             */
+            steps: components["schemas"]["NewTemplateStep"][];
+            /** Version */
+            version: number;
+        };
+        /**
          * StepTemplateSummary
          * @description `steps` are in their order, the extra ones included. The default template is the one to
-         *     choose in a form at first.
+         *     choose in a form at first. A workspace can have none.
+         *
+         *     `can_edit` says whether this person may change and delete the template. `version` goes up with
+         *     every change, also of a step.
          */
         StepTemplateSummary: {
             /**
@@ -1509,14 +1622,16 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /** Code */
-            code: string;
             /** Name */
             name: string;
             /** Is Default */
             is_default: boolean;
             /** Steps */
             steps: components["schemas"]["TemplateStepSummary"][];
+            /** Version */
+            version: number;
+            /** Can Edit */
+            can_edit: boolean;
         };
         /**
          * StepTypeSummary
@@ -1548,7 +1663,8 @@ export interface components {
          * TemplateStepSummary
          * @description `required_step_ids` are the steps of the template that have to be done before this one.
          *
-         *     A new series gets an extra step only if a person adds its type.
+         *     A new series gets an extra step only if a person adds its type. A change of the steps gives all
+         *     of them a new `id`.
          */
         TemplateStepSummary: {
             /**
@@ -2994,6 +3110,109 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StepTemplateSummary"][];
                 };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_step_template: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewStepTemplate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepTemplateSummary"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    change_step_template: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepTemplateChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepTemplateSummary"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_step_template: {
+        parameters: {
+            query: {
+                version: number;
+            };
+            header?: never;
+            path: {
+                template_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Any error */
             default: {

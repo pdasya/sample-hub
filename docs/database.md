@@ -279,6 +279,7 @@ erDiagram
     pieces |o--o{ attempts : "goes through"
     accounts |o--o{ attempts : "did"
     accounts |o--o{ attempts : "confirmed"
+    workspaces |o--o{ step_templates : "has"
     step_templates ||--o{ template_steps : "consists of"
     step_types ||--o{ template_steps : "is used as"
     template_steps ||--o{ template_requirements : "waits for"
@@ -320,21 +321,24 @@ One row says that `required_step_id` has to be done before `step_id`, both of th
 
 ### `step_templates`
 
-One row is a set of steps that a new series can start with. The series gets copies of the steps and does not remember the template, so a changed template does not change existing series. Templates are the same in every workspace so far. Migrations add them, and the API can only read them. Saving the steps of a series as a template of the group comes with [#50](https://github.com/pdasya/sample-hub/issues/50).
+One row is a set of steps that a new series can start with. The series gets copies of the steps and does not remember the template, so a changed template does not change existing series. Every workspace has templates of its own and can change everything in them. Deleted together with the workspace.
 
-- `code` is what the API calls it, such as `crystals`. `name` is its English name for people.
-- `is_default` marks the template that a form chooses at first. At most one has it.
+- `workspace_id` is the workspace that the template belongs to. Empty means a ready template: the original that every new workspace gets a copy of. Nobody sees or uses an original itself. A trigger on `workspaces` makes the copies, so no way of adding a workspace can forget them. A copy is like any other template of the workspace, so a migration that changes a ready template reaches only workspaces that are added later.
+- `code` is the permanent name of a ready template, such as `crystals`. Templates of a workspace have none. The API may not write this column, so it cannot add a ready template.
+- `name` is unique within the workspace, whatever the letter case, and among the ready templates.
+- `is_default` marks the template that a form chooses at first. At most one of a workspace has it.
+- `version` also goes up when only the steps change, because steps and requirements have none of their own.
 
 ### `template_steps`
 
-One row is one step of a template. Deleted together with the template. `name`, `done_on`, `position` and `is_optional` are copied to `series_steps` and mean the same there. The names of the steps of one template differ, whatever the letter case. A step type that a template uses cannot be deleted.
+One row is one step of a template. Deleted together with the template. A change of the steps replaces all rows of the template, and the event has the old and the new list. `name`, `done_on`, `position` and `is_optional` are copied to `series_steps` and mean the same there. The names of the steps of one template differ, whatever the letter case. A step type that a template uses cannot be deleted.
 
-- `step_type_id` is always a built-in type. The database does not check that, but only migrations write here. Group templates ([#50](https://github.com/pdasya/sample-hub/issues/50)) will have to check it, because creating a series copies the type without asking whose it is.
+- `step_type_id` is a built-in type or one of the same workspace, as in `series_steps`. The database does not check that. The service that saves a template does, because creating a series copies the type without asking whose it is.
 - `is_extra` means that a new series gets the step only if a person adds its type. The row says how the step fits into this set: a Hall measurement is done on a crystal after the annealing in one, and on a bar after pressing in another. A template has at most one extra step of a type.
 
 ### `template_requirements`
 
-One row says that `required_step_id` has to be done before `step_id`, both of the same template, as in `step_requirements`. Deleted together with either of the two steps. If a series does not get the required step because it is an extra one, the requirement is left out. A test checks that no usual step waits for an extra one and that there are no circles.
+One row says that `required_step_id` has to be done before `step_id`, both of the same template, as in `step_requirements`. Deleted together with either of the two steps. If a series does not get the required step because it is an extra one, the requirement is left out. The API refuses a usual step that waits for an extra one, and a circle. For the ready templates a test checks both.
 
 ### `skipped_steps`
 
@@ -418,13 +422,15 @@ erDiagram
 
 The rules behind it are in ["Event log"](architecture.md#event-log). So far there are these:
 
-- `account.created`, with the account, its password or its account at another service, and its personal workspace
+- `account.created`, with the account, its password or its account at another service, its personal workspace and the step templates copied into it
 - `external_account.linked`, when an account got another way of signing in
 - `account_password.changed`, when a forgotten password was replaced, with the accounts at other services that were disconnected
-- `workspace.created`, for a shared workspace with its owner as the first member. The migration also wrote one, for the personal workspaces of accounts that were older than workspaces
+- `workspace.created`, for a shared workspace with its owner as the first member and the step templates copied into it. The migration also wrote one, for the personal workspaces of accounts that were older than workspaces
 - `workspace.renamed`
 - `invitation.created`, `invitation.accepted`, `invitation.declined` and `invitation.revoked`. The first one also names the invitation that was replaced, and the second one the new member. They leave out the address, because an event cannot be deleted
 - `workspace_member.role_changed` and `workspace_member.removed`, both with the workspace, the account and the role, and with the invitations that were revoked for it
+- `step_template.created`, `step_template.changed` and `step_template.deleted`, with the whole list of steps if it changed. The first two also name the template that is no longer the default one
+- `step_template.copied`, for the ready templates copied into workspaces that were older than them, without the steps. Only the migration and the script for a local account write it
 - `series.created`, with its parameters, its steps and what each step waits for, and `series.changed`
 - `series_parameter.added`, `series_parameter.renamed` and `series_parameter.removed`. The last one also names each value that was removed with it and the samples that had them
 - `series.filled` and `workspace_member.added`, only from the command that adds [invented series](../README.md#invented-series) to a local database. The first one names all rows added for one synthesis, or the steps of a series
