@@ -19,9 +19,10 @@ export const OtherAccount = ({
   const queryClient = useQueryClient();
   const signOut = useMutation({
     mutationFn: () => apiRequest("delete", "/api/session"),
-    // Finding nobody signed in also drops what was loaded for this account.
+    // Forgets the account also if the check afterwards gets no answer. Finding nobody signed in
+    // drops everything else that was loaded for it.
     onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: sessionQuery.queryKey }),
+      queryClient.resetQueries({ queryKey: sessionQuery.queryKey }),
   });
 
   return (

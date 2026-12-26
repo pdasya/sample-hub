@@ -1,4 +1,3 @@
-import { useEffect, useRef } from "react";
 import { Link, useLocation } from "react-router";
 
 import { PATHS } from "@shared/config";
@@ -11,19 +10,13 @@ const STRINGS = INVITATION_STRINGS.signedOut;
 
 export const SignInFirst = ({ email }: { email: string }) => {
   const state = returnState(useLocation(), email);
-  const signIn = useRef<HTMLAnchorElement>(null);
-
-  // After signing out of another account, the button that had the focus is gone.
-  useEffect(() => {
-    signIn.current?.focus();
-  }, []);
 
   return (
     <>
       <p className="m-0 text-(--color-zinc-600)">{STRINGS.explanation}</p>
       <div className="flex flex-col gap-3">
         <Button asChild size="lg">
-          <Link ref={signIn} to={PATHS.signIn} state={state}>
+          <Link to={PATHS.signIn} state={state}>
             {STRINGS.signIn}
           </Link>
         </Button>

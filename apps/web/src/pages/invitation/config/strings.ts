@@ -13,7 +13,7 @@ const askForNew = "Ask the person who invited you for a new one.";
 export const INVITATION_STRINGS = localized({
   en: {
     title: "Accept the invitation",
-    invitedYou: (name: string) => `${name} invited you`,
+    invitedYou: "invited you",
     to: "to",
     as: "as",
     roleAccess: {
@@ -23,7 +23,7 @@ export const INVITATION_STRINGS = localized({
     } satisfies Record<Schema<"Role">, string>,
     invitationFor: "Invitation for",
     worksUntil: (time: Date) =>
-      `works until ${new Intl.DateTimeFormat(LANGUAGE, { dateStyle: "long" }).format(time)}`,
+      `works until ${new Intl.DateTimeFormat(LANGUAGE, { dateStyle: "long", timeStyle: "short" }).format(time)}`,
     signedOut: {
       explanation:
         "The invitation is tied to this address. Sign in or create an account with it, and you come back here.",

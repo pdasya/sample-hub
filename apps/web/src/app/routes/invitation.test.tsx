@@ -1,5 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -270,16 +271,36 @@ test("another account sees which address is invited, and can sign out", async ()
   ).toBeNull();
 
   await click("button", otherAccount.signOut);
-  const link = await screen.findByRole("link", { name: signedOut.signIn });
-  expect(document.activeElement).toBe(link);
+  await screen.findByRole("link", { name: signedOut.signIn });
+  expect(document.activeElement).toBe(
+    screen.getByRole("heading", { name: INVITATION_STRINGS.title }),
+  );
 });
 
-test("declining says so and opens no workspace", async () => {
+test("signing out forgets the account although the check afterwards fails", async () => {
+  server.account = OTHER;
+  await open();
+  await screen.findByRole("button", { name: otherAccount.signOut });
+  server.refusals.set("/api/session", () =>
+    refusal(500, ApiErrorCode.InternalError),
+  );
+  await click("button", otherAccount.signOut);
+
+  expect(
+    await screen.findByText(SHARED_STRINGS.states.error.title),
+  ).toBeTruthy();
+  expect(screen.queryByText(otherAccount.title)).toBeNull();
+});
+
+test("declining says so, also without a further answer, and opens no workspace", async () => {
   server.account = INVITED;
   await open();
+  await screen.findByRole("button", { name: answers.decline.action });
+  server.refusals.set(API_PATH, () => refusal(500, ApiErrorCode.InternalError));
   await click("button", answers.decline.action);
 
-  await findHeading(ended.declined.title);
+  const heading = await findHeading(ended.declined.title);
+  expect(document.activeElement).toBe(heading);
   expect(server.received).toEqual([
     { path: ANSWER_PATH, body: { answer: "decline" } },
   ]);
@@ -305,6 +326,32 @@ test.each([
   await open();
 
   await findHeading(brokenLink.title);
+});
+
+test("a late answer does not pull back a person who has left", async () => {
+  server.account = INVITED;
+  let send: () => void = () => undefined;
+  const isSent = new Promise<void>((resolve) => {
+    send = resolve;
+  });
+  vi.stubGlobal("fetch", async (request: Request) => {
+    if (request.method === "POST") {
+      await isSent;
+    }
+
+    return answer(request);
+  });
+  await open();
+  await click("button", answers.accept.action);
+  await act(() => router.navigate("/somewhere-else"));
+
+  await act(async () => {
+    send();
+    await vi.waitUntil(() => server.received.length === 1);
+    await new Promise((resolve) => setTimeout(resolve));
+  });
+
+  expect(router.state.location.pathname).toBe("/somewhere-else");
 });
 
 describe("a refused answer", () => {

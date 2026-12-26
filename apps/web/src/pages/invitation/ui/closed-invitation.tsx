@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import type { Ref } from "react";
 import { Link } from "react-router";
 
 import { PATHS } from "@shared/config";
@@ -8,25 +8,16 @@ import { PageHeading } from "@shared/ui/layout";
 import { INVITATION_STRINGS } from "../config/strings";
 
 export const ClosedInvitation = ({
+  titleRef,
   texts: { title, explanation },
 }: {
+  titleRef?: Ref<HTMLHeadingElement> | undefined;
   texts: { title: string; explanation: string };
-}) => {
-  const link = useRef<HTMLAnchorElement>(null);
-
-  // After an answer, the button that had the focus is gone.
-  useEffect(() => {
-    link.current?.focus();
-  }, []);
-
-  return (
-    <>
-      <PageHeading title={title} subtitle={explanation} />
-      <Button asChild size="lg" variant="outline">
-        <Link ref={link} to={PATHS.home}>
-          {INVITATION_STRINGS.openApp}
-        </Link>
-      </Button>
-    </>
-  );
-};
+}) => (
+  <>
+    <PageHeading titleRef={titleRef} title={title} subtitle={explanation} />
+    <Button asChild size="lg" variant="outline">
+      <Link to={PATHS.home}>{INVITATION_STRINGS.openApp}</Link>
+    </Button>
+  </>
+);
