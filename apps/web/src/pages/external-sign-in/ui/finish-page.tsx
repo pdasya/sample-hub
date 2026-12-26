@@ -76,6 +76,7 @@ export const FinishPage = () => {
               email: returning.email,
             }
           }
+          entered={pending.entered}
           providerName={providerName}
           onCodeSent={(step, entered) => {
             goOn(step, pending.provider, entered);

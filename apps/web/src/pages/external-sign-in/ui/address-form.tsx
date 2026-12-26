@@ -24,11 +24,14 @@ const hasProblems = (problems: PersonProblems) =>
 /** Asks for the address that the other service does not send, and for the name if it is hidden. */
 export const AddressForm = ({
   initialValues,
+  entered,
   providerName,
   onCodeSent,
   onLeave,
 }: {
   initialValues: EnteredAddress;
+  /** What a code was already sent for. */
+  entered: EnteredAddress | undefined;
   providerName: string;
   onCodeSent: (step: Schema<"EnterCodeStep">, entered: EnteredAddress) => void;
   onLeave: () => void;
@@ -77,6 +80,12 @@ export const AddressForm = ({
 
     if (hasProblems(found)) {
       send.reset();
+    } else if (
+      values.name === entered?.name &&
+      values.email === entered.email
+    ) {
+      // Another email would make the code in the first one worthless.
+      onCodeSent({ step: "enter_code", email: values.email }, values);
     } else {
       send.mutate(values, {
         // Not in `useMutation`: there it would also run after the person has left this page.

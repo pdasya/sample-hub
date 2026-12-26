@@ -95,7 +95,7 @@ This works the same way, with the [sandbox of ORCID](https://info.orcid.org/docu
 2. Confirm the address, then open "Developer tools" in the menu of the account and add an application with the redirect address `http://localhost:5173/sign-in/orcid`.
 3. Put the client ID and the secret into `.env` and start the application again.
 
-The real ORCID accepts only HTTPS addresses. An installation that uses it leaves out `SAMPLE_HUB_ORCID_SANDBOX`. Never connect one database first to the sandbox and then to the real ORCID: the same ORCID iD can belong to two different people there.
+The real ORCID accepts only HTTPS addresses. An installation that uses it leaves out `SAMPLE_HUB_ORCID_SANDBOX`.
 
 ### In the background
 

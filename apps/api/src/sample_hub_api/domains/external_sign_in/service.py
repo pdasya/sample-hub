@@ -159,12 +159,23 @@ async def take_answer(
     return await _use_confirmed_address(session, token, flow, previous_token)
 
 
-async def enter_address(session: AsyncSession, token: str, *, name: str, email: str) -> Email:
-    """Returns the email with a code. The address can be replaced until it is confirmed."""
+async def enter_address(
+    session: AsyncSession,
+    clients: Mapping[Provider, ProviderClient],
+    token: str,
+    *,
+    name: str,
+    email: str,
+) -> Email:
+    """Returns the email with a code. The address can be replaced until it is confirmed, but never
+    one that the service itself has sent.
+    """
+    without_email = [provider for provider, client in clients.items() if not client.sends_email]
     flow_id = await session.scalar(
         update(ExternalSignIn)
         .where(
             _is_open(token),
+            ExternalSignIn.provider.in_(without_email),
             ExternalSignIn.subject.is_not(None),
             ExternalSignIn.is_email_confirmed.is_(False),
         )

@@ -22,7 +22,12 @@ from sample_hub_api.shared.auth.attempts import EMAIL_LIMIT
 from sample_hub_api.shared.auth.passwords import hash_in_thread
 from sample_hub_api.shared.db.accounts import Account, ExternalAccount, Provider
 from tests.conftest import Outbox, RunJobs
-from tests.factories import PASSWORD, make_account, make_account_with_password
+from tests.factories import (
+    PASSWORD,
+    make_account,
+    make_account_with_password,
+    make_external_account,
+)
 
 PATH = "/api/external-sign-in"
 # Invented. ORCID gives out no identifiers of this range.
@@ -48,16 +53,20 @@ class FakeOrcid:
         return {"orcid": SUBJECT, "name": self.name, "id_token": f"e30.{payload}.invented"}
 
 
-@pytest.fixture
-def orcid(app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> FakeOrcid:
-    fake = FakeOrcid()
+def connect(app: FastAPI, *, is_sandbox: bool = False) -> None:
     client = orcid_client(
         "invented-client",
         SecretStr("invented-secret"),
         web_url="https://hub.example.com",
-        is_sandbox=False,
+        is_sandbox=is_sandbox,
     )
     app.dependency_overrides[get_providers] = lambda: {Provider.ORCID: client}
+
+
+@pytest.fixture
+def orcid(app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> FakeOrcid:
+    fake = FakeOrcid()
+    connect(app)
     monkeypatch.setattr(providers, "_post_form", fake.exchange)
     return fake
 
@@ -112,7 +121,8 @@ async def test_orcid_is_asked_only_who_the_person_is(client: AsyncClient, orcid:
 
     assert orcid.query["scope"] == "openid"
     assert orcid.query["redirect_uri"] == "https://hub.example.com/sign-in/orcid"
-    assert "prompt" not in orcid.query
+    # Nobody gets into the account of the person who used the browser before.
+    assert orcid.query["prompt"] == "login"
 
 
 @pytest.mark.parametrize("hidden", [None, "", " "])
@@ -225,7 +235,22 @@ async def test_address_is_taken_only_after_the_answer_and_until_it_is_confirmed(
 
 
 async def test_answer_of_the_sandbox_is_refused(client: AsyncClient, orcid: FakeOrcid) -> None:
-    """Its identifiers belong to other people than the real ones."""
     orcid.claims["iss"] = "https://sandbox.orcid.org"
 
     assert (await sign_in(client, orcid)).json()["code"] == "provider_failed"
+
+
+async def test_same_identifier_in_the_sandbox_is_another_person(
+    client: AsyncClient, session: AsyncSession, app: FastAPI, orcid: FakeOrcid, outbox: Outbox
+) -> None:
+    account = await make_account(session)
+    await make_external_account(session, account, provider="orcid", subject=SUBJECT)
+    connect(app, is_sandbox=True)
+    orcid.claims["iss"] = "https://sandbox.orcid.org"
+
+    assert (await sign_in(client, orcid)).json()["step"] == "enter_address"
+    await enter(client)
+    await confirm(client, outbox.last_code())
+
+    subjects = await session.scalars(select(ExternalAccount.subject))
+    assert set(subjects) == {SUBJECT, f"sandbox:{SUBJECT}"}

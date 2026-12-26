@@ -136,7 +136,9 @@ async def answer_external_sign_in(
 ) -> ExternalSignInStep:
     """Takes what the service sent back. `step` says what comes next.
 
-    A known person is signed in, and a new one gets an account. An answer works once and only in the
+    A known person is signed in. A new one gets an account, but only for an address that is
+    confirmed: the code for it, and entering it first if the service sends none, are further steps.
+    An answer works once and only in the
     browser that asked for it: otherwise 410 with `external_sign_in_ended`. If the service does not
     confirm who the person is: 502 with `provider_failed`. After 5 emails to one address within an
     hour: 429 with `too_many_attempts`.
@@ -169,7 +171,11 @@ async def answer_external_sign_in(
 
 @router.post("/address")
 async def enter_external_sign_in_address(
-    body: ExternalSignInAddress, session: DatabaseSession, mailer: RequestMailer, token: FlowToken
+    body: ExternalSignInAddress,
+    session: DatabaseSession,
+    providers: Providers,
+    mailer: RequestMailer,
+    token: FlowToken,
 ) -> EnterCodeStep:
     """Takes the address that the service did not send, and sends a code to it.
 
@@ -178,7 +184,9 @@ async def enter_external_sign_in_address(
     one of signing up. A sign-in that waits for no address: 410 with `external_sign_in_ended`.
     """
     try:
-        email = await service.enter_address(session, token, name=body.name, email=body.email)
+        email = await service.enter_address(
+            session, providers, token, name=body.name, email=body.email
+        )
     except service.ExternalSignInEndedError as error:
         raise _ended() from error
     except TooManyAttemptsError as error:

@@ -124,6 +124,7 @@ GOOGLE = FakeGoogle(
     issuers=frozenset(),
     scope="openid",
     sends_email=True,
+    prompt="login",
 )
 
 

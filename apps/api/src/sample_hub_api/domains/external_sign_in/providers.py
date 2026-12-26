@@ -103,7 +103,9 @@ class ProviderClient:
     issuers: frozenset[str]
     scope: str
     sends_email: bool
-    prompt: str | None = None
+    prompt: str
+    # In front of identifiers that the service gives to other people than the real one does.
+    subject_prefix: str = ""
 
     def authorization_url(self, secrets: FlowSecrets) -> str:
         """Where the browser goes to sign in."""
@@ -117,9 +119,8 @@ class ProviderClient:
             "nonce": secrets.nonce,
             "code_challenge": base64.urlsafe_b64encode(challenge).rstrip(b"=").decode(),
             "code_challenge_method": "S256",
+            "prompt": self.prompt,
         }
-        if self.prompt is not None:
-            query["prompt"] = self.prompt
         return f"{self.authorization_endpoint}?{urlencode(query)}"
 
     async def identify(self, code: str, secrets: FlowSecrets) -> Identity:
@@ -149,14 +150,15 @@ class ProviderClient:
             # Without the cause: it can quote the token or the address.
             raise ProviderFailedError("The answer holds no usable ID token") from None
         self._check(claims, secrets)
+        subject = f"{self.subject_prefix}{claims.sub}"
         name = _clean_name(claims.name or "") or None
         if not self.sends_email:
-            return Identity(claims.sub, name, email=None, is_email_confirmed=False)
+            return Identity(subject, name, email=None, is_email_confirmed=False)
         email = claims.email
         if email is None:
             raise ProviderFailedError("The ID token holds no address")
         return Identity(
-            subject=claims.sub,
+            subject=subject,
             name=name or email.partition("@")[0],
             email=email,
             is_email_confirmed=_is_run_by_google(email, claims),
@@ -200,8 +202,8 @@ def orcid_client(
 ) -> ProviderClient:
     """https://orcid.org/.well-known/openid-configuration lists the addresses.
 
-    The sandbox is a copy for trying things out. Anyone can take an identifier there that belongs to
-    someone else in the real ORCID, so one database must never see both.
+    The sandbox is a copy for trying things out. An identifier there can belong to someone else in
+    the real ORCID, so it opens no account that was created with the real one, or the reverse.
     """
     issuer = "https://sandbox.orcid.org" if is_sandbox else "https://orcid.org"
     return ProviderClient(
@@ -214,6 +216,9 @@ def orcid_client(
         scope="openid",
         # The address is not part of ORCID's answer, whatever the person allows.
         sends_email=False,
+        # Otherwise ORCID signs in whoever used this browser last, for example at an instrument.
+        prompt="login",
+        subject_prefix="sandbox:" if is_sandbox else "",
     )
 
 

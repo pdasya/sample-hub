@@ -180,7 +180,9 @@ export interface paths {
          * Answer External Sign In
          * @description Takes what the service sent back. `step` says what comes next.
          *
-         *     A known person is signed in, and a new one gets an account. An answer works once and only in the
+         *     A known person is signed in. A new one gets an account, but only for an address that is
+         *     confirmed: the code for it, and entering it first if the service sends none, are further steps.
+         *     An answer works once and only in the
          *     browser that asked for it: otherwise 410 with `external_sign_in_ended`. If the service does not
          *     confirm who the person is: 502 with `provider_failed`. After 5 emails to one address within an
          *     hour: 429 with `too_many_attempts`.

@@ -547,3 +547,18 @@ async def test_identity_that_was_linked_in_another_browser_opens_only_its_accoun
 
     assert response.status_code == (200 if is_own else 410)
     assert await number_of(session, Event) == 0
+
+
+async def test_address_from_google_cannot_be_replaced(
+    client: AsyncClient, google: FakeGoogle, outbox: Outbox
+) -> None:
+    google.claims["email"] = FOREIGN
+    await sign_in(client, google)
+
+    refused = await client.post(
+        f"{PATH}/address", json={"name": "Another Name", "email": "another@example.com"}
+    )
+
+    assert (refused.status_code, refused.json()["code"]) == (410, "external_sign_in_ended")
+    confirmed = await client.post(f"{PATH}/confirmation", json={"code": outbox.last_code()})
+    assert confirmed.json()["account"]["email"] == FOREIGN

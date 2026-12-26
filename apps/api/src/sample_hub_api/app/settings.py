@@ -43,8 +43,7 @@ class Settings(BaseSettings):
     google_client_id: str | None = None
     google_client_secret: SecretStr | None = None
 
-    # The same for ORCID. Its sandbox is only for trying things out: identifiers there belong to
-    # other people than in the real one.
+    # The same for ORCID. Its sandbox is only for trying things out.
     orcid_client_id: str | None = None
     orcid_client_secret: SecretStr | None = None
     orcid_sandbox: bool = False

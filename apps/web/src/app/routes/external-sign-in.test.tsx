@@ -427,6 +427,9 @@ test("a wrong address can be replaced from the page with the code", async () => 
   await click(CODE_STRINGS.changeEmail);
 
   expect(await nameField()).toBe("Another Name");
+  // Nothing was corrected, so the code that was sent still counts.
+  await click(address.submit);
+  await click(CODE_STRINGS.changeEmail);
   await fill(PERSON.email, EMAIL);
   await click(address.submit);
   expect(await screen.findByLabelText(CODE_STRINGS.label)).toBeTruthy();
