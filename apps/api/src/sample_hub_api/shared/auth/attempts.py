@@ -90,10 +90,9 @@ async def delete_attempts(session: AsyncSession, limit: Limit, email: str | None
 
 
 async def count_email(session: AsyncSession, email: str) -> None:
-    """Call it before every email that anyone can have sent to an address. It commits."""
+    """Call it before every email that anyone can have sent to an address, and commit."""
     # Many providers deliver "a.b+x@" and "ab@" to one mailbox. Where they are two mailboxes, these
     # only share the count.
     local, _, domain = email.partition("@")
     mailbox = f"{local.partition('+')[0].replace('.', '')}@{domain}"
     await count_attempt(session, EMAIL_LIMIT, mailbox)
-    await session.commit()

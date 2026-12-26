@@ -597,7 +597,7 @@
           "workspaces"
         ],
         "summary": "Change Member Role",
-        "description": "Only for owners. 409 with `last_owner` if nobody else is an owner, and with `edit_conflict`\nif the role was changed after the list was loaded.",
+        "description": "Only for owners. 409 with `last_owner` if nobody else is an owner, and with `edit_conflict`\nif the role was changed after the list was loaded. The open invitations of someone who is no\nowner any more are revoked.",
         "operationId": "change_member_role",
         "parameters": [
           {
@@ -652,7 +652,7 @@
           "workspaces"
         ],
         "summary": "Remove Workspace Member",
-        "description": "Closes the workspace to this person at once. Their account and what they added stay.\n\nOnly for owners. 409 with `last_owner` if nobody else is an owner.",
+        "description": "Closes the workspace to this person at once. Their account and what they added stay, but\ntheir open invitations are revoked.\n\nOnly for owners. 409 with `last_owner` if nobody else is an owner.",
         "operationId": "remove_workspace_member",
         "parameters": [
           {
@@ -692,10 +692,263 @@
           }
         }
       }
+    },
+    "/api/workspaces/{workspace_id}/invitations": {
+      "post": {
+        "tags": [
+          "invitations"
+        ],
+        "summary": "Invite Member",
+        "description": "Sends an email with a link that works for 7 days.\n\nAn open invitation of the same address is replaced, and its link stops working. Only for owners.\n403 with `forbidden` also for a personal workspace, which nobody else can join. 409 with\n`already_member`. After 5 emails to one address within an hour, the ones with codes included:\n429 with `too_many_attempts`. After 50 invitations by one person within a day: 429 with\n`too_many_invitations`. The answer does not say whether the address has an account.",
+        "operationId": "invite_member",
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewInvitation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenInvitation"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "invitations"
+        ],
+        "summary": "List Workspace Invitations",
+        "description": "The invitations that nobody has answered or revoked. Empty for a personal workspace.\n\nWithout those that expired more than 30 days ago.",
+        "operationId": "list_workspace_invitations",
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OpenInvitation"
+                  },
+                  "title": "Response List Workspace Invitations"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/workspaces/{workspace_id}/invitations/{invitation_id}": {
+      "delete": {
+        "tags": [
+          "invitations"
+        ],
+        "summary": "Revoke Invitation",
+        "description": "Its link stops working at once. Only for owners. 404 also if it was answered already.",
+        "operationId": "revoke_invitation",
+        "parameters": [
+          {
+            "name": "invitation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Invitation Id"
+            }
+          },
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/invitations/{invitation_id}": {
+      "get": {
+        "tags": [
+          "invitations"
+        ],
+        "summary": "Get Invitation",
+        "description": "Works without signing in, for everyone who has the link. The id cannot be guessed. 404\nfor an unknown one, and 422 for a link that was cut off.",
+        "operationId": "get_invitation",
+        "parameters": [
+          {
+            "name": "invitation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Invitation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/invitations/{invitation_id}/answer": {
+      "post": {
+        "tags": [
+          "invitations"
+        ],
+        "summary": "Answer Invitation",
+        "description": "Accepting makes the person a member at once.\n\n403 with `wrong_account` if the account has another address than the invited one. 410 with\n`invitation_ended` if it was answered, revoked, replaced or has expired.",
+        "operationId": "answer_invitation",
+        "parameters": [
+          {
+            "name": "invitation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Invitation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvitationAnswer"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationAnswered"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "Answer": {
+        "type": "string",
+        "enum": [
+          "accept",
+          "decline"
+        ],
+        "title": "Answer"
+      },
       "Credentials": {
         "properties": {
           "email": {
@@ -795,6 +1048,10 @@
               "not_found",
               "edit_conflict",
               "last_owner",
+              "already_member",
+              "wrong_account",
+              "invitation_ended",
+              "too_many_invitations",
               "validation_error",
               "http_error",
               "internal_error"
@@ -820,7 +1077,134 @@
           "details"
         ],
         "title": "ErrorResponse",
-        "description": "The web app chooses its text by `code`. `message` is English text for developers.\n\n- `not_signed_in`: the request needs a session, and there is none or it has ended.\n- `wrong_credentials`: the address or the password is wrong. It is not said which.\n- `too_many_attempts`: refused for now. The header `Retry-After` says for how many seconds.\n- `too_many_codes`: too many wrong codes were entered for this address, so none works for now.\n  `Retry-After` as above.\n- `wrong_code`: the code from the email is wrong and can be entered again.\n- `code_expired`: no code works any more: it is too old, was used, or was entered wrongly too\n  often. A new one can be requested.\n- `forbidden`: the record is visible, but this person may not change it.\n- `not_found`: the record does not exist, or this person may not see it.\n- `edit_conflict`: someone else changed the record after it was loaded.\n- `last_owner`: the workspace would be left without an owner. Someone else has to become one\n  first.\n- `validation_error`: `details` lists what is wrong in the request."
+        "description": "The web app chooses its text by `code`. `message` is English text for developers.\n\n- `not_signed_in`: the request needs a session, and there is none or it has ended.\n- `wrong_credentials`: the address or the password is wrong. It is not said which.\n- `too_many_attempts`: refused for now. The header `Retry-After` says for how many seconds.\n- `too_many_codes`: too many wrong codes were entered for this address, so none works for now.\n  `Retry-After` as above.\n- `wrong_code`: the code from the email is wrong and can be entered again.\n- `code_expired`: no code works any more: it is too old, was used, or was entered wrongly too\n  often. A new one can be requested.\n- `forbidden`: the record is visible, but this person may not change it.\n- `not_found`: the record does not exist, or this person may not see it.\n- `edit_conflict`: someone else changed the record after it was loaded.\n- `last_owner`: the workspace would be left without an owner. Someone else has to become one\n  first.\n- `already_member`: the invited address belongs to a member of the workspace.\n- `wrong_account`: the invitation is for another address than the one of this account.\n- `invitation_ended`: it was answered, revoked, replaced by a newer one, or has expired.\n- `too_many_invitations`: this person has invited too many people for now. `Retry-After` as\n  above.\n- `validation_error`: `details` lists what is wrong in the request."
+      },
+      "InvitationAnswer": {
+        "properties": {
+          "answer": {
+            "$ref": "#/components/schemas/Answer"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "answer"
+        ],
+        "title": "InvitationAnswer"
+      },
+      "InvitationAnswered": {
+        "properties": {
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspace Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "workspace_id"
+        ],
+        "title": "InvitationAnswered",
+        "description": "`workspace_id` is the workspace that is open now, or null after declining."
+      },
+      "InvitationDetails": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "workspace_name": {
+            "type": "string",
+            "title": "Workspace Name"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "invited_by_name": {
+            "type": "string",
+            "title": "Invited By Name"
+          },
+          "invited_by_email": {
+            "type": "string",
+            "title": "Invited By Email"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "workspace_name",
+          "role",
+          "invited_by_name",
+          "invited_by_email",
+          "expires_at"
+        ],
+        "title": "InvitationDetails",
+        "description": "`email` is the invited address: only an account with it can answer."
+      },
+      "InvitationView": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "expired",
+              "accepted",
+              "declined",
+              "revoked",
+              "replaced"
+            ],
+            "title": "State"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InvitationDetails"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "details"
+        ],
+        "title": "InvitationView",
+        "description": "What the link in the email shows. `details` is null unless the state is `open`.\n\n`replaced` means that a newer invitation was sent to the same address."
+      },
+      "NewInvitation": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "pattern": "^[A-Za-z0-9!#$%&'*+/=^_`{|}~-]+(\\.[A-Za-z0-9!#$%&'*+/=^_`{|}~-]+)*@[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$",
+            "title": "Email"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "email",
+          "role"
+        ],
+        "title": "NewInvitation"
       },
       "NewPassword": {
         "properties": {
@@ -846,6 +1230,65 @@
         ],
         "title": "NewPassword",
         "description": "The rules for the password are the ones of `SignUpRequest`."
+      },
+      "OpenInvitation": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "invited_by_name": {
+            "type": "string",
+            "title": "Invited By Name"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "has_expired": {
+            "type": "boolean",
+            "title": "Has Expired"
+          },
+          "email_sent_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Sent At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "role",
+          "invited_by_name",
+          "created_at",
+          "expires_at",
+          "has_expired",
+          "email_sent_at"
+        ],
+        "title": "OpenInvitation",
+        "description": "`email_sent_at` is null until the mail server has taken the email.\n\nOne that has expired stays in the list for 30 days, or until it is revoked or replaced."
       },
       "PasswordResetRequest": {
         "properties": {

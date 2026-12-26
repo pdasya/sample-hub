@@ -161,7 +161,9 @@ def run_jobs(session: AsyncSession, outbox: Outbox) -> RunJobs:
             expire_on_commit=False,
             join_transaction_mode="create_savepoint",
         )
-        resources = WorkerResources(sessions=sessions, mailer=cast(Mailer, outbox))
+        resources = WorkerResources(
+            sessions=sessions, mailer=cast(Mailer, outbox), web_url="https://hub.example.com"
+        )
         jobs = await session.execute(
             text("DELETE FROM procrastinate_jobs WHERE status = 'todo' RETURNING *")
         )

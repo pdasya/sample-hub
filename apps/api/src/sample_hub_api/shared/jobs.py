@@ -63,6 +63,8 @@ class WorkerResources:
 
     sessions: async_sessionmaker[AsyncSession]
     mailer: Mailer
+    # Without a slash at the end.
+    web_url: str
 
     def as_context(self) -> dict[str, Any]:
         return {"resources": self}

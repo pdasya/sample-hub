@@ -76,6 +76,8 @@ erDiagram
     accounts ||--o| workspaces : "has as personal"
     accounts ||--o{ workspace_members : "belongs through"
     workspaces ||--o{ workspace_members : "is shared with"
+    workspaces ||--o{ invitations : "is offered through"
+    accounts ||--o{ invitations : "sent"
 ```
 
 The rules behind it are in ["Workspaces"](architecture.md#workspaces).
@@ -95,6 +97,17 @@ One row is one person in one shared workspace. Removing the person deletes the r
 - `role` is `owner`, `editor` or `viewer`. What each may do is in ["Workspaces"](architecture.md#workspaces). The database does not check that an owner remains; the API does.
 - `version` goes up with every change. A change names the version it was made for, and is refused if there is a newer one.
 - A personal workspace has no rows here, not even for its owner. A row for one would open it to nobody.
+
+### `invitations`
+
+One row is one email address that was invited into a shared workspace. Rows stay after the invitation has ended, so that its link can say what happened. The rules are in ["Invitations"](architecture.md#invitations). The API can change only `outcome` and `email_sent_at`, and cannot delete a row. A workspace or an account with invitations cannot be deleted.
+
+- `email` is kept as typed. It can belong to someone without an account.
+- `role` is the one that the person gets by accepting.
+- `invited_by_id` is the owner who sent it.
+- `expires_at` is the moment from which it cannot be accepted any more.
+- `email_sent_at` is empty until the mail server has taken the email.
+- `outcome` is `accepted`, `declined`, `revoked` or `replaced`. Empty means that nothing of this has happened, also after `expires_at`. At most one row for each address in a workspace has it empty.
 
 ## Stored jobs
 
@@ -117,7 +130,8 @@ The rules behind it are in ["Event log"](architecture.md#event-log). So far ther
 - `account_password.changed`, when a forgotten password was replaced
 - `workspace.created`, for a shared workspace with its owner as the first member. The migration also wrote one, for the personal workspaces of accounts that were older than workspaces
 - `workspace.renamed`
-- `workspace_member.role_changed` and `workspace_member.removed`, both with the workspace, the account and the role
+- `invitation.created`, `invitation.accepted`, `invitation.declined` and `invitation.revoked`. The first one also names the invitation that was replaced, and the second one the new member. They leave out the address, because an event cannot be deleted
+- `workspace_member.role_changed` and `workspace_member.removed`, both with the workspace, the account and the role, and with the invitations that were revoked for it
 
 ### `events`
 

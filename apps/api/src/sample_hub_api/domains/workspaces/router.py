@@ -87,7 +87,8 @@ async def change_member_role(
     session: DatabaseSession,
 ) -> None:
     """Only for owners. 409 with `last_owner` if nobody else is an owner, and with `edit_conflict`
-    if the role was changed after the list was loaded.
+    if the role was changed after the list was loaded. The open invitations of someone who is no
+    owner any more are revoked.
     """
     with _refusals():
         await service.change_role(
@@ -99,7 +100,8 @@ async def change_member_role(
 async def remove_workspace_member(
     account_id: UUID, access: ManagedWorkspace, actor: SignedInAccount, session: DatabaseSession
 ) -> None:
-    """Closes the workspace to this person at once. Their account and what they added stay.
+    """Closes the workspace to this person at once. Their account and what they added stay, but
+    their open invitations are revoked.
 
     Only for owners. 409 with `last_owner` if nobody else is an owner.
     """

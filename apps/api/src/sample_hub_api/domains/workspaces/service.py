@@ -6,7 +6,9 @@ from uuid import UUID
 from sqlalchemy import Row, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from sample_hub_api.shared.access.invitations import revoke_invitations_of
 from sample_hub_api.shared.access.roles import Action, Role, may
+from sample_hub_api.shared.access.workspaces import lock_members
 from sample_hub_api.shared.db.accounts import Account
 from sample_hub_api.shared.db.workspaces import Workspace, WorkspaceMember
 from sample_hub_api.shared.events import Change, record_event
@@ -112,11 +114,19 @@ async def change_role(
     who = {"workspace_id": workspace_id, "account_id": account_id}
     old = {**who, "role": member.role}
     member.role = role
+    revoked = (
+        []
+        if may(role, Action.MANAGE)
+        else await revoke_invitations_of(session, workspace_id, account_id)
+    )
     record_event(
         session,
         actor_id=actor_id,
         action="workspace_member.role_changed",
-        changes=[Change(kind="workspace_member", id=member.id, old=old, new={**who, "role": role})],
+        changes=[
+            Change(kind="workspace_member", id=member.id, old=old, new={**who, "role": role}),
+            *revoked,
+        ],
     )
     await session.commit()
 
@@ -131,7 +141,10 @@ async def remove_member(
         session,
         actor_id=actor_id,
         action="workspace_member.removed",
-        changes=[Change(kind="workspace_member", id=member.id, old=old, new=None)],
+        changes=[
+            Change(kind="workspace_member", id=member.id, old=old, new=None),
+            *await revoke_invitations_of(session, workspace_id, account_id),
+        ],
     )
     await session.commit()
 
@@ -149,13 +162,7 @@ async def _lock_member(
     Locks all members, so that two owners who remove each other at the same time wait for one
     another, and the second one is checked against what the first one left.
     """
-    query = (
-        select(WorkspaceMember)
-        .where(WorkspaceMember.workspace_id == workspace_id)
-        .order_by(WorkspaceMember.id)
-        .with_for_update()
-    )
-    members = {member.account_id: member for member in await session.scalars(query)}
+    members = await lock_members(session, workspace_id)
     member = members.get(account_id)
     if member is None:
         raise MemberNotFoundError
