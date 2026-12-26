@@ -5,7 +5,7 @@ from decimal import Decimal
 from typing import Any, get_args
 
 from fastapi import FastAPI
-from pydantic import BaseModel
+from pydantic import BaseModel, computed_field
 
 from sample_hub_api.app.main import create_app
 from sample_hub_api.shared.schemas import ResponseModel
@@ -27,6 +27,19 @@ class InventedNumbers(ResponseModel):
     entered: Decimal
     spread: list[float] | None
     version: int
+
+
+class InventedTwoNumbers(ResponseModel):
+    value: float
+    value_si: float
+    unit: str
+    mass: Decimal
+    mass_unit: str
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def ratio(self) -> float:
+        return self.value / self.value_si
 
 
 class InventedRequest(BaseModel):
@@ -90,14 +103,21 @@ def response_models(model: type[ResponseModel] = ResponseModel) -> Iterator[type
 
 def numbers_without_a_unit(models: Iterable[type[ResponseModel]]) -> set[str]:
     # Not from the description: a Decimal is an ordinary string there.
-    return {
-        f"{model.__name__}.{name}"
-        for model in models
-        for name, field in model.model_fields.items()
-        if _holds_a_number(field.annotation)
-        and "unit" not in model.model_fields
-        and not name.endswith(UNIT_SUFFIXES)
-    }
+    missing = set[str]()
+    for model in models:
+        types = {name: field.annotation for name, field in model.model_fields.items()}
+        types |= {name: field.return_type for name, field in model.model_computed_fields.items()}
+        without = {
+            name
+            for name, type_ in types.items()
+            if _holds_a_number(type_)
+            and not name.endswith(UNIT_SUFFIXES)
+            and f"{name}_unit" not in types
+        }
+        # A field `unit` can mean only one of them.
+        if "unit" not in types or len(without) > 1:
+            missing |= {f"{model.__name__}.{name}" for name in without}
+    return missing
 
 
 def test_every_response_field_is_required(app: FastAPI) -> None:
@@ -109,15 +129,18 @@ def test_every_number_in_a_response_has_its_unit() -> None:
 
     assert ours
     assert numbers_without_a_unit(ours) == set(), (
-        "Add a field `unit` next to the number, or name the unit in the field."
+        "Name the unit in the field, or add a field `unit`, or `<name>_unit` if there are several."
     )
 
 
 def test_finds_a_number_without_a_unit() -> None:
-    assert numbers_without_a_unit([InventedNumbers, InventedQuantity]) == {
+    assert numbers_without_a_unit([InventedNumbers, InventedQuantity, InventedTwoNumbers]) == {
         "InventedNumbers.value",
         "InventedNumbers.entered",
         "InventedNumbers.spread",
+        "InventedTwoNumbers.value",
+        "InventedTwoNumbers.value_si",
+        "InventedTwoNumbers.ratio",
     }
 
 

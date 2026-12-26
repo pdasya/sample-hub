@@ -188,6 +188,8 @@ async def test_value_in_si_follows_the_value(session: AsyncSession, series: Seri
     await session.refresh(value)
     assert value.value_si == 273.15
 
+    # A temporary table of the same name does not replace the real units.
+    await session.execute(text("CREATE TEMP TABLE units (id uuid, si_factor int, si_offset int)"))
     sample = await make_sample(session, series)
     invented = SampleParameterValue(
         sample_id=sample.id, parameter_id=parameter.id, series_id=series.id, value=Decimal(1)

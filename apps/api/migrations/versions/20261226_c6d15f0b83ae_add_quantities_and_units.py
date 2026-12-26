@@ -224,7 +224,8 @@ def _replace_unit_of_parameters() -> None:
         """
         UPDATE series_parameters SET unit_id = units.id
         FROM units
-        WHERE units.symbol = coalesce(series_parameters.unit, '1')
+        WHERE units.symbol =
+                replace(normalize(coalesce(series_parameters.unit, '1'), NFC), U&'\\03BC', 'µ')
             AND (SELECT count(*) FROM units AS same WHERE same.symbol = units.symbol) = 1
         """
     )
@@ -254,10 +255,12 @@ def _replace_unit_of_parameters() -> None:
 
 def _add_value_si() -> None:
     op.add_column("sample_parameter_values", sa.Column("value_si", sa.Double(), nullable=True))
-    # Runs on every change of a row, so that the two values cannot differ, whoever writes them.
+    # Runs on every change of a row, so that the two values cannot differ, whoever writes them. The
+    # search path is fixed because pg_dump empties it, and a temporary table must not replace units.
     op.execute(
         """
-        CREATE FUNCTION set_value_si() RETURNS trigger LANGUAGE plpgsql AS $$
+        CREATE FUNCTION set_value_si() RETURNS trigger LANGUAGE plpgsql
+        SET search_path = public, pg_temp AS $$
         BEGIN
             SELECT NEW.value * units.si_factor + units.si_offset INTO NEW.value_si
             FROM series_parameters JOIN units ON units.id = series_parameters.unit_id
@@ -275,6 +278,18 @@ def _add_value_si() -> None:
 
 
 def downgrade() -> None:
+    op.execute(
+        """
+        DO $$ BEGIN
+            IF EXISTS (
+                SELECT FROM series_parameters JOIN units ON units.id = unit_id
+                WHERE (SELECT count(*) FROM units AS same WHERE same.symbol = units.symbol) > 1
+            ) THEN
+                RAISE EXCEPTION 'The symbol alone would not say which quantity a parameter has';
+            END IF;
+        END $$
+        """
+    )
     op.execute("DROP TRIGGER set_value_si ON sample_parameter_values")
     op.execute("DROP FUNCTION set_value_si()")
     op.drop_column("sample_parameter_values", "value_si")

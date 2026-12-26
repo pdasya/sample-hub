@@ -71,13 +71,18 @@ async def test_conversion_there_and_back(session: AsyncSession, quantity: str) -
         unit = await find_unit(session, quantity, symbol)
 
         assert to_si(Decimal(2), unit) == pytest.approx(expected, rel=1e-14, abs=0)
-        for value in ("2", "0.045", "-17.3", "1234.5"):
+        for value in ("2", "0.2", "0.7", "15", "0.045", "-17.3", "1234.5"):
             there = to_si(Decimal(value), unit)
-            assert from_si(there, unit) == pytest.approx(float(value), rel=1e-12, abs=0)
+            # Exactly, because rounding noise would be shown.
+            assert from_si(there, unit) == float(value)
 
 
-async def test_shown_value_has_no_rounding_noise(session: AsyncSession) -> None:
-    assert from_si(873.15, await find_unit(session, "temperature", "°C")) == 600
+@pytest.mark.parametrize("value", ["1e400", "1e-400", "NaN", "Infinity"])
+async def test_value_beyond_double_precision_is_refused(session: AsyncSession, value: str) -> None:
+    unit = await find_unit(session, "mass", "kg")
+
+    with pytest.raises(ValueError, match="double precision"):
+        to_si(Decimal(value), unit)
 
 
 @pytest.mark.parametrize("quantity", TWO_IN_SI)

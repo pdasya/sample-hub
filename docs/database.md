@@ -162,7 +162,7 @@ One row is one unit of one quantity. The same symbol can belong to several quant
 - `si_factor` and `si_offset` convert to SI: value in SI = value × `si_factor` + `si_offset`. Only °C has an offset, 273.15. Each quantity has one unit with the factor 1 and no offset, which is the SI unit.
 - `is_default` marks the unit that screens show unless a person chose another. Each quantity has one; the database refuses a second, and a test checks that none is missing.
 
-A migration that corrects a factor or an offset must also calculate `value_si` of the parameter values again, with `UPDATE sample_parameter_values SET value = value`.
+A migration that corrects a factor, an offset or the unit of a parameter must also calculate `value_si` of the parameter values again, with `UPDATE sample_parameter_values SET value = value`.
 
 ## Series and samples
 

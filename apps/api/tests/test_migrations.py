@@ -102,7 +102,7 @@ def test_units_typed_as_text_become_units_of_a_quantity_and_back() -> None:
     with new_database() as url:
         command.upgrade(alembic_config(url), "22a9b30c46a7")
         with psycopg.connect(_dsn(url)) as connection:
-            _add_parameters(connection, [None, "°C"])
+            _add_parameters(connection, [None, "°C", "\u03bcV/K"])
 
         command.upgrade(alembic_config(url), "c6d15f0b83ae")
 
@@ -115,13 +115,32 @@ def test_units_typed_as_text_become_units_of_a_quantity_and_back() -> None:
                 " JOIN quantities ON quantities.id = quantity_id"
                 " ORDER BY series_parameters.name"
             ).fetchall()
-        assert values == [("number", "1", 600, 600.0), ("temperature", "°C", 600, 873.15)]
+        assert values == [
+            ("number", "1", 600, 600.0),
+            ("temperature", "°C", 600, 873.15),
+            ("seebeck_coefficient", "\u00b5V/K", 600, 6e-4),
+        ]
 
         command.downgrade(alembic_config(url), "22a9b30c46a7")
 
         with psycopg.connect(_dsn(url)) as connection:
             units = connection.execute("SELECT unit FROM series_parameters ORDER BY name")
-            assert units.fetchall() == [(None,), ("°C",)]
+            assert units.fetchall() == [(None,), ("°C",), ("\u00b5V/K",)]
+
+
+def test_downgrade_does_not_lose_the_quantity_of_a_parameter() -> None:
+    with new_database() as url:
+        command.upgrade(alembic_config(url), "22a9b30c46a7")
+        with psycopg.connect(_dsn(url)) as connection:
+            _add_parameters(connection, ["Å"])
+        command.upgrade(alembic_config(url), "c6d15f0b83ae")
+        with psycopg.connect(_dsn(url)) as connection:
+            connection.execute(
+                "UPDATE series_parameters SET unit_id = units.id FROM units WHERE symbol = 'nm'"
+            )
+
+        with pytest.raises(DBAPIError, match="which quantity"):
+            command.downgrade(alembic_config(url), "22a9b30c46a7")
 
 
 # nm belongs to two quantities.
