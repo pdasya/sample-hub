@@ -131,7 +131,8 @@ async def test_job_of_a_change_that_was_not_saved_does_not_exist(committed: Asyn
         (ConnectionRefusedError(f"invented text with {EMAIL}"), "todo"),
         (smtplib.SMTPRecipientsRefused({EMAIL: (451, b"Try later")}), "todo"),
         (smtplib.SMTPRecipientsRefused({EMAIL: (554, b"Relay access denied")}), "todo"),
-        (smtplib.SMTPRecipientsRefused({EMAIL: (550, b"No such mailbox")}), "failed"),
+        (smtplib.SMTPRecipientsRefused({EMAIL: (550, b"5.7.1 Relay denied")}), "todo"),
+        (smtplib.SMTPRecipientsRefused({EMAIL: (550, b"5.1.1 No such mailbox")}), "failed"),
     ],
 )
 async def test_failed_email_is_sent_again_unless_the_address_is_refused_for_good(
