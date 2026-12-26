@@ -2,6 +2,7 @@
 
 Mail programs ignore most of modern CSS, so the HTML uses tables and styles on each element. It
 loads nothing from outside: many programs block that, and it would tell when an email was opened.
+Outlook for Windows ignores a maximum width and needs the comments with `mso`.
 """
 
 from dataclasses import dataclass
@@ -31,10 +32,11 @@ class Code:
     def as_html(self) -> str:
         return (
             f'<p style="margin:0 0 8px">{escape(self.label)}:</p>'
-            f'<p style="margin:0 0 16px;padding:14px 0 14px 8px;border:1px solid {_BORDER};'
-            f"border-radius:8px;background:{_BACKGROUND};text-align:center;"
-            'font:600 30px/36px Menlo,Consolas,monospace;letter-spacing:8px">'
-            f"{escape(self.value)}</p>"
+            '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
+            f'style="margin:0 0 16px"><tr><td align="center" bgcolor="{_BACKGROUND}" '
+            f'style="padding:14px 0 14px 8px;border:1px solid {_BORDER};border-radius:8px;{_FONT};'
+            "font-size:30px;line-height:36px;font-weight:600;font-variant-numeric:tabular-nums;"
+            f'letter-spacing:8px;color:{_TEXT}">{escape(self.value)}</td></tr></table>'
         )
 
 
@@ -52,10 +54,11 @@ class Button:
         url = escape(self.url)
         return (
             '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 12px">'
-            f'<tr><td bgcolor="{_TEXT}" style="border-radius:8px">'
+            f'<tr><td bgcolor="{_TEXT}" '
+            f'style="border-radius:8px;{_FONT};mso-padding-alt:11px 20px">'
             f'<a href="{url}" style="display:inline-block;padding:11px 20px;color:#ffffff;'
             f'font-weight:600;text-decoration:none">{escape(self.label)}</a></td></tr></table>'
-            f'<p style="margin:0 0 16px;font-size:13px;color:{_QUIET_TEXT}">Or open this address: '
+            f'<p style="margin:0 0 16px;color:{_QUIET_TEXT}">Or open this address: '
             f'<a href="{url}" style="color:{_QUIET_TEXT};word-break:break-all">{url}</a></p>'
         )
 
@@ -92,9 +95,11 @@ class Email:
 <body style="margin:0;background:{_BACKGROUND}">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="{_BACKGROUND}">
 <tr><td align="center" style="padding:24px 12px">
+<!--[if mso]><table role="presentation" width="480"><tr><td><![endif]-->
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" \
 style="max-width:480px;border:1px solid {_BORDER};border-radius:12px;text-align:left">
-<tr><td style="padding:24px 24px 8px;{_FONT};font-size:15px;line-height:22px;color:{_TEXT}">
+<tr><td style="padding:24px 24px 8px;{_FONT};font-size:15px;line-height:22px;color:{_TEXT};\
+word-break:break-word">
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px"><tr>
 <td><img src="cid:{LOGO_ID}" width="32" height="32" alt="" style="display:block"></td>
 <td style="padding-left:10px;{_FONT};font-size:16px;font-weight:600;color:{_TEXT}">Sample Hub</td>
@@ -104,6 +109,7 @@ style="max-width:480px;border:1px solid {_BORDER};border-radius:12px;text-align:
 {body}
 </td></tr>
 </table>
+<!--[if mso]></td></tr></table><![endif]-->
 </td></tr>
 </table>
 </body>

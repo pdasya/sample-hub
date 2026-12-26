@@ -125,6 +125,7 @@ class Mailer:
         message.add_alternative(email.as_html(), subtype="html")
         _, html = message.iter_parts()
         html.add_related(_LOGO, "image", "png", cid=f"<{LOGO_ID}>")
+        html.set_param("type", "text/html")  # Required by RFC 2387.
         with self._connect() as server:
             if self._username is not None and self._password is not None:
                 server.login(self._username, self._password)

@@ -41,5 +41,5 @@ def test_chosen_text_cannot_add_markup() -> None:
 
     page = email.as_html()
 
-    assert chosen not in page
     assert "<b>" not in page
+    assert page.count('href="&lt;b&gt;&quot;&amp;&#x27;"') == 2
