@@ -63,7 +63,7 @@ class Argon2idHash(TypeDecorator[str]):
 
 
 class AccountPassword(TimestampMixin, Base):
-    """The password of an account. An account that signs in another way has none."""
+    """The password of an account. An account that was created with another service has none."""
 
     __tablename__ = "account_passwords"
     __table_args__ = (

@@ -5,7 +5,7 @@ from uuid import UUID
 
 import pytest
 from pydantic import SecretStr
-from sqlalchemy import URL, delete, func, select, update
+from sqlalchemy import URL, Select, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -246,3 +246,52 @@ async def test_google_that_a_new_password_disconnects_meanwhile_does_not_sign_in
     assert not done
     assert result == external_service.AddressTaken(email=EMAIL, has_password=True)
     assert number_of_sessions == 0
+
+
+async def test_google_that_moves_to_another_account_meanwhile_waits_for_the_lock_of_that_one(
+    database_url: URL,
+) -> None:
+    engine = create_async_engine(database_url, poolclass=NullPool, hide_parameters=True)
+
+    async def sign_in_elsewhere() -> object:
+        async with AsyncSession(engine, expire_on_commit=False) as session:
+            return await sign_in_with_google(session)
+
+    def lock_password(account: Account) -> Select[UUID]:
+        return (
+            select(AccountPassword.id)
+            .where(AccountPassword.account_id == account.id)
+            .with_for_update()
+        )
+
+    try:
+        async with (
+            AsyncSession(engine, expire_on_commit=False) as session,
+            AsyncSession(engine, expire_on_commit=False) as other_session,
+        ):
+            account = await make_account_with_password(session, email=EMAIL)
+            other = await make_account_with_password(session, email="other@example.com")
+            await make_external_account(session, account, subject=SUBJECT)
+            await session.commit()
+
+            await other_session.execute(lock_password(other))
+            await session.execute(lock_password(account))
+            await session.execute(delete(ExternalAccount))
+            await make_external_account(session, other, subject=SUBJECT)
+            signing_in = asyncio.create_task(sign_in_elsewhere())
+            done_before_first, _ = await asyncio.wait({signing_in}, timeout=1)
+            await session.commit()
+            done_before_other, _ = await asyncio.wait({signing_in}, timeout=1)
+            await other_session.commit()
+            await signing_in
+            signed_in = (await session.scalars(select(AccountSession.account_id))).all()
+    finally:
+        async with AsyncSession(engine) as session:
+            for table in (ExternalSignIn, Account):
+                await session.execute(delete(table))
+            await session.commit()
+        await engine.dispose()
+
+    assert not done_before_first
+    assert not done_before_other
+    assert signed_in == [other.id]

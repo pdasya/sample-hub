@@ -39,10 +39,10 @@ async def start_password_reset(
     """Sends an email with a code of 6 digits, if the address has an account.
 
     An account without a password gets an email that says how it signs in. The answer is the same
-    if there is no account; then no email is sent. A new code is one more request
-    here. After 5 emails to one address within an hour, the ones of signing up included: 429 with
-    `too_many_attempts`. After 10 wrong codes for one address within a day no code works for it, so
-    none is sent: 429 with `too_many_codes`, also without an account.
+    if there is no account; then no email is sent. A new code is one more request here. After 5
+    emails to one address within an hour, the ones of signing up and of signing in with another
+    service included: 429 with `too_many_attempts`. After 10 wrong codes for one address within a
+    day no code works for it, so none is sent: 429 with `too_many_codes`, also without an account.
     """
     try:
         reset_id, email = await service.start_password_reset(session, request.email)

@@ -25,7 +25,7 @@ One row is one person. It is created when the address is confirmed: by the code 
 
 ### `account_passwords`
 
-The password of an account, at most one. An account that signs in another way has no row here. Deleted together with the account.
+The password of an account, at most one. An account that was created with Google has no row here. Deleted together with the account.
 
 - `password_hash` is an Argon2id hash. A text that does not start with `$argon2id$` is refused.
 
@@ -79,7 +79,7 @@ One row is one request for a new password whose code has not been entered yet. T
 
 ### `email_attempts`
 
-One row counts the emails that were requested for one mailbox, whether it has an account or not. It has the same columns as `sign_in_attempts`, and is deleted when someone signs up or asks for a new password after `resets_at`.
+One row counts the emails that were requested for one mailbox, whether it has an account or not. It has the same columns as `sign_in_attempts`, and is deleted when someone asks for a code by email, for signing up, a new password or a sign-in with Google, after `resets_at`.
 
 - `email_hash` is the SHA-256 hash of the address in lower case, without dots and without a part after `+` in front of the `@`. Many providers deliver such spellings to one mailbox.
 

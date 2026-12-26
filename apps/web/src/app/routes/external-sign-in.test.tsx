@@ -295,6 +295,38 @@ test("an address with an account asks for its password and then links it", async
   ]);
 });
 
+test("a link that is blocked for a while says so and keeps the form", async () => {
+  server.answers.set(`${API}/answer`, () => Response.json(LINK));
+  server.answers.set(`${API}/link`, () =>
+    refusal(429, ApiErrorCode.TooManyAttempts),
+  );
+  await show(ANSWER_PATH);
+
+  await fill(link.password, "an invented phrase");
+  await click(link.submit("Google"));
+
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    failed.tooManyAttempts.title,
+  );
+  expect(screen.getByLabelText(link.password)).toBeTruthy();
+});
+
+test("a link that was finished in another tab replaces the form", async () => {
+  server.answers.set(`${API}/answer`, () => Response.json(LINK));
+  server.answers.set(`${API}/link`, () =>
+    refusal(410, ApiErrorCode.ExternalSignInEnded),
+  );
+  await show(ANSWER_PATH);
+
+  await fill(link.password, "an invented phrase");
+  await click(link.submit("Google"));
+
+  expect(await screen.findByText(failed.ended.title)).toBeTruthy();
+  expect(screen.queryByLabelText(link.password)).toBeNull();
+  await click(failed.ended.action);
+  await expectPath(PATHS.signIn);
+});
+
 test("an account without a password is not asked for one", async () => {
   server.answers.set(`${API}/answer`, () =>
     Response.json({ ...LINK, has_password: false }),
