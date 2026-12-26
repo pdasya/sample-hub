@@ -120,12 +120,12 @@ Google is the only one, with OpenID Connect. ORCID is not offered, because it do
 ### Series
 
 - **Owners and Editors of the workspace create and change series.** Whoever creates one is its owner. Who may see and change which series comes with [#43](https://github.com/pdasya/sample-hub/issues/43). `can_edit` in the answer of the API tells the web app whether to show the buttons.
-- **A series has any number of equal parameters,** and the API has no field for a main one.
+- **A series has up to 50 equal parameters, also none,** and the API has no field for a main one.
 - **One version for the whole series.** Two people who change it at the same time, also two different parameters, do not overwrite each other: the second one gets 409 with `edit_conflict`.
 - **The unit of a parameter never changes,** because that would change what every value means. A parameter with a wrong unit is removed and added again.
-- **Removing a parameter also removes its values, but only if the request says so.** Otherwise the answer is 409 with `parameter_has_values`. The event keeps the values, and the history of each sample shows it.
-- **A formula is kept as typed, and refused if it cannot be read** (`shared/formula.py`). The answer has a code for the reason and the place in the text. It is read by our own code, because it can have variables, as in `Bi2-xSbxTe3`. These are x, y, z and Greek letters. Any other needs an underscore, as in `Sb_a`, so that a mistyped element is not taken for a variable.
-- **What a formula cannot say:** additions in percent, such as `Bi2Te3 + 1 wt% Cu`, a sum of compounds, such as `(1-x)PbTe-xSrTe`, and charges. Such a series has no formula, and its name can say it. Nobody checks that a variable is also a parameter: an unknown deviation such as δ is none, and a parameter can have a longer name.
+- **Removing a parameter also removes its values, but only as many as the person agreed to.** The request names their number. If it is another one by now, the answer is 409 with `parameter_has_values`, and nothing is removed. A value that was only changed meanwhile is not noticed. The event keeps the values, and the history of each sample shows it.
+- **A formula is kept as typed, and refused if it cannot be read** (`shared/formula.py`). The answer has a code for the reason and the place in the text. It is read by our own code, because it can have variables, as in `Bi2-xSbxTe3`. These are x, y, z and Greek letters. Any other needs an underscore before the amount, as in `Bi_{2-a}Sb_aTe3`, so that a mistyped element is not taken for a variable.
+- **What a formula cannot say:** additions in percent, such as `Bi2Te3 + 1 wt% Cu`, a sum of compounds, such as `(1-x)PbTe-xSrTe`, doping as in `SnSe:Na`, a hydrate with a dot, and charges. With a point instead of the dot, `CuSO4.5H2O` is read as 4.5 oxygen atoms. A site shared without amounts, such as `(Bi,Sb)2Te3`, is accepted. Such a series has no formula, and its name can say it. Nobody checks that a variable is also a parameter: an unknown deviation such as δ is none, and a parameter can have a longer name.
 
 ### Invitations
 

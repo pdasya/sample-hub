@@ -100,7 +100,7 @@ async def test_removing_a_parameter_waits_for_a_value_that_is_being_added(
                 series.id,
                 parameter.id,
                 version=1,
-                with_values=False,
+                value_count=0,
             )
 
     async with AsyncSession(engine, expire_on_commit=False) as adding:

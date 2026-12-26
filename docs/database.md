@@ -168,7 +168,7 @@ One row is one series of samples in one workspace. A workspace or an account wit
 
 ### `series_parameters`
 
-One row is one quantity that varies in a series, such as a composition or an annealing temperature. A series can have any number of them, also none. All are equal, so nothing marks a main one. Sorting by `id` gives the order in which they were added. Deleted together with the series. A parameter that has values cannot be deleted before them. The API removes them together if the request says so, and the event keeps the values.
+One row is one quantity that varies in a series, such as a composition or an annealing temperature. A series can have any number of them, also none. All are equal, so nothing marks a main one. Sorting by `id` gives the order in which they were added. Deleted together with the series. A parameter that has values cannot be deleted before them. The API removes them together if the request names their number, and the event keeps the values.
 
 - `name` is unique within the series. Upper and lower case differ.
 - `unit` is the unit in which the values were entered, as text. Empty means a number without a unit. The API cannot change it, because that would change what every value means. Quantities and units as data come with [#37](https://github.com/pdasya/sample-hub/issues/37).
@@ -219,6 +219,8 @@ The rules behind it are in ["Event log"](architecture.md#event-log). So far ther
 - `workspace.renamed`
 - `invitation.created`, `invitation.accepted`, `invitation.declined` and `invitation.revoked`. The first one also names the invitation that was replaced, and the second one the new member. They leave out the address, because an event cannot be deleted
 - `workspace_member.role_changed` and `workspace_member.removed`, both with the workspace, the account and the role, and with the invitations that were revoked for it
+- `series.created`, with its parameters, and `series.changed`
+- `series_parameter.added`, `series_parameter.renamed` and `series_parameter.removed`. The last one also names each value that was removed with it and the samples that had them
 
 ### `events`
 

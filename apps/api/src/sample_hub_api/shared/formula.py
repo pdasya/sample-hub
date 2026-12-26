@@ -13,16 +13,25 @@ ELEMENTS = frozenset(
 )
 
 # One character for one, so that a position in the result is also one in the typed text.
-_PLAIN = str.maketrans("₀₁₂₃₄₅₆₇₈₉₊₋₍₎ₓ−–", "0123456789+-()x--")
+_PLAIN = str.maketrans("₀₁₂₃₄₅₆₇₈₉₊₋₍₎ₓ−–\u2010\u2011", "0123456789+-()x----")
 
 _CLOSING = {"(": ")", "[": "]"}
-
 _CYRILLIC = re.compile("[\u0400-\u052f]")
 _SYMBOL = re.compile("[A-Z][a-z]?")
+_NUMBER = re.compile(r"[0-9]+(?:\.[0-9]+)?")
+_GREEK = "Δα-ωϕϵ"
+# No symbol of an element that starts with another one ends in x, y or z, so Sbx is always Sb and x.
+# Any other letter needs an underscore before it, or a mistyped symbol would pass as a variable.
+_VARIABLE = re.compile(f"[xyz{_GREEK}]")
+_MARKED_VARIABLE = re.compile(f"[a-z{_GREEK}]")
+_BRACKETED_AMOUNT = re.compile(f"\\(+[0-9a-z{_GREEK}]")
+# Far above real use. Without a limit, a row of brackets would exhaust the stack of calls.
+_MAX_DEPTH = 10
 
 
 class FormulaProblem(StrEnum):
     UNKNOWN_ELEMENT = "formula_unknown_element"
+    UNKNOWN_VARIABLE = "formula_unknown_variable"
     # Cyrillic В, С, Т and х look like Latin letters, so nobody finds them without being told.
     CYRILLIC_LETTER = "formula_cyrillic_letter"
     BRACKET = "formula_bracket"
@@ -40,29 +49,11 @@ class FormulaError(ValueError):
         self.position = position
 
 
-def _amount_pattern(variable: str) -> str:
-    """A sum such as 3, 0.5, 2-x, 1-x-y, 0.2x, x/2 or 2(1-x)."""
-    number = r"[0-9]+(?:\.[0-9]+)?"
-    term = rf"(?:{number}{variable}?|{variable})(?:/{number})?"
-    terms = rf"{term}(?:[+-]{term})*"
-    item = rf"(?:(?:{number})?\({terms}\)|{term})"
-    return rf"{item}(?:[+-]{item})*"
-
-
-# No symbol of an element that starts with another one ends in x, y or z, so Sbx is always Sb and x.
-# Any other letter needs an underscore before it, or a mistyped symbol would pass as a variable.
-_AMOUNT = re.compile(_amount_pattern("[xyzα-ω]"))
-_MARKED_VARIABLE = "[a-zα-ω]"
-_MARKED_AMOUNT = re.compile(
-    rf"_(?:\{{{_amount_pattern(_MARKED_VARIABLE)}\}}|{_amount_pattern(_MARKED_VARIABLE)})"
-)
-
-
 def check_formula(formula: str) -> None:
     """Raises FormulaError if it cannot be read.
 
-    Brackets can be nested. An amount can be written as 2-x, (2-x), _2-x or _{2-x}, and with
-    subscript characters.
+    Brackets can be nested, and (Bi,Sb) means a site that several elements share. An amount can be
+    written as 2-x, (2-x), _2-x or _{2-x}, and with subscript characters.
     """
     cyrillic = _CYRILLIC.search(formula)
     if cyrillic:
@@ -71,56 +62,163 @@ def check_formula(formula: str) -> None:
             cyrillic.start(),
             f"{cyrillic[0]!r} is a Cyrillic letter",
         )
-    text = formula.translate(_PLAIN)
-    open_brackets: list[int] = []
-    position = 0
-    while position < len(text):
-        character = text[position]
-        if character in _CLOSING:
-            open_brackets.append(position)
-            position += 1
-            continue
-        if character in _CLOSING.values():
-            if not open_brackets or _CLOSING[text[open_brackets[-1]]] != character:
-                raise FormulaError(
-                    FormulaProblem.BRACKET, position, f"No open bracket for {character!r}"
-                )
-            if open_brackets.pop() == position - 1:
-                raise FormulaError(
-                    FormulaProblem.BRACKET, position, "There is nothing in the brackets"
-                )
-            position += 1
+    _Reader(formula.translate(_PLAIN)).read()
+
+
+class _Reader:
+    """Goes through the text once. Each method reads one part and moves `position` behind it."""
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+        self.position = 0
+        self.depth = 0
+        self.variable = _VARIABLE
+
+    def read(self) -> None:
+        self._read_parts()
+        if self._next() in {")", "]"}:
+            raise self._error(FormulaProblem.BRACKET, f"No open bracket for {self._next()!r}")
+        if self.position < len(self.text):
+            raise self._unexpected()
+
+    def _next(self) -> str:
+        return self.text[self.position : self.position + 1]
+
+    def _error(
+        self, problem: FormulaProblem, message: str, position: int | None = None
+    ) -> FormulaError:
+        return FormulaError(problem, self.position if position is None else position, message)
+
+    def _read_parts(self) -> None:
+        """Elements and groups, each with its amount."""
+        while True:
+            if self._next() in _CLOSING:
+                self._read_group()
+            elif self._next().isascii() and self._next().isupper():
+                self._read_element()
+            else:
+                return
+            self._read_amount()
+
+    def _open(self) -> int:
+        self.depth += 1
+        if self.depth > _MAX_DEPTH:
+            raise self._error(FormulaProblem.BRACKET, "Too many brackets inside one another")
+        self.position += 1
+        return self.position - 1
+
+    def _close(self, opened: int, closing: str, problem: FormulaProblem) -> None:
+        if not self._next():
+            raise self._error(FormulaProblem.BRACKET, "The bracket is never closed", opened)
+        if self._next() != closing:
+            if self._next() in {")", "]", "}"}:
+                raise self._error(FormulaProblem.BRACKET, f"Expected {closing!r}")
+            if problem == FormulaProblem.CHARACTER:
+                raise self._unexpected()
+            raise self._error(problem, f"{self._next()!r} does not belong into an amount")
+        self.depth -= 1
+        self.position += 1
+
+    def _read_group(self) -> None:
+        closing = _CLOSING[self._next()]
+        opened = self._open()
+        while True:
+            start = self.position
+            self._read_parts()
+            if self.position == start:
+                if self._next() == closing:
+                    raise self._error(FormulaProblem.BRACKET, "Something is missing here")
+                break
+            if self._next() != ",":
+                break
+            self.position += 1
+        self._close(opened, closing, FormulaProblem.CHARACTER)
+
+    def _read_element(self) -> None:
+        symbol = _SYMBOL.match(self.text, self.position)
+        assert symbol is not None
+        if symbol[0] in ELEMENTS:
+            self.position = symbol.end()
+        elif self._next() in ELEMENTS and _VARIABLE.match(symbol[0], 1):
+            self.position += 1
         else:
-            position += len(_read_element(text, position))
-        position = _skip_amount(text, position)
-    if open_brackets:
-        raise FormulaError(FormulaProblem.BRACKET, open_brackets[-1], "The bracket is never closed")
+            raise self._error(FormulaProblem.UNKNOWN_ELEMENT, f"There is no element {symbol[0]!r}")
 
+    def _read_amount(self) -> None:
+        """Nothing if there is none."""
+        if self._next() == "_":
+            self.variable = _MARKED_VARIABLE
+            self.position += 1
+            if self._next() == "{":
+                opened = self._open()
+                self._read_sum(before=opened)
+                self._close(opened, "}", FormulaProblem.AMOUNT)
+            else:
+                self._read_sum(before=self.position - 1)
+            self.variable = _VARIABLE
+        elif self._starts_factor():
+            self._read_sum(before=self.position)
 
-def _read_element(text: str, position: int) -> str:
-    character = text[position]
-    if character == "," and text[position - 1 : position].isdigit():
-        raise FormulaError(
-            FormulaProblem.DECIMAL_COMMA, position, "Decimals are written with a point"
+    def _starts_factor(self) -> bool:
+        return bool(
+            _NUMBER.match(self.text, self.position)
+            or self.variable.match(self.text, self.position)
+            or _BRACKETED_AMOUNT.match(self.text, self.position)
         )
-    if character in "+-_./" and position > 0:
-        raise FormulaError(
-            FormulaProblem.AMOUNT, position, f"No number or variable after {character!r}"
-        )
-    symbol = _SYMBOL.match(text, position)
-    if symbol is None:
-        raise FormulaError(
-            FormulaProblem.CHARACTER, position, f"An element cannot start with {character!r}"
-        )
-    if symbol[0] in ELEMENTS:
-        return symbol[0]
-    if character in ELEMENTS and symbol[0][1:] in {"x", "y", "z"}:
-        return character
-    raise FormulaError(
-        FormulaProblem.UNKNOWN_ELEMENT, position, f"There is no element {symbol[0]!r}"
-    )
 
+    def _read_sum(self, before: int) -> None:
+        """Such as 2-x. `before` is the character that needs an amount after it."""
+        while True:
+            self._read_product(before)
+            if self._next() not in {"+", "-", "±"}:
+                return
+            before = self.position
+            self.position += 1
 
-def _skip_amount(text: str, position: int) -> int:
-    amount = _AMOUNT.match(text, position) or _MARKED_AMOUNT.match(text, position)
-    return amount.end() if amount else position
+    def _read_product(self, before: int) -> None:
+        """Such as 3, 0.2x, 2(1-x), x(1-y) or (1-x)/2."""
+        if not self._starts_factor():
+            if self._next().isascii() and self._next().islower():
+                raise self._error(
+                    FormulaProblem.UNKNOWN_VARIABLE,
+                    f"The variable {self._next()!r} needs an underscore before the amount",
+                )
+            raise self._error(
+                FormulaProblem.AMOUNT,
+                f"No number or variable after {self.text[before]!r}",
+                before,
+            )
+        self._read_number()
+        while True:
+            if self._next() == "/":
+                self.position += 1
+                if not self._read_number():
+                    raise self._error(
+                        FormulaProblem.AMOUNT, "No number after '/'", self.position - 1
+                    )
+            elif self.variable.match(self.text, self.position):
+                self.position += 1
+            elif _BRACKETED_AMOUNT.match(self.text, self.position):
+                opened = self._open()
+                self._read_sum(before=opened)
+                self._close(opened, ")", FormulaProblem.AMOUNT)
+            else:
+                return
+
+    def _read_number(self) -> bool:
+        number = _NUMBER.match(self.text, self.position)
+        if number is None:
+            return False
+        self.position = number.end()
+        after = self.text[self.position + 1 : self.position + 2]
+        if self._next() == "," and after.isdigit():
+            raise self._error(FormulaProblem.DECIMAL_COMMA, "Decimals are written with a point")
+        return True
+
+    def _unexpected(self) -> FormulaError:
+        character = self._next()
+        if character in {"+", "-", "±", "_", ".", "/"} and self.position > 0:
+            return self._error(
+                FormulaProblem.AMOUNT, f"{character!r} is not part of an amount here"
+            )
+        return self._error(FormulaProblem.CHARACTER, f"An element cannot start with {character!r}")

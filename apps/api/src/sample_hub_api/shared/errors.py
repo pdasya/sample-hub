@@ -23,6 +23,7 @@ ErrorCode = Literal[
     "edit_conflict",
     "name_taken",
     "parameter_has_values",
+    "too_many_parameters",
     "last_owner",
     "already_member",
     "wrong_account",
@@ -64,8 +65,9 @@ class ErrorResponse(ResponseModel):
     - `not_found`: the record does not exist, or this person may not see it.
     - `edit_conflict`: someone else changed the record after it was loaded.
     - `name_taken`: another parameter of the series has this name.
-    - `parameter_has_values`: samples have values for the parameter. They are only removed with it
-      if the request says so.
+    - `parameter_has_values`: samples have values for the parameter, and not as many as the request
+      agreed to remove.
+    - `too_many_parameters`: the series has as many parameters as it can have.
     - `last_owner`: the workspace would be left without an owner. Someone else has to become one
       first.
     - `already_member`: the invited address belongs to a member of the workspace.

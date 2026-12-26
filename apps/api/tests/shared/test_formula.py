@@ -22,6 +22,15 @@ from sample_hub_api.shared.formula import FormulaError, FormulaProblem, check_fo
         "Bi_{2-a}Sb_aTe3",
         "K_{2(1-a)}Se",
         "Dy2O3",
+        "Bi(1-x)/2Te3",
+        "Pb(1-x)(1-y)NaxTe",
+        "Bix(1-y)Te",
+        "Bi_{(1-a)/2}Te",
+        "Bi_2-aSb_aTe3",
+        "(Bi,Sb)2(Te,Se1-x)3",
+        "La1-xSrxMnO3±δ",
+        "Bi2Te3-Δ",
+        "Bi2‐xTe3",
         "Coy",
     ],
 )
@@ -46,7 +55,20 @@ def test_reads(formula: str) -> None:
         ("Bi_Te3", FormulaProblem.AMOUNT, 2),
         ("Bi1.Te3", FormulaProblem.AMOUNT, 3),
         ("Bi0,5Sb1,5Te3", FormulaProblem.DECIMAL_COMMA, 3),
-        ("(Bi,Sb)2Te3", FormulaProblem.CHARACTER, 3),
+        ("Bi(1,5)Te3", FormulaProblem.DECIMAL_COMMA, 4),
+        ("Bi_{0,5}Te3", FormulaProblem.DECIMAL_COMMA, 5),
+        ("Bi(2-x", FormulaProblem.BRACKET, 2),
+        ("Bi_{2-x", FormulaProblem.BRACKET, 3),
+        ("Bi(2-x]Te3", FormulaProblem.BRACKET, 6),
+        ("Bi(2-xTe3)", FormulaProblem.AMOUNT, 6),
+        ("Bix/Te3", FormulaProblem.AMOUNT, 3),
+        ("Bi2-aSb_aTe3", FormulaProblem.UNKNOWN_VARIABLE, 4),
+        ("Bi,Sb", FormulaProblem.CHARACTER, 2),
+        ("(Bi,)2Te3", FormulaProblem.BRACKET, 4),
+        ("Bi2Te3 + 1 wt% Cu", FormulaProblem.CHARACTER, 6),
+        ("SnSe:Na", FormulaProblem.CHARACTER, 4),
+        ("CuSO4·5H2O", FormulaProblem.CHARACTER, 5),
+        ("(((((((((((Bi)))))))))))", FormulaProblem.BRACKET, 10),
         ("Bi2 Te3", FormulaProblem.CHARACTER, 3),
         ("bi2te3", FormulaProblem.CHARACTER, 0),
         ("2Bi", FormulaProblem.CHARACTER, 0),
@@ -61,7 +83,9 @@ def test_says_why_and_where_it_cannot_be_read(
     assert (error.value.problem, error.value.position) == (problem, position)
 
 
-@pytest.mark.parametrize("formula", ["(" * 200, "Bi(" + "1" * 196, "Bi" + "2(1-x)+" * 28])
+@pytest.mark.parametrize(
+    "formula", ["(" * 200, "Bi(" + "1" * 196, "Bi" + "2(1-x)+" * 28, "Bi" + "(1" * 99]
+)
 def test_a_long_wrong_formula_is_refused_at_once(formula: str) -> None:
     with pytest.raises(FormulaError):
         check_formula(formula)

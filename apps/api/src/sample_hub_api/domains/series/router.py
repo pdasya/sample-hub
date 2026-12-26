@@ -92,7 +92,9 @@ async def add_series_parameter(
     actor: SignedInAccount,
     session: DatabaseSession,
 ) -> SeriesSummary:
-    """The samples that exist have no value for it yet. 409 with `name_taken` or `edit_conflict`."""
+    """The samples that exist have no value for it yet. 409 with `name_taken`,
+    `too_many_parameters` or `edit_conflict`.
+    """
     with _refusals():
         await service.add_parameter(
             session,
@@ -139,11 +141,12 @@ async def remove_series_parameter(
     access: EditableWorkspace,
     actor: SignedInAccount,
     session: DatabaseSession,
-    with_values: bool = False,
+    value_count: int = 0,
 ) -> SeriesSummary:
-    """`version` is the one of the series. If samples have values for the parameter, nothing is
-    removed and the answer is 409 with `parameter_has_values`, unless `with_values` is true. The
-    event log keeps removed values. 409 with `edit_conflict` as above.
+    """`version` is the one of the series, and `value_count` the number of values that the person
+    agreed to remove with the parameter. If there are more or fewer by now, nothing is removed and
+    the answer is 409 with `parameter_has_values`. The event log keeps removed values. 409
+    with `edit_conflict` as above.
     """
     with _refusals():
         await service.remove_parameter(
@@ -153,7 +156,7 @@ async def remove_series_parameter(
             series_id,
             parameter_id,
             version=version,
-            with_values=with_values,
+            value_count=value_count,
         )
         return await _load(session, access, series_id)
 
@@ -198,7 +201,13 @@ def _refusals() -> Iterator[None]:
         raise ApiError(
             HTTPStatus.CONFLICT, "name_taken", "Another parameter has this name"
         ) from error
+    except service.TooManyParametersError as error:
+        raise ApiError(
+            HTTPStatus.CONFLICT, "too_many_parameters", "The series has too many parameters"
+        ) from error
     except service.ParameterHasValuesError as error:
         raise ApiError(
-            HTTPStatus.CONFLICT, "parameter_has_values", "Samples have values for this parameter"
+            HTTPStatus.CONFLICT,
+            "parameter_has_values",
+            "The parameter has another number of values",
         ) from error

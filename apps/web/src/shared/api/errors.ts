@@ -15,6 +15,7 @@ export enum ApiErrorCode {
   EditConflict = "edit_conflict",
   NameTaken = "name_taken",
   ParameterHasValues = "parameter_has_values",
+  TooManyParameters = "too_many_parameters",
   LastOwner = "last_owner",
   AlreadyMember = "already_member",
   WrongAccount = "wrong_account",

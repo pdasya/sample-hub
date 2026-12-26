@@ -230,16 +230,20 @@ async def test_a_parameter_with_values_is_removed_only_on_purpose(
 
     before = await client.get(path)
     refused = await client.delete(f"{path}/parameters/{x.id}", params={"version": 1})
+    # Someone has entered another one since the person was asked.
+    more_than_agreed = await client.delete(
+        f"{path}/parameters/{x.id}", params={"version": 1, "value_count": 1}
+    )
     outdated = await client.delete(
-        f"{path}/parameters/{x.id}", params={"version": 7, "with_values": True}
+        f"{path}/parameters/{x.id}", params={"version": 7, "value_count": 2}
     )
     assert (await session.scalars(select(Event))).all() == []
     removed = await client.delete(
-        f"{path}/parameters/{x.id}", params={"version": 1, "with_values": True}
+        f"{path}/parameters/{x.id}", params={"version": 1, "value_count": 2}
     )
 
     assert [parameter["value_count"] for parameter in before.json()["parameters"]] == [2, 1]
-    assert code(refused) == (409, "parameter_has_values")
+    assert code(refused) == code(more_than_agreed) == (409, "parameter_has_values")
     assert code(outdated) == (409, "edit_conflict")
     assert removed.json()["version"] == 2
     assert [parameter["name"] for parameter in removed.json()["parameters"]] == ["T"]
@@ -287,6 +291,25 @@ async def test_a_parameter_without_values_is_simply_removed(
     assert (await only_event(session)).sample_ids == []
 
 
+async def test_the_number_of_parameters_is_limited(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    owner, workspace = await make_workspace_of(session, Role.OWNER)
+    await sign_in(client, owner)
+    path = f"/api/workspaces/{workspace.id}/series"
+    parameters = [{"name": f"p{number}", "unit": None} for number in range(51)]
+
+    too_many = await client.post(path, json={**NEW_SERIES, "parameters": parameters})
+    most = await client.post(path, json={**NEW_SERIES, "parameters": parameters[:50]})
+    one_more = await client.post(
+        f"{path}/{most.json()['id']}/parameters", json={**parameters[50], "version": 1}
+    )
+
+    assert code(too_many) == (422, "validation_error")
+    assert most.status_code == 201
+    assert code(one_more) == (409, "too_many_parameters")
+
+
 async def send_all(
     client: AsyncClient, workspace_id: UUID, series_id: UUID, parameter_id: UUID
 ) -> list[Response]:
@@ -302,9 +325,7 @@ async def send_all(
         ),
         await client.post(parameters, json={"name": "New", "unit": None, "version": 1}),
         await client.patch(f"{parameters}/{parameter_id}", json={"name": "New", "version": 1}),
-        await client.delete(
-            f"{parameters}/{parameter_id}", params={"version": 1, "with_values": True}
-        ),
+        await client.delete(f"{parameters}/{parameter_id}", params={"version": 1}),
     ]
 
 
@@ -356,7 +377,7 @@ async def test_a_series_is_found_only_in_its_own_workspace(
     assert through_workspace[0].json() == unknown.json()
     foreign_parameter = await client.delete(
         f"/api/workspaces/{workspace.id}/series/{own_series.id}/parameters/{parameter.id}",
-        params={"version": 1, "with_values": True},
+        params={"version": 1},
     )
     assert code(foreign_parameter) == (404, "not_found")
     assert await session.scalar(

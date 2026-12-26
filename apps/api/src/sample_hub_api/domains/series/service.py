@@ -17,6 +17,9 @@ from sample_hub_api.shared.db.samples import (
 )
 from sample_hub_api.shared.events import Change, record_event
 
+# Far above real use. Every list of series holds all of them.
+MAX_PARAMETERS = 50
+
 
 class SeriesNotFoundError(Exception):
     """Also if the series is in another workspace."""
@@ -34,8 +37,12 @@ class NameTakenError(Exception):
     """The series has another parameter with this name."""
 
 
+class TooManyParametersError(Exception):
+    pass
+
+
 class ParameterHasValuesError(Exception):
-    """Removing the parameter would also remove what was entered for the samples."""
+    """Removing the parameter would remove another number of values than the person agreed to."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -163,6 +170,9 @@ async def add_parameter(
 ) -> None:
     series = await _lock_series(session, workspace_id, series_id, version)
     await _check_name_is_free(session, series_id, name)
+    count = await session.scalar(select(func.count()).where(SeriesParameter.series_id == series_id))
+    if (count or 0) >= MAX_PARAMETERS:
+        raise TooManyParametersError
     parameter = SeriesParameter(series_id=series_id, name=name, unit=unit)
     session.add(parameter)
     _raise_version(series)
@@ -207,22 +217,27 @@ async def remove_parameter(
     parameter_id: UUID,
     *,
     version: int,
-    with_values: bool,
+    value_count: int,
 ) -> None:
-    """The event keeps the removed values, and the history of each sample that had one shows it."""
+    """Removes its values too, if there are as many as `value_count`. The event keeps them, and
+    the history of each sample that had one shows it.
+    """
     # The stronger lock also waits for everyone who is adding or changing a value, see
     # "Series and samples" in docs/database.md.
     series = await _lock_series(session, workspace_id, series_id, version, against_samples=True)
     parameter = await _find_parameter(session, series_id, parameter_id)
-    values = (
-        await session.scalars(
-            select(SampleParameterValue)
+    # The rows that are really deleted, so that the event cannot miss a change made meanwhile.
+    values = sorted(
+        await session.execute(
+            delete(SampleParameterValue)
             .where(SampleParameterValue.parameter_id == parameter_id)
-            .order_by(SampleParameterValue.sample_id)
+            .returning(
+                SampleParameterValue.sample_id, SampleParameterValue.id, SampleParameterValue.value
+            )
         )
-    ).all()
-    if values and not with_values:
-        raise ParameterHasValuesError
+    )
+    if len(values) != value_count:
+        raise ParameterHasValuesError  # without a commit nothing is removed
     sample_ids = [value.sample_id for value in values]
     changes = [
         Change(kind="series_parameter", id=parameter.id, old=_parameter_state(parameter), new=None),
@@ -241,9 +256,6 @@ async def remove_parameter(
         ),
     ]
     if sample_ids:
-        await session.execute(
-            delete(SampleParameterValue).where(SampleParameterValue.parameter_id == parameter_id)
-        )
         await session.execute(
             update(Sample).where(Sample.id.in_(sample_ids)).values(version=Sample.version + 1)
         )

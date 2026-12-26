@@ -1418,7 +1418,7 @@
           "series"
         ],
         "summary": "Add Series Parameter",
-        "description": "The samples that exist have no value for it yet. 409 with `name_taken` or `edit_conflict`.",
+        "description": "The samples that exist have no value for it yet. 409 with `name_taken`,\n`too_many_parameters` or `edit_conflict`.",
         "operationId": "add_series_parameter",
         "parameters": [
           {
@@ -1554,7 +1554,7 @@
           "series"
         ],
         "summary": "Remove Series Parameter",
-        "description": "`version` is the one of the series. If samples have values for the parameter, nothing is\nremoved and the answer is 409 with `parameter_has_values`, unless `with_values` is true. The\nevent log keeps removed values. 409 with `edit_conflict` as above.",
+        "description": "`version` is the one of the series, and `value_count` the number of values that the person\nagreed to remove with the parameter. If there are more or fewer by now, nothing is removed and\nthe answer is 409 with `parameter_has_values`. The event log keeps removed values. 409\nwith `edit_conflict` as above.",
         "operationId": "remove_series_parameter",
         "parameters": [
           {
@@ -1597,13 +1597,13 @@
             }
           },
           {
-            "name": "with_values",
+            "name": "value_count",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "boolean",
-              "default": false,
-              "title": "With Values"
+              "type": "integer",
+              "default": 0,
+              "title": "Value Count"
             }
           }
         ],
@@ -1653,7 +1653,8 @@
                 "type": "null"
               }
             ],
-            "title": "Unit"
+            "title": "Unit",
+            "description": "Null for a number without a unit. It cannot be changed later."
           },
           "version": {
             "type": "integer",
@@ -1811,6 +1812,7 @@
               "edit_conflict",
               "name_taken",
               "parameter_has_values",
+              "too_many_parameters",
               "last_owner",
               "already_member",
               "wrong_account",
@@ -1843,7 +1845,7 @@
           "details"
         ],
         "title": "ErrorResponse",
-        "description": "The web app chooses its text by `code`. `message` is English text for developers.\n\n- `not_signed_in`: the request needs a session, and there is none or it has ended.\n- `wrong_credentials`: the address or the password is wrong. It is not said which.\n- `too_many_attempts`: refused for now. The header `Retry-After` says for how many seconds.\n- `too_many_codes`: too many wrong codes were entered for this address, so none works for now.\n  `Retry-After` as above.\n- `wrong_code`: the code from the email is wrong and can be entered again.\n- `code_expired`: no code works any more: it is too old, was used, or was entered wrongly too\n  often. A new one can be requested.\n- `forbidden`: the record is visible, but this person may not change it.\n- `not_found`: the record does not exist, or this person may not see it.\n- `edit_conflict`: someone else changed the record after it was loaded.\n- `name_taken`: another parameter of the series has this name.\n- `parameter_has_values`: samples have values for the parameter. They are only removed with it\n  if the request says so.\n- `last_owner`: the workspace would be left without an owner. Someone else has to become one\n  first.\n- `already_member`: the invited address belongs to a member of the workspace.\n- `wrong_account`: the invitation is for another address than the one of this account.\n- `invitation_ended`: it was answered, revoked, replaced by a newer one, or has expired.\n- `too_many_invitations`: this person has invited too many people for now. `Retry-After` as\n  above.\n- `external_sign_in_ended`: signing in with another service cannot go on: it was finished, is\n  too old, or belongs to another browser. The person starts again.\n- `provider_failed`: the other service, such as Google, did not confirm who the person is, or\n  did not answer.\n- `validation_error`: `details` lists what is wrong in the request."
+        "description": "The web app chooses its text by `code`. `message` is English text for developers.\n\n- `not_signed_in`: the request needs a session, and there is none or it has ended.\n- `wrong_credentials`: the address or the password is wrong. It is not said which.\n- `too_many_attempts`: refused for now. The header `Retry-After` says for how many seconds.\n- `too_many_codes`: too many wrong codes were entered for this address, so none works for now.\n  `Retry-After` as above.\n- `wrong_code`: the code from the email is wrong and can be entered again.\n- `code_expired`: no code works any more: it is too old, was used, or was entered wrongly too\n  often. A new one can be requested.\n- `forbidden`: the record is visible, but this person may not change it.\n- `not_found`: the record does not exist, or this person may not see it.\n- `edit_conflict`: someone else changed the record after it was loaded.\n- `name_taken`: another parameter of the series has this name.\n- `parameter_has_values`: samples have values for the parameter, and not as many as the request\n  agreed to remove.\n- `too_many_parameters`: the series has as many parameters as it can have.\n- `last_owner`: the workspace would be left without an owner. Someone else has to become one\n  first.\n- `already_member`: the invited address belongs to a member of the workspace.\n- `wrong_account`: the invitation is for another address than the one of this account.\n- `invitation_ended`: it was answered, revoked, replaced by a newer one, or has expired.\n- `too_many_invitations`: this person has invited too many people for now. `Retry-After` as\n  above.\n- `external_sign_in_ended`: signing in with another service cannot go on: it was finished, is\n  too old, or belongs to another browser. The person starts again.\n- `provider_failed`: the other service, such as Google, did not confirm who the person is, or\n  did not answer.\n- `validation_error`: `details` lists what is wrong in the request."
       },
       "ExternalAccountLink": {
         "properties": {
@@ -2112,7 +2114,8 @@
                 "type": "null"
               }
             ],
-            "title": "Unit"
+            "title": "Unit",
+            "description": "Null for a number without a unit. It cannot be changed later."
           }
         },
         "additionalProperties": false,
@@ -2121,8 +2124,7 @@
           "name",
           "unit"
         ],
-        "title": "NewParameter",
-        "description": "`unit` is null for a number without one, and cannot be changed later."
+        "title": "NewParameter"
       },
       "NewPassword": {
         "properties": {
@@ -2168,15 +2170,17 @@
                 "type": "null"
               }
             ],
-            "title": "Formula"
+            "title": "Formula",
+            "description": "The general formula, such as `Bi2-xSbxTe3`, or null if the samples have none in common. It is kept as typed. Variables are x, y, z and Greek letters, others need an underscore before the amount, as in `Bi_{2-a}Sb_aTe3`. An amount can also be written as `(2-x)` or with subscript characters. If the formula cannot be read, the detail of the error has the `position` and one of the codes `formula_unknown_element`, `formula_unknown_variable`, `formula_cyrillic_letter`, `formula_bracket`, `formula_amount`, `formula_decimal_comma`, `formula_character`."
           },
           "parameters": {
             "items": {
               "$ref": "#/components/schemas/NewParameter"
             },
             "type": "array",
+            "maxItems": 50,
             "title": "Parameters",
-            "description": "Any number, also none. All are equal."
+            "description": "Can be empty. All are equal."
           }
         },
         "additionalProperties": false,
@@ -2404,7 +2408,8 @@
                 "type": "null"
               }
             ],
-            "title": "Formula"
+            "title": "Formula",
+            "description": "The general formula, such as `Bi2-xSbxTe3`, or null if the samples have none in common. It is kept as typed. Variables are x, y, z and Greek letters, others need an underscore before the amount, as in `Bi_{2-a}Sb_aTe3`. An amount can also be written as `(2-x)` or with subscript characters. If the formula cannot be read, the detail of the error has the `position` and one of the codes `formula_unknown_element`, `formula_unknown_variable`, `formula_cyrillic_letter`, `formula_bracket`, `formula_amount`, `formula_decimal_comma`, `formula_character`."
           },
           "version": {
             "type": "integer",

@@ -6,8 +6,9 @@ from uuid import UUID
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 from pydantic_core import PydanticCustomError
 
+from sample_hub_api.domains.series.service import MAX_PARAMETERS
 from sample_hub_api.shared.db.samples import FORMULA_MAX_LENGTH, UNIT_MAX_LENGTH
-from sample_hub_api.shared.formula import FormulaError, check_formula
+from sample_hub_api.shared.formula import FormulaError, FormulaProblem, check_formula
 from sample_hub_api.shared.schemas import NameText, ResponseModel, check_one_line
 
 
@@ -66,12 +67,13 @@ class SeriesSummary(ResponseModel):
 
 
 class NewParameter(BaseModel):
-    """`unit` is null for a number without one, and cannot be changed later."""
-
     model_config = ConfigDict(extra="forbid")
 
     name: NameText
-    unit: UnitText | None
+    unit: Annotated[
+        UnitText | None,
+        Field(description="Null for a number without a unit. It cannot be changed later."),
+    ]
 
 
 def _check_names(parameters: list[NewParameter]) -> list[NewParameter]:
@@ -80,21 +82,22 @@ def _check_names(parameters: list[NewParameter]) -> list[NewParameter]:
     return parameters
 
 
+FormulaField = Field(
+    description="The general formula, such as `Bi2-xSbxTe3`, or null if the samples have none in "
+    "common. It is kept as typed. Variables are x, y, z and Greek letters, others need an "
+    "underscore before the amount, as in `Bi_{2-a}Sb_aTe3`. An amount can also be written as "
+    "`(2-x)` or with subscript characters. If the formula cannot be read, the detail of the error "
+    "has the `position` and one of the codes "
+    + ", ".join(f"`{problem}`" for problem in FormulaProblem)
+    + "."
+)
+
+
 class SeriesText(BaseModel):
-    """`formula` is the general one, such as `Bi2-xSbxTe3`, or null if the samples have none in
-    common. It is kept as typed.
-
-    Variables are x, y, z and Greek letters, others with an underscore, as in `Bi2-aSb_aTe3`. An
-    amount can also be written as `(2-x)`, `_{2-x}` or with subscript characters. If the formula
-    cannot be read, the detail has the `position` and one of the codes `formula_unknown_element`,
-    `formula_cyrillic_letter`, `formula_bracket`, `formula_amount`, `formula_decimal_comma` and
-    `formula_character`.
-    """
-
     model_config = ConfigDict(extra="forbid")
 
     name: NameText
-    formula: FormulaText | None
+    formula: Annotated[FormulaText | None, FormulaField]
 
 
 class NewSeries(SeriesText):
@@ -103,7 +106,7 @@ class NewSeries(SeriesText):
     parameters: Annotated[
         list[NewParameter],
         AfterValidator(_check_names),
-        Field(description="Any number, also none. All are equal."),
+        Field(max_length=MAX_PARAMETERS, description="Can be empty. All are equal."),
     ]
 
 

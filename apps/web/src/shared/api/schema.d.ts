@@ -572,7 +572,8 @@ export interface paths {
         put?: never;
         /**
          * Add Series Parameter
-         * @description The samples that exist have no value for it yet. 409 with `name_taken` or `edit_conflict`.
+         * @description The samples that exist have no value for it yet. 409 with `name_taken`,
+         *     `too_many_parameters` or `edit_conflict`.
          */
         post: operations["add_series_parameter"];
         delete?: never;
@@ -593,9 +594,10 @@ export interface paths {
         post?: never;
         /**
          * Remove Series Parameter
-         * @description `version` is the one of the series. If samples have values for the parameter, nothing is
-         *     removed and the answer is 409 with `parameter_has_values`, unless `with_values` is true. The
-         *     event log keeps removed values. 409 with `edit_conflict` as above.
+         * @description `version` is the one of the series, and `value_count` the number of values that the person
+         *     agreed to remove with the parameter. If there are more or fewer by now, nothing is removed and
+         *     the answer is 409 with `parameter_has_values`. The event log keeps removed values. 409
+         *     with `edit_conflict` as above.
          */
         delete: operations["remove_series_parameter"];
         options?: never;
@@ -619,7 +621,10 @@ export interface components {
         AddedParameter: {
             /** Name */
             name: string;
-            /** Unit */
+            /**
+             * Unit
+             * @description Null for a number without a unit. It cannot be changed later.
+             */
             unit: string | null;
             /** Version */
             version: number;
@@ -700,8 +705,9 @@ export interface components {
          *     - `not_found`: the record does not exist, or this person may not see it.
          *     - `edit_conflict`: someone else changed the record after it was loaded.
          *     - `name_taken`: another parameter of the series has this name.
-         *     - `parameter_has_values`: samples have values for the parameter. They are only removed with it
-         *       if the request says so.
+         *     - `parameter_has_values`: samples have values for the parameter, and not as many as the request
+         *       agreed to remove.
+         *     - `too_many_parameters`: the series has as many parameters as it can have.
          *     - `last_owner`: the workspace would be left without an owner. Someone else has to become one
          *       first.
          *     - `already_member`: the invited address belongs to a member of the workspace.
@@ -720,7 +726,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "not_signed_in" | "wrong_credentials" | "too_many_attempts" | "too_many_codes" | "wrong_code" | "code_expired" | "forbidden" | "not_found" | "edit_conflict" | "name_taken" | "parameter_has_values" | "last_owner" | "already_member" | "wrong_account" | "invitation_ended" | "too_many_invitations" | "external_sign_in_ended" | "provider_failed" | "validation_error" | "http_error" | "internal_error";
+            code: "not_signed_in" | "wrong_credentials" | "too_many_attempts" | "too_many_codes" | "wrong_code" | "code_expired" | "forbidden" | "not_found" | "edit_conflict" | "name_taken" | "parameter_has_values" | "too_many_parameters" | "last_owner" | "already_member" | "wrong_account" | "invitation_ended" | "too_many_invitations" | "external_sign_in_ended" | "provider_failed" | "validation_error" | "http_error" | "internal_error";
             /** Message */
             message: string;
             /** Details */
@@ -836,14 +842,14 @@ export interface components {
             email: string;
             role: components["schemas"]["Role"];
         };
-        /**
-         * NewParameter
-         * @description `unit` is null for a number without one, and cannot be changed later.
-         */
+        /** NewParameter */
         NewParameter: {
             /** Name */
             name: string;
-            /** Unit */
+            /**
+             * Unit
+             * @description Null for a number without a unit. It cannot be changed later.
+             */
             unit: string | null;
         };
         /**
@@ -866,11 +872,14 @@ export interface components {
         NewSeries: {
             /** Name */
             name: string;
-            /** Formula */
+            /**
+             * Formula
+             * @description The general formula, such as `Bi2-xSbxTe3`, or null if the samples have none in common. It is kept as typed. Variables are x, y, z and Greek letters, others need an underscore before the amount, as in `Bi_{2-a}Sb_aTe3`. An amount can also be written as `(2-x)` or with subscript characters. If the formula cannot be read, the detail of the error has the `position` and one of the codes `formula_unknown_element`, `formula_unknown_variable`, `formula_cyrillic_letter`, `formula_bracket`, `formula_amount`, `formula_decimal_comma`, `formula_character`.
+             */
             formula: string | null;
             /**
              * Parameters
-             * @description Any number, also none. All are equal.
+             * @description Can be empty. All are equal.
              */
             parameters: components["schemas"]["NewParameter"][];
         };
@@ -982,7 +991,10 @@ export interface components {
         SeriesChange: {
             /** Name */
             name: string;
-            /** Formula */
+            /**
+             * Formula
+             * @description The general formula, such as `Bi2-xSbxTe3`, or null if the samples have none in common. It is kept as typed. Variables are x, y, z and Greek letters, others need an underscore before the amount, as in `Bi_{2-a}Sb_aTe3`. An amount can also be written as `(2-x)` or with subscript characters. If the formula cannot be read, the detail of the error has the `position` and one of the codes `formula_unknown_element`, `formula_unknown_variable`, `formula_cyrillic_letter`, `formula_bracket`, `formula_amount`, `formula_decimal_comma`, `formula_character`.
+             */
             formula: string | null;
             /** Version */
             version: number;
@@ -2198,7 +2210,7 @@ export interface operations {
         parameters: {
             query: {
                 version: number;
-                with_values?: boolean;
+                value_count?: number;
             };
             header?: never;
             path: {
