@@ -6,6 +6,7 @@ from uuid import uuid4
 
 import pytest
 from httpx2 import AsyncClient, Response
+from sqlalchemy import event as sqlalchemy_event
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -283,6 +284,53 @@ async def test_a_parameter_that_is_not_named_stays_unknown(
     created = await send(client, series, parameters=[grid(x, "1.5e3")])
 
     assert created.json()[0]["values"] == [{"parameter_id": str(x.id), "value": "1500"}]
+    event = (await session.scalars(select(Event))).one()
+    assert event.changes[1]["new"]["value"] == "1500"
+
+
+async def test_the_number_of_statements_does_not_grow_with_the_samples(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    _, series = await make_open_series(client, session)
+    x = await make_parameter(session, series)
+    source = await make_sample(session, series)
+    session.add(SampleTag(sample_id=source.id, name="invented"))
+    await session.flush()
+    connection = (await session.connection()).sync_connection
+    statements: list[str] = []
+
+    def count(_conn: Any, _cursor: Any, statement: str, *_: Any) -> None:
+        statements.append(statement)
+
+    async def count_for(pattern: str, size: int) -> int:
+        statements.clear()
+        values = [str(number) for number in range(size)]
+        created = await send(
+            client,
+            series,
+            label_pattern=pattern,
+            parameters=[grid(x, *values)],
+            copy_from_sample_id=str(source.id),
+        )
+        assert len(labels(created)) == size
+        return len(statements)
+
+    sqlalchemy_event.listen(connection, "before_cursor_execute", count)
+    try:
+        assert await count_for("A-#", 2) == await count_for("B-#", 20)
+    finally:
+        sqlalchemy_event.remove(connection, "before_cursor_execute", count)
+
+
+async def test_a_refused_character_is_found_in_the_typed_text(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    _, series = await make_open_series(client, session)
+
+    # é as two characters, which are one in the stored form.
+    refused = await send(client, series, label_pattern="e\u0301\u2011#")
+
+    assert refused.json()["details"][0]["position"] == 2
 
 
 async def test_parameters_and_values_that_do_not_fit_are_named(
@@ -322,6 +370,8 @@ def wide(parameter_id: str, count: int) -> dict[str, Any]:
         ({"label_pattern": "INV\u2011#"}, "label_character"),
         ({"label_pattern": "INV\n#"}, "value_error"),
         ({"label_pattern": "I" * 90 + "#"}, "string_too_long"),
+        # Each becomes two characters in the stored form.
+        ({"label_pattern": "\u0958" * 60 + "#"}, "string_too_long"),
         ({"first_number": -1}, "greater_than_equal"),
         ({"parameters": [wide(ID, 0)]}, "too_short"),
         ({"parameters": [{"parameter_id": ID, "values": [0.1]}]}, "string_type"),

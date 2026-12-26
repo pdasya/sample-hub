@@ -246,11 +246,13 @@ class SeriesRoleChange(BaseModel):
 _HIDDEN_CHARACTER = re.compile("[\u00a0\u00ad\u2000-\u206f\u2212\u3000\ufeff]")
 _NUMBER_PLACE = re.compile("#+")
 MAX_FIRST_NUMBER = 999_999
+# Leaves room for a number with more digits than the pattern has places.
+LABEL_PATTERN_MAX_LENGTH = LABEL_MAX_LENGTH - 10
 
 
 def _check_label_pattern(pattern: str) -> str:
-    pattern = unicodedata.normalize("NFC", check_one_line(pattern))
-    hidden = _HIDDEN_CHARACTER.search(pattern)
+    # Before normalizing, so that the position is the one in the typed text.
+    hidden = _HIDDEN_CHARACTER.search(check_one_line(pattern))
     if hidden:
         raise PydanticCustomError(
             "label_character",
@@ -259,13 +261,15 @@ def _check_label_pattern(pattern: str) -> str:
         )
     if len(_NUMBER_PLACE.findall(pattern)) != 1:
         raise PydanticCustomError("label_number", "The pattern needs one place for the number")
+    pattern = unicodedata.normalize("NFC", pattern)
+    if len(pattern) > LABEL_PATTERN_MAX_LENGTH:  # a few characters become two or three
+        raise PydanticCustomError("string_too_long", "The pattern is too long")
     return pattern
 
 
-# Leaves room for a number with more digits than the pattern has places.
 LabelPatternText = Annotated[
     str,
-    StringConstraints(strip_whitespace=True, min_length=1, max_length=LABEL_MAX_LENGTH - 10),
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=LABEL_PATTERN_MAX_LENGTH),
     AfterValidator(_check_label_pattern),
 ]
 

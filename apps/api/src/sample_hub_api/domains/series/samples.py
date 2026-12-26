@@ -4,6 +4,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from itertools import product
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import func, select
@@ -127,17 +128,8 @@ async def create_samples(
         label_pattern.label(number) for number, _ in enumerate(combinations, start=first_number)
     ]
     samples = await _insert_samples(session, workspace_id, series_id, labels, shared)
-    values = [
-        SampleParameterValue(
-            sample_id=sample.id, parameter_id=parameter_id, series_id=series_id, value=value
-        )
-        for sample, combination in zip(samples, combinations, strict=True)
-        for parameter_id, value in combination.items()
-    ]
-    tags = [SampleTag(sample_id=sample.id, name=name) for sample in samples for name in shared.tags]
-    session.add_all([*values, *tags])
-    await session.flush()
-
+    values = await _insert_values(session, series_id, samples, combinations)
+    tags = await _insert_tags(session, samples, shared.tags)
     record_event(
         session,
         actor_id=actor_id,
@@ -149,10 +141,11 @@ async def create_samples(
         ],
         sample_ids=[sample.id for sample in samples],
     )
-    created = [
-        CreatedSample(sample.id, sample.label, combination)
-        for sample, combination in zip(samples, combinations, strict=True)
-    ]
+    # From the rows, which say 1500 for a typed 1.5e3.
+    stored: dict[UUID, dict[UUID, Decimal]] = {sample.id: {} for sample in samples}
+    for value in values:
+        stored[value.sample_id][value.parameter_id] = value.value
+    created = [CreatedSample(sample.id, sample.label, stored[sample.id]) for sample in samples]
     await session.commit()
     return created
 
@@ -248,6 +241,46 @@ async def _insert_samples(
     if taken:
         raise LabelsTakenError(taken)
     return [samples[label] for label in labels]
+
+
+async def _insert_values(
+    session: AsyncSession,
+    series_id: UUID,
+    samples: Sequence[Sample],
+    combinations: Sequence[Mapping[UUID, Decimal]],
+) -> list[SampleParameterValue]:
+    """In the order of the samples and then of the parameters."""
+    rows: list[dict[str, Any]] = [
+        {
+            "sample_id": sample.id,
+            "parameter_id": parameter_id,
+            "series_id": series_id,
+            "value": value,
+        }
+        for sample, combination in zip(samples, combinations, strict=True)
+        for parameter_id, value in combination.items()
+    ]
+    if not rows:
+        return []
+    # Many rows in each statement. Adding the objects to the session would send one for each value.
+    inserted = await session.scalars(
+        insert(SampleParameterValue).returning(SampleParameterValue), rows
+    )
+    values = {(value.sample_id, value.parameter_id): value for value in inserted}
+    return [values[row["sample_id"], row["parameter_id"]] for row in rows]
+
+
+async def _insert_tags(
+    session: AsyncSession, samples: Sequence[Sample], names: Sequence[str]
+) -> list[SampleTag]:
+    rows: list[dict[str, Any]] = [
+        {"sample_id": sample.id, "name": name} for sample in samples for name in names
+    ]
+    if not rows:
+        return []
+    inserted = await session.scalars(insert(SampleTag).returning(SampleTag), rows)
+    tags = {(tag.sample_id, tag.name): tag for tag in inserted}
+    return [tags[row["sample_id"], row["name"]] for row in rows]
 
 
 def _added(
