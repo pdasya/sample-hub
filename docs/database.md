@@ -2,7 +2,7 @@
 
 What the tables mean and how they belong together. The columns with their types are in the models in [`shared/db`](../apps/api/src/sample_hub_api/shared/db), and the rules for writing tables are in the [database skill](../.claude/skills/database/SKILL.md).
 
-So far there are only the tables for accounts, workspaces and the event log. The tables for series, samples, pieces, attempts and files come with their own tasks, see the [Roadmap](https://github.com/pdasya/sample-hub/issues/157).
+So far there are only the tables for accounts, workspaces, series with their samples, and the event log. The tables for syntheses, pieces, steps, attempts and files come with their own tasks, see the [Roadmap](https://github.com/pdasya/sample-hub/issues/157).
 
 The API signs in as the role `sample_hub_api`, which owns no table and gets its rights table by table in the migrations.
 
@@ -136,6 +136,60 @@ One row is one email address that was invited into a shared workspace. Rows stay
 - `expires_at` is the moment from which it cannot be accepted any more.
 - `email_sent_at` is empty until the mail server has taken the email.
 - `outcome` is `accepted`, `declined`, `revoked` or `replaced`. Empty means that nothing of this has happened, also after `expires_at`. At most one row for each address in a workspace has it empty.
+
+## Series and samples
+
+```mermaid
+erDiagram
+    workspaces ||--o{ series : "holds"
+    accounts ||--o{ series : "owns"
+    series ||--o{ series_parameters : "varies"
+    series ||--o{ samples : "consists of"
+    accounts |o--o{ samples : "is in charge of"
+    samples ||--o{ sample_parameter_values : "has"
+    series_parameters ||--o{ sample_parameter_values : "is given by"
+    samples ||--o{ sample_tags : "is marked with"
+```
+
+No route uses these tables yet. The API cannot delete a series or a sample; that comes with the trash, see [#87](https://github.com/pdasya/sample-hub/issues/87).
+
+### `series`
+
+One row is one series of samples in one workspace. A workspace or an account with series cannot be deleted. The API can change only the name and the formula, with the version.
+
+- `name` can repeat within a workspace.
+- `formula` is the general formula, with parameters in it, as typed. Empty means that the samples have none in common, as in a series for trials.
+- `owner_id` is the person whose series it is. The database does not check that they belong to the workspace.
+- `version` goes up with every change, as in `workspace_members`.
+
+### `series_parameters`
+
+One row is one quantity that varies in a series, such as a composition or an annealing temperature. A series can have any number of them, also none. All are equal, so nothing marks a main one. Sorting by `id` gives the order in which they were added. Deleted together with the series. A parameter that has values cannot be deleted before them.
+
+- `name` is unique within the series. Upper and lower case differ.
+- `unit` is the unit in which the values were entered, as text. Empty means a number without a unit. The API cannot change it, because that would change what every value means. Quantities and units as data come with [#37](https://github.com/pdasya/sample-hub/issues/37).
+
+### `samples`
+
+One row is one sample: one combination of the parameters of its series. A repeated synthesis gives another sample with the same values, so a combination can occur more than once. A series or an account with samples cannot be deleted. The API cannot move a sample to another series.
+
+- `workspace_id` is always the one of the series. It is repeated here so that the database can keep `label` unique in the workspace.
+- `label` is what people call the ID of the sample and write on its container. It is unique within the workspace, and two that differ only in upper and lower case count as the same. The key of the row is `id`.
+- `composition` is the nominal composition, as typed. Empty means that none was given.
+- `storage_place` says where the sample is, in the words of the group. Empty means unknown.
+- `responsible_id` is the person in charge. Empty means that there is none. The database does not check that they belong to the workspace.
+- `version` goes up with every change, as in `workspace_members`.
+
+### `sample_parameter_values`
+
+One row is the value of one parameter for one sample. If there is no row, the value is not known. The database refuses a parameter of another series. Deleted together with the sample.
+
+- `series_id` is always the one of the sample and of the parameter. It is repeated here so that the database can compare them.
+- `value` is the number exactly as entered, in the unit of the parameter: `0.10` stays `0.10`. It is what was intended, not a measurement. There is no value in SI yet; it comes with [#37](https://github.com/pdasya/sample-hub/issues/37).
+
+### `sample_tags`
+
+One row is one tag of one sample. A sample cannot have the same tag twice, whatever the letter case. Deleted together with the sample.
 
 ## Stored jobs
 

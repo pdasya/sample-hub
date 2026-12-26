@@ -1,0 +1,149 @@
+"""Series, their parameters and their samples.
+
+A sample belongs to one series, and through it to a workspace. Which people may see or change it is
+decided there.
+"""
+
+from decimal import Decimal
+from uuid import UUID
+
+from sqlalchemy import (
+    CheckConstraint,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    UniqueConstraint,
+    func,
+    text,
+)
+from sqlalchemy.orm import Mapped, mapped_column
+
+from sample_hub_api.shared.db.base import NAME_CHECK, Base, TimestampMixin, one_line_check
+
+FORMULA_MAX_LENGTH = 200
+UNIT_MAX_LENGTH = 40
+LABEL_MAX_LENGTH = 100
+STORAGE_PLACE_MAX_LENGTH = 200
+
+
+class Series(TimestampMixin, Base):
+    __tablename__ = "series"
+    __table_args__ = (
+        # For the foreign key of the samples, which keeps them in the workspace of their series.
+        UniqueConstraint("id", "workspace_id"),
+        CheckConstraint(NAME_CHECK, name="name"),
+        CheckConstraint(one_line_check("formula", FORMULA_MAX_LENGTH), name="formula"),
+        Index(None, "workspace_id"),
+        Index(None, "owner_id"),
+    )
+
+    workspace_id: Mapped[UUID] = mapped_column(ForeignKey("workspaces.id", ondelete="RESTRICT"))
+    # Two series can have the same name.
+    name: Mapped[str]
+    # The general formula, with parameters in it. Empty if the samples have none in common.
+    formula: Mapped[str | None]
+    owner_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id", ondelete="RESTRICT"))
+    version: Mapped[int] = mapped_column(server_default=text("1"))
+
+    __mapper_args__ = {**Base.__mapper_args__, "version_id_col": version}
+
+
+class SeriesParameter(TimestampMixin, Base):
+    """What varies in a series. All parameters are equal, so nothing marks a main one."""
+
+    __tablename__ = "series_parameters"
+    __table_args__ = (
+        UniqueConstraint("series_id", "name"),
+        # For the foreign key of the values, which keeps them in the series of their sample.
+        UniqueConstraint("id", "series_id"),
+        CheckConstraint(NAME_CHECK, name="name"),
+        CheckConstraint(one_line_check("unit", UNIT_MAX_LENGTH), name="unit"),
+    )
+
+    series_id: Mapped[UUID] = mapped_column(ForeignKey("series.id", ondelete="CASCADE"))
+    name: Mapped[str]
+    # The unit in which the values were entered. Empty for a number without one, such as x.
+    unit: Mapped[str | None]
+
+
+class Sample(TimestampMixin, Base):
+    """One combination of the parameters of its series. Repeating a synthesis gives another sample
+    with the same values, so a combination is not unique.
+    """
+
+    __tablename__ = "samples"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["series_id", "workspace_id"],
+            ["series.id", "series.workspace_id"],
+            ondelete="RESTRICT",
+        ),
+        # For the foreign key of the values, see SeriesParameter.
+        UniqueConstraint("id", "series_id"),
+        CheckConstraint(one_line_check("label", LABEL_MAX_LENGTH), name="label"),
+        CheckConstraint(one_line_check("composition", FORMULA_MAX_LENGTH), name="composition"),
+        CheckConstraint(
+            one_line_check("storage_place", STORAGE_PLACE_MAX_LENGTH), name="storage_place"
+        ),
+        Index(None, "series_id", "workspace_id"),
+        Index(None, "responsible_id"),
+    )
+
+    # The one of the series, repeated here so that the label can be unique in it.
+    workspace_id: Mapped[UUID]
+    series_id: Mapped[UUID]
+    # What people call the ID of the sample and write on its container.
+    label: Mapped[str]
+    # The nominal one, as intended before weighing.
+    composition: Mapped[str | None]
+    storage_place: Mapped[str | None]
+    # The person in charge. Empty while there is none.
+    responsible_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("accounts.id", ondelete="RESTRICT")
+    )
+    version: Mapped[int] = mapped_column(server_default=text("1"))
+
+    __mapper_args__ = {**Base.__mapper_args__, "version_id_col": version}
+
+
+# Labels that differ only in letter case are easily confused on a container and in a file name.
+Index("samples_label_key", Sample.workspace_id, func.lower(Sample.label), unique=True)
+
+
+class SampleParameterValue(TimestampMixin, Base):
+    """The value that a sample has for one parameter of its series. No row means not known."""
+
+    __tablename__ = "sample_parameter_values"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["sample_id", "series_id"], ["samples.id", "samples.series_id"], ondelete="CASCADE"
+        ),
+        # RESTRICT: removing a parameter must not silently remove what was entered for it.
+        ForeignKeyConstraint(
+            ["parameter_id", "series_id"],
+            ["series_parameters.id", "series_parameters.series_id"],
+            ondelete="RESTRICT",
+        ),
+        UniqueConstraint("sample_id", "parameter_id"),
+        # `numeric` also has these three, and NaN would count as the largest value.
+        CheckConstraint("value NOT IN ('NaN', 'Infinity', '-Infinity')", name="value"),
+        # Also finds the samples within a range of the parameter.
+        Index(None, "parameter_id", "value"),
+    )
+
+    sample_id: Mapped[UUID]
+    parameter_id: Mapped[UUID]
+    series_id: Mapped[UUID]
+    # Exactly as entered, in the unit of the parameter: 0.10 stays 0.10.
+    value: Mapped[Decimal]
+
+
+class SampleTag(Base):
+    __tablename__ = "sample_tags"
+    __table_args__ = (CheckConstraint(NAME_CHECK, name="name"),)
+
+    sample_id: Mapped[UUID] = mapped_column(ForeignKey("samples.id", ondelete="CASCADE"))
+    name: Mapped[str]
+
+
+Index("sample_tags_name_key", SampleTag.sample_id, func.lower(SampleTag.name), unique=True)
