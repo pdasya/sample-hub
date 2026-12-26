@@ -26,6 +26,10 @@ class Email:
     text: str
 
 
+# No such mailbox, moved, not a valid name. Others, such as 554, can mean a wrong setting of ours.
+_WRONG_ADDRESS_CODES = frozenset({550, 551, 553})
+
+
 class EmailNotSentError(Exception):
     """Holds the kind of the failure and not the text of an SMTP error, which can hold the address.
 
@@ -37,7 +41,7 @@ class EmailNotSentError(Exception):
         self.is_permanent = isinstance(error, _NotPlainAddressError)
         if isinstance(error, smtplib.SMTPRecipientsRefused):
             codes = [code for code, _ in error.recipients.values()]
-            self.is_permanent = all(code >= 500 for code in codes)
+            self.is_permanent = all(code in _WRONG_ADDRESS_CODES for code in codes)
             status = codes
         super().__init__(f"{type(error).__name__}, SMTP status {status}")
 

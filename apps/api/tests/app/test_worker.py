@@ -17,7 +17,7 @@ from sample_hub_api.app.settings import Settings
 from sample_hub_api.app.worker import TASKS, run_worker
 from sample_hub_api.domains.password_reset.worker import send_changed_notice
 from sample_hub_api.shared.db.accounts import Account
-from sample_hub_api.shared.jobs import job_queue, queue_job
+from sample_hub_api.shared.jobs import RETRY_DELAYS, job_queue, queue_job
 from tests.factories import make_account
 
 EMAIL = "person@example.com"
@@ -85,6 +85,7 @@ async def committed(database_url: URL) -> AsyncIterator[AsyncSession]:
         await session.rollback()
         await session.execute(text("DELETE FROM procrastinate_periodic_defers"))
         await session.execute(text("DELETE FROM procrastinate_jobs"))
+        await session.execute(text("DELETE FROM procrastinate_workers"))
         await session.execute(delete(Account))
         await session.commit()
 
@@ -129,6 +130,7 @@ async def test_job_of_a_change_that_was_not_saved_does_not_exist(committed: Asyn
     [
         (ConnectionRefusedError(f"invented text with {EMAIL}"), "todo"),
         (smtplib.SMTPRecipientsRefused({EMAIL: (451, b"Try later")}), "todo"),
+        (smtplib.SMTPRecipientsRefused({EMAIL: (554, b"Relay access denied")}), "todo"),
         (smtplib.SMTPRecipientsRefused({EMAIL: (550, b"No such mailbox")}), "failed"),
     ],
 )
@@ -156,30 +158,54 @@ async def test_failed_email_is_sent_again_unless_the_address_is_refused_for_good
     assert EMAIL not in caplog.text
 
 
-async def test_job_of_a_killed_worker_is_started_again(
-    committed: AsyncSession, settings: Settings, mail_server: type[MailServer]
+DEAD_WORKER = (
+    "UPDATE procrastinate_workers SET last_heartbeat = now() - interval '1 minute'",
+    "UPDATE procrastinate_jobs SET status = 'doing', attempts = :attempts, worker_id = :worker",
+)
+# The worker is alive, but it could not save how the job ended.
+LOST_END = (
+    "UPDATE procrastinate_jobs SET status = 'doing', attempts = :attempts, worker_id = :worker",
+    "UPDATE procrastinate_events SET at = now() - interval '2 hours'",
+)
+
+
+@pytest.mark.parametrize("statements", [DEAD_WORKER, LOST_END])
+@pytest.mark.parametrize("attempts", [0, len(RETRY_DELAYS)])
+async def test_stalled_job_is_started_again_until_its_attempts_are_used_up(
+    committed: AsyncSession,
+    settings: Settings,
+    mail_server: type[MailServer],
+    statements: tuple[str, ...],
+    attempts: int,
 ) -> None:
     account = await make_account(committed, email=EMAIL)
     await queue_job(committed, send_changed_notice, account_id=account.id)
-    # A worker that has not answered for a minute, in the middle of the job.
-    await committed.execute(
-        text(
-            "WITH worker AS (INSERT INTO procrastinate_workers (last_heartbeat)"
-            " VALUES (now() - interval '1 minute') RETURNING id)"
-            " UPDATE procrastinate_jobs SET status = 'doing', worker_id = worker.id FROM worker"
-        )
+    worker = await committed.scalar(
+        text("INSERT INTO procrastinate_workers DEFAULT VALUES RETURNING id")
     )
+    for statement in statements:
+        values = {"attempts": attempts, "worker": worker} if ":worker" in statement else {}
+        await committed.execute(text(statement), values)
+    # Two at once, as after a time without any worker.
     await committed.execute(
         text(
             "INSERT INTO procrastinate_jobs (queue_name, task_name, args)"
-            " VALUES ('default', 'jobs.restart_stalled', '{\"timestamp\": 0}')"
+            " SELECT 'default', 'jobs.restart_stalled', '{\"timestamp\": 0}'"
+            " FROM generate_series(1, 2)"
         )
     )
     await committed.commit()
 
+    # The first run can look for due jobs for the last time just before the restart.
+    await run_worker(settings, wait=False)
     await run_worker(settings, wait=False)
 
-    assert [message["To"] for message in mail_server.messages] == [EMAIL]
+    if attempts == 0:
+        assert [message["To"] for message in mail_server.messages] == [EMAIL]
+        assert await _jobs(committed) == []
+    else:
+        assert mail_server.messages == []
+        assert [job.status for job in await _jobs(committed)] == ["failed"]
 
 
 def test_worker_knows_every_task() -> None:

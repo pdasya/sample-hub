@@ -100,7 +100,7 @@ Decided on 2026-12-25: the API uses SQLAlchemy asynchronously (`AsyncSession`), 
 ### Email
 
 - **`smtplib` of the standard library, in a thread**, so sending needs no dependency. Any provider with SMTP works. The connection is encrypted unless `SAMPLE_HUB_SMTP_SECURITY=none`, which is only for a mail server on the same machine.
-- **An email with a code is sent by the API after the change is saved, and not repeated.** If the mail server is down or the API restarts, it is lost, and the person requests a new code. Such an email is of no use later, and the code would have to be stored.
+- **An email of signing up or with a code is sent by the API after the change is saved, and not repeated.** If the mail server is down or the API restarts, it is lost, and the person requests a new code. Such an email is of no use later, and a code would have to be stored.
 - **Every other email is sent by a [stored job](#stored-jobs),** because nobody would notice that it is missing.
 - **The log names the kind of a failure,** without the address.
 - **On a local machine** Mailpit catches every email and shows it at http://localhost:8025.
@@ -108,10 +108,11 @@ Decided on 2026-12-25: the API uses SQLAlchemy asynchronously (`AsyncSession`), 
 ### Stored jobs
 
 - **What must happen after a change is a job:** a row in PostgreSQL, saved in the same transaction as the change. So neither exists without the other. Procrastinate keeps the queue, and a separate process, the worker, runs it. It uses the code and the settings of the API but loads neither FastAPI nor the routes.
-- **A job that fails is repeated 7 times,** after 1, 5 and 15 minutes and then after 1, 3, 6 and 12 hours, together almost a day. An address that the mail server refuses for good is not tried again. A job that was given up stays in the table as `failed`, and the log says so. Nobody is told yet, see [#122](https://github.com/pdasya/sample-hub/issues/122).
+- **A job that fails is repeated 7 times,** after 1, 5 and 15 minutes and then after 1, 3, 6 and 12 hours, together almost a day. Stopping the worker in the middle of a job counts as one of them. An address that the mail server refuses for good is not tried again. A job that was given up stays in the table as `failed`, and the log says so. Nobody is told yet, see [#122](https://github.com/pdasya/sample-hub/issues/122).
 - **A job can run twice,** for example if the worker is killed right after sending an email. So each one must do no harm the second time.
-- **A job whose worker was killed starts again** within about five minutes, as soon as a worker runs.
+- **A job whose worker was killed starts again** within about five minutes, as soon as a worker runs. So does one that has been running for an hour, because then its end could not be saved. After 7 repeats it is given up.
 - **A job holds only ids.** Email addresses, codes and tokens would stay in the table, in its backups and in the log. The worker looks up or creates them when it runs the job.
+- **A new version of the worker starts before the new API.** A worker gives up a job whose task it does not know.
 - **Jobs write no events,** and their table `procrastinate_events` has nothing to do with the [event log](#event-log).
 
 ### Event log

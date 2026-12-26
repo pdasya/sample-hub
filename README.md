@@ -93,7 +93,7 @@ pnpm dev:worker
 pnpm dev:web
 ```
 
-The API then uses port 8000 and reads its settings from `apps/api/local.env`, as the worker does. Without the worker, only the emails with a code are sent. It does not reload changed code: start it again. It signs in to the database as `sample_hub_api`, which cannot change the tables. Run `pnpm db:migrate` again if the database refuses its password: that sets it anew. Migrations sign in as the owner of the tables, with the address in `apps/api/local-migrate.env`.
+The API then uses port 8000 and reads its settings from `apps/api/local.env`, as the worker does. Without the worker, only the emails of signing up and with a code are sent. It does not reload changed code: start it again. It signs in to the database as `sample_hub_api`, which cannot change the tables. Run `pnpm db:migrate` again if the database refuses its password: that sets it anew. Migrations sign in as the owner of the tables, with the address in `apps/api/local-migrate.env`.
 
 ## Check everything
 
