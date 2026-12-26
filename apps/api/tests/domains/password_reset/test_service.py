@@ -122,6 +122,8 @@ GOOGLE = FakeGoogle(
     authorization_endpoint="https://google.example.com",
     token_endpoint="https://google.example.com",
     issuers=frozenset(),
+    scope="openid",
+    sends_email=True,
 )
 
 

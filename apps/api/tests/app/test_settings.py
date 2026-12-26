@@ -3,6 +3,7 @@ from pydantic import ValidationError
 
 from sample_hub_api.app import main
 from sample_hub_api.app.settings import Settings
+from sample_hub_api.shared.db.accounts import Provider
 
 
 @pytest.fixture
@@ -52,6 +53,7 @@ def test_error_about_a_missing_setting_shows_no_passwords(monkeypatch: pytest.Mo
         for pair in (
             ("SMTP_USERNAME", "SMTP_PASSWORD"),
             ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"),
+            ("ORCID_CLIENT_ID", "ORCID_CLIENT_SECRET"),
         )
         for name in pair
     ],
@@ -69,15 +71,36 @@ def test_half_a_login_to_another_service_is_refused(
 
 
 @pytest.mark.usefixtures("required")
-@pytest.mark.parametrize("is_set", [True, False])
-def test_google_is_connected_only_with_its_settings(
-    monkeypatch: pytest.MonkeyPatch, is_set: bool
+@pytest.mark.parametrize("connected", [[], ["google"], ["orcid"], ["google", "orcid"]])
+def test_service_is_connected_only_with_its_settings(
+    monkeypatch: pytest.MonkeyPatch, connected: list[str]
 ) -> None:
-    for name in ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"):
-        monkeypatch.setenv(f"SAMPLE_HUB_{name}", "invented" if is_set else "")
+    for service in ("google", "orcid"):
+        value = "invented" if service in connected else ""
+        monkeypatch.setenv(f"SAMPLE_HUB_{service.upper()}_CLIENT_ID", value)
+        monkeypatch.setenv(f"SAMPLE_HUB_{service.upper()}_CLIENT_SECRET", value)
 
     providers = main._configured_providers(Settings())  # pyright: ignore[reportCallIssue]
 
-    assert [client.redirect_uri for client in providers.values()] == (
-        ["https://hub.example.com/sign-in/google"] if is_set else []
-    )
+    assert [client.redirect_uri for client in providers.values()] == [
+        f"https://hub.example.com/sign-in/{service}" for service in connected
+    ]
+
+
+@pytest.mark.usefixtures("required")
+@pytest.mark.parametrize(
+    ("sandbox", "issuer"), [("", "https://orcid.org"), ("true", "https://sandbox.orcid.org")]
+)
+def test_sandbox_of_orcid_is_used_only_on_request(
+    monkeypatch: pytest.MonkeyPatch, sandbox: str, issuer: str
+) -> None:
+    monkeypatch.setenv("SAMPLE_HUB_ORCID_CLIENT_ID", "invented")
+    monkeypatch.setenv("SAMPLE_HUB_ORCID_CLIENT_SECRET", "invented")
+    monkeypatch.setenv("SAMPLE_HUB_ORCID_SANDBOX", sandbox)
+
+    providers = main._configured_providers(Settings())  # pyright: ignore[reportCallIssue]
+
+    orcid = providers[Provider.ORCID]
+    assert orcid.issuers == {issuer}
+    assert orcid.authorization_endpoint == f"{issuer}/oauth/authorize"
+    assert orcid.token_endpoint == f"{issuer}/oauth/token"

@@ -33,8 +33,8 @@ The password of an account, at most one. An account that signs in another way ha
 
 One row is one account at another service that opens an account here. An account can have several, also of one service. Deleted together with the account. A new password deletes them. The API can read, add and delete rows, but not change them.
 
-- `provider` is `google`.
-- `subject` is the permanent identifier at the service, unique within it. The address there is not stored, because it can change.
+- `provider` is `google` or `orcid`.
+- `subject` is the permanent identifier at the service, unique within it. For ORCID it is the ORCID iD. The address there is not stored, because it can change.
 
 ### `account_sessions`
 
@@ -66,7 +66,7 @@ One row is one browser that signs in with another service and is not finished. I
 
 - `token_hash` is the SHA-256 hash of the token in the cookie of the browser. The token itself is not stored.
 - `is_answered` is set as soon as the service has answered, so that the answer works once.
-- `subject`, `name` and `email` are what the service said. They are empty until then, and also if the answer was refused.
+- `subject`, `name` and `email` are what the service said. They are empty until then, and also if the answer was refused. ORCID sends no address, so `email` stays empty until the person enters it, and `name` is then what the person entered.
 - `is_email_confirmed` means that the service runs the mailbox or that the right code was entered. If the row still exists then, the address has an account, and its password is awaited.
 - `code_hash`, `code_attempts` and `code_expires_at` are as in `sign_ups`. The hash is empty if no code was needed.
 

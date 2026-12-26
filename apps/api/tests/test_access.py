@@ -21,6 +21,7 @@ PUBLIC = {
     ("GET", "/api/external-sign-in/providers"),
     ("POST", "/api/external-sign-in"),
     ("POST", "/api/external-sign-in/answer"),
+    ("POST", "/api/external-sign-in/address"),
     ("POST", "/api/external-sign-in/code"),
     ("POST", "/api/external-sign-in/confirmation"),
     ("POST", "/api/external-sign-in/link"),

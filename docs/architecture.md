@@ -15,22 +15,22 @@ Sample Hub is one application with a small core. Analysis tools such as SeeBand,
 
 ## Stack
 
-| Part                        | Choice                                                                                                    |
-| --------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Interface                   | React, TypeScript, Vite, Tailwind and shadcn, as in seeband-web                                           |
-| Navigation in the web app   | React Router, with the routes listed in code                                                              |
-| Matrix of samples and steps | TanStack Table                                                                                            |
-| Tests of the web app        | Vitest with Testing Library and jsdom, as in seeband-web                                                  |
-| API                         | Python and FastAPI                                                                                        |
-| Requests of the web app     | openapi-fetch with the generated types, and TanStack Query                                                |
-| API types                   | TypeScript types generated from the API's OpenAPI description                                             |
-| Database                    | PostgreSQL 18, with SQLAlchemy and Alembic                                                                |
-| Files                       | Behind an S3-compatible interface, so that the host can change                                            |
-| Job queue                   | Procrastinate, which keeps it in PostgreSQL                                                               |
-| Email                       | SMTP, with Mailpit as the local mail server                                                               |
-| Sign-in                     | Email and password, or Google. ORCID follows with [#203](https://github.com/pdasya/sample-hub/issues/203) |
-| Repository                  | Public, separate from seeband-web                                                                         |
-| Hosting                     | Cloud, provider not chosen. Docker Compose on a local machine until then                                  |
+| Part                        | Choice                                                                   |
+| --------------------------- | ------------------------------------------------------------------------ |
+| Interface                   | React, TypeScript, Vite, Tailwind and shadcn, as in seeband-web          |
+| Navigation in the web app   | React Router, with the routes listed in code                             |
+| Matrix of samples and steps | TanStack Table                                                           |
+| Tests of the web app        | Vitest with Testing Library and jsdom, as in seeband-web                 |
+| API                         | Python and FastAPI                                                       |
+| Requests of the web app     | openapi-fetch with the generated types, and TanStack Query               |
+| API types                   | TypeScript types generated from the API's OpenAPI description            |
+| Database                    | PostgreSQL 18, with SQLAlchemy and Alembic                               |
+| Files                       | Behind an S3-compatible interface, so that the host can change           |
+| Job queue                   | Procrastinate, which keeps it in PostgreSQL                              |
+| Email                       | SMTP, with Mailpit as the local mail server                              |
+| Sign-in                     | Email and password, Google or ORCID                                      |
+| Repository                  | Public, separate from seeband-web                                        |
+| Hosting                     | Cloud, provider not chosen. Docker Compose on a local machine until then |
 
 No real data is uploaded until the university's rules on keeping it in the cloud are known.
 
@@ -77,20 +77,22 @@ Decided on 2026-12-25: the API uses SQLAlchemy asynchronously (`AsyncSession`), 
 
 ### Signing in with another service
 
-Google works today, and ORCID follows with [#203](https://github.com/pdasya/sample-hub/issues/203). Both use OpenID Connect, so they share the code and the rules.
+Google and ORCID both use OpenID Connect, so they share the code and the rules.
 
 - **An account there is recognised by its permanent identifier** (`sub`), never by its email address, which can change and be given to someone else. Later changes of the address there change nothing here.
 - **The first time creates an account,** with the name and the address from the service and a personal workspace. It needs no password.
 - **If the address already has an account, nothing is linked by itself.** The person first enters the password of that account, and then both ways open it. The owner gets an email about it, sent by a [stored job](#stored-jobs).
-- **A new password disconnects the other services.** Whoever had read the mailbox of the owner could have set a password and linked a Google account of their own, and would otherwise keep the access. A sign-in with Google that is under way at that moment gets no session either. The owner connects Google again by entering the new password once.
+- **A new password disconnects the other services.** Whoever had read the mailbox of the owner could have set a password and linked an account of their own at Google or ORCID, and would otherwise keep the access. Such a sign-in that is under way at that moment gets no session either. The owner connects the service again by entering the new password once.
+- **ORCID sends no address,** so the person enters it the first time and confirms it with a code by email, with the rules of signing up. The name comes from ORCID and can be corrected there. A person who hides it in ORCID enters it too. The address can be replaced until it is confirmed, and a code that went to an earlier one stops working.
 - **An address counts as confirmed only if Google runs the mailbox:** Gmail, or Google Workspace, as [Google describes](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token). Google checked any other address once, and it can belong to someone else by now. It gets a code by email, with the rules of signing up. Whether it has an account is said only after the right code.
-- **The browser goes to the service and comes back to the web app** at `/sign-in/google` with a code. The web app passes it to the API, which exchanges it for an ID token with the client secret.
+- **The browser goes to the service and comes back to the web app** at `/sign-in/google` or `/sign-in/orcid` with a code. The web app passes it to the API, which exchanges it for an ID token with the client secret.
 - **The way back, for example to an invitation,** waits in the session storage of the tab, because the history entry does not come back from another site.
 - **An answer works once, and only in the browser that asked for it.** That browser keeps a random token in a cookie like the one of the session. `state`, `nonce` and the PKCE verifier are derived from it, and the database keeps only its SHA-256. Otherwise a link from a stranger could sign a person in to the account of the stranger.
 - **The signature of the ID token is not checked,** because the API gets the token from the service itself over HTTPS. [OpenID Connect](https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation) allows this. Issuer, audience, expiry and nonce are checked. A token that comes from a browser must never be accepted this way.
 - **`urllib` of the standard library, in a thread,** sends the one request that is needed, so there is no dependency for it.
+- **The sandbox of ORCID is only for trying things out.** Anyone can have an ORCID iD there that belongs to someone else in the real ORCID. So a setting chooses one of the two, answers of the other are refused, and one database must never be used with both.
 - **Without its settings a service does not exist:** the API refuses it and the web app shows no button.
-- **Known limits.** There is no page to link or unlink a service later; only a new password unlinks. An account whose only way in is a Google account that no longer exists cannot be opened by its owner. Nothing limits how many sign-ins are started; each one is a small row that is deleted after a day. At most four answers are checked at Google at a time in each API process. So a flood of invented answers makes other people wait for up to 10 seconds and then try again. The limit for each sender comes with [#119](https://github.com/pdasya/sample-hub/issues/119).
+- **Known limits.** There is no page to link or unlink a service later; only a new password unlinks. An account whose only way in is an account at Google or ORCID that no longer exists cannot be opened by its owner. Nothing limits how many sign-ins are started; each one is a small row that is deleted after a day. At most four answers are checked at Google and ORCID at a time in each API process. So a flood of invented answers makes other people wait for up to 10 seconds and then try again. The limit for each sender comes with [#119](https://github.com/pdasya/sample-hub/issues/119).
 
 ### Workspaces
 

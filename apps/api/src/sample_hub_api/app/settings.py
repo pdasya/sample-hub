@@ -43,6 +43,12 @@ class Settings(BaseSettings):
     google_client_id: str | None = None
     google_client_secret: SecretStr | None = None
 
+    # The same for ORCID. Its sandbox is only for trying things out: identifiers there belong to
+    # other people than in the real one.
+    orcid_client_id: str | None = None
+    orcid_client_secret: SecretStr | None = None
+    orcid_sandbox: bool = False
+
     @model_validator(mode="after")
     def _has_whole_smtp_login(self) -> Self:
         if (self.smtp_username is None) != (self.smtp_password is None):
@@ -54,6 +60,14 @@ class Settings(BaseSettings):
         if (self.google_client_id is None) != (self.google_client_secret is None):
             raise ValueError(
                 "Set both SAMPLE_HUB_GOOGLE_CLIENT_ID and SAMPLE_HUB_GOOGLE_CLIENT_SECRET"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _has_whole_orcid_client(self) -> Self:
+        if (self.orcid_client_id is None) != (self.orcid_client_secret is None):
+            raise ValueError(
+                "Set both SAMPLE_HUB_ORCID_CLIENT_ID and SAMPLE_HUB_ORCID_CLIENT_SECRET"
             )
         return self
 

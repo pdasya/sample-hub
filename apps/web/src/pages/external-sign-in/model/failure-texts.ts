@@ -11,6 +11,7 @@ const codeOf = (error: Error) =>
 export const isEnded = (error: Error) =>
   codeOf(error) === ApiErrorCode.ExternalSignInEnded;
 
+/** Both send an email. */
 export const confirmingFailed = (error: Error) => {
   switch (codeOf(error)) {
     case ApiErrorCode.TooManyAttempts:

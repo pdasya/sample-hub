@@ -4,6 +4,7 @@ import { localized, SHARED_STRINGS } from "@shared/config";
 /** Their own names, the same in every language. */
 export const PROVIDER_NAMES: Record<Schema<"Provider">, string> = {
   google: "Google",
+  orcid: "ORCID",
 };
 
 export const PROVIDERS = Object.keys(PROVIDER_NAMES) as Schema<"Provider">[];

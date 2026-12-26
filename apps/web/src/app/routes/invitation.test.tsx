@@ -215,8 +215,10 @@ test("a person with an account signs in and is in the workspace after accepting"
 test("a person without an account signs up and comes back to the invitation", async () => {
   await open();
   await click("link", signedOut.signUp);
-  expect((await field(SIGN_UP_STRINGS.email)).value).toBe(OPEN.details?.email);
-  await type(SIGN_UP_STRINGS.name, INVITED.name);
+  expect((await field(SHARED_STRINGS.person.email)).value).toBe(
+    OPEN.details?.email,
+  );
+  await type(SHARED_STRINGS.person.name, INVITED.name);
   await type(SIGN_UP_STRINGS.password, PASSWORD);
   await type(SHARED_STRINGS.newPassword.confirm, PASSWORD);
   await click("button", SIGN_UP_STRINGS.submit);

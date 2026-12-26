@@ -192,6 +192,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/external-sign-in/address": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enter External Sign In Address
+         * @description Takes the address that the service did not send, and sends a code to it.
+         *
+         *     Works again with another address until one is confirmed: the code for the earlier one stops
+         *     working. The answer does not tell whether the address has an account. The limit on emails is the
+         *     one of signing up. A sign-in that waits for no address: 410 with `external_sign_in_ended`.
+         */
+        post: operations["enter_external_sign_in_address"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/external-sign-in/code": {
         parameters: {
             query?: never;
@@ -545,6 +569,19 @@ export interface components {
             email: string;
         };
         /**
+         * EnterAddressStep
+         * @description The service sends no address, so the person enters it. `name` is null if it sent none.
+         */
+        EnterAddressStep: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            step: "enter_address";
+            /** Name */
+            name: string | null;
+        };
+        /**
          * EnterCodeStep
          * @description A code was sent to `email`, because the service does not vouch for this address.
          */
@@ -620,6 +657,16 @@ export interface components {
              * Format: password
              */
             password: string;
+        };
+        /**
+         * ExternalSignInAddress
+         * @description The name that others will see here, and the address to confirm.
+         */
+        ExternalSignInAddress: {
+            /** Name */
+            name: string;
+            /** Email */
+            email: string;
         };
         /**
          * ExternalSignInAnswer
@@ -784,7 +831,7 @@ export interface components {
          * @description A service that people can sign in with instead of a password.
          * @enum {string}
          */
-        Provider: "google";
+        Provider: "google" | "orcid";
         /** Readiness */
         Readiness: {
             /**
@@ -1246,7 +1293,40 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SignedInStep"] | components["schemas"]["EnterCodeStep"] | components["schemas"]["LinkAccountStep"];
+                    "application/json": components["schemas"]["SignedInStep"] | components["schemas"]["EnterAddressStep"] | components["schemas"]["EnterCodeStep"] | components["schemas"]["LinkAccountStep"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    enter_external_sign_in_address: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExternalSignInAddress"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnterCodeStep"];
                 };
             };
             /** @description Any error */

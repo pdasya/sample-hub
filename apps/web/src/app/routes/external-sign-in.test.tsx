@@ -36,10 +36,13 @@ vi.hoisted(() => {
 const API = "/api/external-sign-in";
 const GOOGLE_URL = "https://accounts.google.com/invented";
 const ANSWER_PATH = "/sign-in/google?state=invented-state&code=invented-code";
+const ORCID_ANSWER_PATH =
+  "/sign-in/orcid?state=invented-state&code=invented-code";
 const EMAIL = "person@example.com";
 const GOOGLE_BUTTON = EXTERNAL_SIGN_IN_STRINGS.continueWith("Google");
+const PERSON = SHARED_STRINGS.person;
 const CODE_STRINGS = SHARED_STRINGS.emailCode;
-const { link, noPassword, failed } = EXTERNAL_STEP_STRINGS;
+const { address, link, noPassword, failed } = EXTERNAL_STEP_STRINGS;
 const PERSONAL: Schema<"WorkspaceSummary"> = {
   id: "00000000-0000-0000-0000-0000000000a1",
   is_personal: true,
@@ -60,6 +63,10 @@ const SIGNED_IN: Schema<"SignedInStep"> = {
 const ENTER_CODE: Schema<"EnterCodeStep"> = {
   step: "enter_code",
   email: EMAIL,
+};
+const ENTER_ADDRESS: Schema<"EnterAddressStep"> = {
+  step: "enter_address",
+  name: "Invented Person",
 };
 const LINK: Schema<"LinkAccountStep"> = {
   step: "link_account",
@@ -368,4 +375,125 @@ test("a code answered after the person has left the page does not pull them back
   await answerNow();
 
   expect(router.state.location.pathname).toBe(PATHS.signIn);
+});
+
+/** Leads to the form for the address, as ORCID answers. */
+const showAddressForm = async (step = ENTER_ADDRESS) => {
+  server.answers.set(`${API}/answer`, () => Response.json(step));
+  server.answers.set(`${API}/address`, () => Response.json(ENTER_CODE));
+  await show(ORCID_ANSWER_PATH);
+};
+const nameField = async () =>
+  (await screen.findByLabelText<HTMLInputElement>(PERSON.name)).value;
+
+test("without an address from ORCID the person enters one and confirms it", async () => {
+  await showAddressForm();
+  expect(await nameField()).toBe("Invented Person");
+  expect(document.activeElement).toBe(screen.getByLabelText(PERSON.email));
+
+  await fill(PERSON.email, ` ${EMAIL} `);
+  await click(address.submit);
+  await fill(CODE_STRINGS.label, "482913");
+  await click(CODE_STRINGS.submit);
+
+  await expectPath(HOME);
+  expect(bodiesOf(`${API}/answer`)).toEqual([
+    { provider: "orcid", code: "invented-code", state: "invented-state" },
+  ]);
+  expect(bodiesOf(`${API}/address`)).toEqual([
+    { name: "Invented Person", email: EMAIL },
+  ]);
+  expect(bodiesOf(`${API}/confirmation`)).toEqual([{ code: "482913" }]);
+});
+
+test("a hidden name is entered as well", async () => {
+  await showAddressForm({ ...ENTER_ADDRESS, name: null });
+  expect(await nameField()).toBe("");
+  expect(document.activeElement).toBe(screen.getByLabelText(PERSON.name));
+
+  await click(address.submit);
+
+  expect(await screen.findByText(PERSON.nameMissing)).toBeTruthy();
+  expect(screen.getByText(SHARED_STRINGS.emailInvalid)).toBeTruthy();
+  expect(bodiesOf(`${API}/address`)).toEqual([]);
+});
+
+test("a wrong address can be replaced from the page with the code", async () => {
+  await showAddressForm();
+  await fill(PERSON.name, "Another Name");
+  await fill(PERSON.email, "typo@example.com");
+  await click(address.submit);
+
+  await click(CODE_STRINGS.changeEmail);
+
+  expect(await nameField()).toBe("Another Name");
+  await fill(PERSON.email, EMAIL);
+  await click(address.submit);
+  expect(await screen.findByLabelText(CODE_STRINGS.label)).toBeTruthy();
+  expect(bodiesOf(`${API}/address`)).toEqual([
+    { name: "Another Name", email: "typo@example.com" },
+    { name: "Another Name", email: EMAIL },
+  ]);
+});
+
+test("an address that the API refuses is shown at its field", async () => {
+  await showAddressForm();
+  server.answers.set(`${API}/address`, () =>
+    Response.json(
+      {
+        code: ApiErrorCode.ValidationError,
+        message: "for developers",
+        details: [
+          { location: ["body", "email"], code: "string_pattern", message: "" },
+        ],
+      },
+      { status: 422 },
+    ),
+  );
+  await fill(PERSON.email, EMAIL);
+  await click(address.submit);
+
+  expect(await screen.findByText(SHARED_STRINGS.emailInvalid)).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test.each([
+  [
+    429,
+    ApiErrorCode.TooManyAttempts,
+    SHARED_STRINGS.tooManyEmails.title,
+    address.submit,
+  ],
+  [
+    410,
+    ApiErrorCode.ExternalSignInEnded,
+    failed.ended.title,
+    failed.ended.action,
+  ],
+])(
+  "an address refused with %i %s says what to do",
+  async (status, code, title, action) => {
+    await showAddressForm();
+    server.answers.set(`${API}/address`, () => refusal(status, code));
+    await fill(PERSON.email, EMAIL);
+    await click(address.submit);
+
+    expect(await screen.findByText(title)).toBeTruthy();
+    expect(screen.getByRole("button", { name: action })).toBeTruthy();
+  },
+);
+
+test("a sign-in that ended on the page with the code leads to the sign-in screen", async () => {
+  await showAddressForm();
+  await fill(PERSON.email, EMAIL);
+  await click(address.submit);
+  server.answers.set(`${API}/confirmation`, () =>
+    refusal(410, ApiErrorCode.ExternalSignInEnded),
+  );
+  await fill(CODE_STRINGS.label, "482913");
+  await click(CODE_STRINGS.submit);
+
+  await click(failed.ended.action);
+
+  await expectPath(PATHS.signIn);
 });

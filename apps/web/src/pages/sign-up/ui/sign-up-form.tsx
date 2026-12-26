@@ -2,21 +2,19 @@ import { useMutation } from "@tanstack/react-query";
 import { type SubmitEvent, useEffect, useRef, useState } from "react";
 
 import { apiRequest, type Schema } from "@shared/api";
-import { SHARED_STRINGS } from "@shared/config";
 import {
   findConfirmationProblemWhileTyping,
   passwordLength,
 } from "@shared/lib/new-password";
 import { Button } from "@shared/ui/button";
 import { FailureAlert } from "@shared/ui/failure-alert";
-import { Field } from "@shared/ui/field";
 import { NewPasswordFields } from "@shared/ui/new-password-fields";
+import { PersonFields } from "@shared/ui/person-fields";
 
 import { SIGN_UP_STRINGS } from "../config/strings";
 import { failureTexts } from "../model/failure-texts";
 import {
   findProblems,
-  NameProblem,
   readProblems,
   type SignUpProblems,
 } from "../model/sign-up-problems";
@@ -25,16 +23,6 @@ type SignUpValues = Schema<"SignUpRequest">;
 
 const hasProblems = (problems: SignUpProblems) =>
   Object.keys(problems).length > 0;
-
-const nameError = (problem: NameProblem | undefined) => {
-  if (problem === undefined) {
-    return undefined;
-  }
-
-  return problem === NameProblem.Missing
-    ? SIGN_UP_STRINGS.nameMissing
-    : SIGN_UP_STRINGS.nameInvalid;
-};
 
 export const SignUpForm = ({
   initialValues,
@@ -124,27 +112,11 @@ export const SignUpForm = ({
       {signUp.isError && !hasProblems(readProblems(signUp.error)) && (
         <FailureAlert texts={failureTexts(signUp.error)} />
       )}
-      <Field
-        ref={name}
-        label={SIGN_UP_STRINGS.name}
-        error={nameError(problems.name)}
-        type="text"
-        name="name"
-        autoComplete="name"
-        placeholder={SIGN_UP_STRINGS.namePlaceholder}
-        defaultValue={initialValues.name}
-      />
-      <Field
-        ref={email}
-        label={SIGN_UP_STRINGS.email}
-        error={
-          problems.email === undefined ? undefined : SHARED_STRINGS.emailInvalid
-        }
-        type="email"
-        name="email"
-        autoComplete="username"
-        placeholder={SHARED_STRINGS.emailPlaceholder}
-        defaultValue={initialValues.email}
+      <PersonFields
+        nameRef={name}
+        emailRef={email}
+        problems={problems}
+        defaultValues={initialValues}
       />
       <NewPasswordFields
         passwordRef={password}

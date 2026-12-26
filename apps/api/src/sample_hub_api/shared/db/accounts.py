@@ -80,6 +80,7 @@ class Provider(StrEnum):
     """A service that people can sign in with instead of a password."""
 
     GOOGLE = "google"
+    ORCID = "orcid"
 
     @property
     def label(self) -> str:
@@ -87,7 +88,7 @@ class Provider(StrEnum):
         return _PROVIDER_LABELS[self]
 
 
-_PROVIDER_LABELS = {Provider.GOOGLE: "Google"}
+_PROVIDER_LABELS = {Provider.GOOGLE: "Google", Provider.ORCID: "ORCID"}
 _PROVIDER_CHECK = f"provider IN ({', '.join(f"'{provider}'" for provider in Provider)})"
 _SUBJECT_CHECK = "char_length(subject) BETWEEN 1 AND 255"
 
@@ -117,7 +118,8 @@ class ExternalAccount(Base):
 class ExternalSignIn(Base):
     """One browser on its way through signing in at another service.
 
-    The identity is empty until the service has answered. The row is deleted when the person is
+    The identity is empty until the service has answered. Without an address, the person has to
+    enter one. The row is deleted when the person is
     signed in, so it is kept longer only if the address still has to be confirmed, or belongs to an
     account that the person has to sign in to first.
     """
@@ -128,8 +130,8 @@ class ExternalSignIn(Base):
         CheckConstraint("octet_length(token_hash) = 32", name="token_hash"),
         CheckConstraint(_PROVIDER_CHECK, name="provider"),
         CheckConstraint(
-            "num_nulls(subject, name, email) = 3"
-            " OR (num_nulls(subject, name, email) = 0 AND is_answered)",
+            "num_nulls(subject, name, email) = 3 OR (is_answered AND subject IS NOT NULL"
+            " AND (name IS NOT NULL OR email IS NULL))",
             name="identity",
         ),
         CheckConstraint("email IS NOT NULL OR NOT is_email_confirmed", name="is_email_confirmed"),
@@ -138,7 +140,11 @@ class ExternalSignIn(Base):
         CheckConstraint(EMAIL_CHECK, name="email"),
         CheckConstraint("starts_with(code_hash, '$argon2id$')", name="code_hash"),
         CheckConstraint("code_attempts >= 0", name="code_attempts"),
-        CheckConstraint("num_nulls(code_hash, code_expires_at) <> 1", name="code"),
+        CheckConstraint(
+            "num_nulls(code_hash, code_expires_at) <> 1"
+            " AND (email IS NOT NULL OR code_hash IS NULL)",
+            name="code",
+        ),
     )
 
     # SHA-256 of the token in the cookie of this browser. What is sent to the service is derived

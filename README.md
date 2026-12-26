@@ -87,6 +87,16 @@ The button is there only if the API knows a client of Google. Everything else wo
 
 With another `SAMPLE_HUB_PORT` the redirect address has that port, and Google needs to know it too.
 
+### Sign in with ORCID
+
+This works the same way, with the [sandbox of ORCID](https://info.orcid.org/documentation/integration-guide/sandbox-testing-server/), a copy for trying things out:
+
+1. Create an account in the [sandbox](https://sandbox.orcid.org/register). It sends emails only to addresses at [mailinator.com](https://www.mailinator.com), whose mailboxes everyone can read, so use an invented name.
+2. Confirm the address, then open "Developer tools" in the menu of the account and add an application with the redirect address `http://localhost:5173/sign-in/orcid`.
+3. Put the client ID and the secret into `.env` and start the application again.
+
+The real ORCID accepts only HTTPS addresses. An installation that uses it leaves out `SAMPLE_HUB_ORCID_SANDBOX`. Never connect one database first to the sandbox and then to the real ORCID: the same ORCID iD can belong to two different people there.
+
 ### In the background
 
 To start in the background, without passing on changes: `docker compose up --build --wait`, and `docker compose down` to stop.

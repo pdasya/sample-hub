@@ -288,9 +288,13 @@ async def test_database_refuses_a_wrong_external_account(
         ({}, "external_sign_ins_token_hash_key"),
         ({"provider": "invented"}, "external_sign_ins_provider_check"),
         ({"subject": None}, "external_sign_ins_identity_check"),
+        ({"name": None}, "external_sign_ins_identity_check"),
         ({"is_answered": False}, "external_sign_ins_identity_check"),
         (
-            {"subject": None, "name": None, "email": None, "is_email_confirmed": True},
+            {
+                **dict.fromkeys(("subject", "name", "email", "code_hash", "code_expires_at")),
+                "is_email_confirmed": True,
+            },
             "external_sign_ins_is_email_confirmed_check",
         ),
         ({"subject": ""}, "external_sign_ins_subject_check"),
@@ -298,6 +302,7 @@ async def test_database_refuses_a_wrong_external_account(
         ({"email": "person"}, "external_sign_ins_email_check"),
         ({"code_hash": "123456"}, "external_sign_ins_code_hash_check"),
         ({"code_hash": None}, "external_sign_ins_code_check"),
+        ({"email": None}, "external_sign_ins_code_check"),
         ({"code_attempts": -1}, "external_sign_ins_code_attempts_check"),
     ],
 )
@@ -314,6 +319,7 @@ async def test_database_refuses_a_wrong_external_sign_in(
         "is_email_confirmed": False,
         "code_hash": "$argon2id$invented",
         "code_attempts": 0,
+        "code_expires_at": datetime.now(UTC),
     }
     # Plain SQL, because the model refuses a value that is not hashed before it is sent.
     insert = text(
@@ -321,7 +327,7 @@ async def test_database_refuses_a_wrong_external_sign_in(
         " (token_hash, provider, is_answered, subject, name, email, is_email_confirmed,"
         " code_hash, code_attempts, code_expires_at)"
         " VALUES (:token_hash, :provider, :is_answered, :subject, :name, :email,"
-        " :is_email_confirmed, :code_hash, :code_attempts, now())"
+        " :is_email_confirmed, :code_hash, :code_attempts, :code_expires_at)"
     )
     await session.execute(insert, valid)
 

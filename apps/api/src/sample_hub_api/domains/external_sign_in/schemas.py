@@ -6,7 +6,13 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from sample_hub_api.shared.db.accounts import Provider
 from sample_hub_api.shared.http.sign_in import CurrentAccount
-from sample_hub_api.shared.schemas import CodeText, EmailAddress, PasswordText, ResponseModel
+from sample_hub_api.shared.schemas import (
+    CodeText,
+    EmailAddress,
+    NameText,
+    PasswordText,
+    ResponseModel,
+)
 
 
 class SignInProviders(ResponseModel):
@@ -37,6 +43,15 @@ class ExternalSignInAnswer(BaseModel):
     state: Annotated[str, Field(max_length=2048)]
 
 
+class ExternalSignInAddress(BaseModel):
+    """The name that others will see here, and the address to confirm."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: NameText
+    email: EmailAddress
+
+
 class ExternalSignInCode(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -59,6 +74,13 @@ class SignedInStep(ResponseModel):
     account: CurrentAccount
 
 
+class EnterAddressStep(ResponseModel):
+    """The service sends no address, so the person enters it. `name` is null if it sent none."""
+
+    step: Literal["enter_address"] = "enter_address"
+    name: str | None
+
+
 class EnterCodeStep(ResponseModel):
     """A code was sent to `email`, because the service does not vouch for this address."""
 
@@ -78,6 +100,6 @@ class LinkAccountStep(ResponseModel):
 
 
 ExternalSignInStep = Annotated[
-    SignedInStep | EnterCodeStep | LinkAccountStep, Field(discriminator="step")
+    SignedInStep | EnterAddressStep | EnterCodeStep | LinkAccountStep, Field(discriminator="step")
 ]
 ConfirmedAddressStep = Annotated[SignedInStep | LinkAccountStep, Field(discriminator="step")]

@@ -2,6 +2,13 @@ import { localized, SHARED_STRINGS } from "@shared/config";
 
 export const EXTERNAL_STEP_STRINGS = localized({
   en: {
+    address: {
+      title: "Add your email",
+      explanation: (provider: string) =>
+        `${provider} does not share your email. Enter it once, and we send a code to it.`,
+      submit: "Send the code",
+      submitting: "Sending the code…",
+    },
     confirm: {
       title: "Confirm your email",
       explanation: (provider: string) =>

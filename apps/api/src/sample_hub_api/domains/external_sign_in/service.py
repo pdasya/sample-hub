@@ -2,6 +2,7 @@
 
 That account is recognised by its permanent identifier, never by its email address. The address
 only matters when it is used here for the first time: a confirmed one gets an account of its own.
+ORCID sends no address, so the person enters it.
 If it already has one, nothing is linked until the person has signed in to it.
 
 A sign-in that is under way writes no events. A created account and a linked one do.
@@ -67,6 +68,13 @@ class SignedIn:
 
 
 @dataclass(frozen=True, slots=True)
+class AddressMissing:
+    """The person has to enter an address. `name` is None if the service sent none."""
+
+    name: str | None
+
+
+@dataclass(frozen=True, slots=True)
 class CodeSent:
     email: Email
 
@@ -115,7 +123,7 @@ async def take_answer(
     code: str,
     state: str,
     previous_token: str | None,
-) -> SignedIn | CodeSent | AddressTaken:
+) -> SignedIn | AddressMissing | CodeSent | AddressTaken:
     flow_secrets = FlowSecrets(token)
     client = clients.get(provider)
     # An answer for another browser ends nothing here: a link from a stranger can bring one.
@@ -142,10 +150,31 @@ async def take_answer(
     account = await _find_account(session, provider, identity.subject)
     if account is not None:
         return await _sign_in(session, token, account, previous_token)
-    if not identity.is_email_confirmed:
-        return CodeSent(await _ask_for_code(session, token, identity))
     flow = await _save_identity(session, token, identity)
+    if identity.email is None:
+        await session.commit()
+        return AddressMissing(identity.name)
+    if not identity.is_email_confirmed:
+        return CodeSent(await _send_code(session, token, identity.email))
     return await _use_confirmed_address(session, token, flow, previous_token)
+
+
+async def enter_address(session: AsyncSession, token: str, *, name: str, email: str) -> Email:
+    """Returns the email with a code. The address can be replaced until it is confirmed."""
+    flow_id = await session.scalar(
+        update(ExternalSignIn)
+        .where(
+            _is_open(token),
+            ExternalSignIn.subject.is_not(None),
+            ExternalSignIn.is_email_confirmed.is_(False),
+        )
+        # A code that went to another address must not confirm this one.
+        .values(name=name, email=email, code_hash=None, code_expires_at=None)
+        .returning(ExternalSignIn.id)
+    )
+    if flow_id is None:
+        raise ExternalSignInEndedError
+    return await _send_code(session, token, email)
 
 
 async def renew_code(session: AsyncSession, token: str) -> Email:
@@ -288,11 +317,6 @@ async def _save_identity(session: AsyncSession, token: str, identity: Identity) 
     return flow
 
 
-async def _ask_for_code(session: AsyncSession, token: str, identity: Identity) -> Email:
-    await _save_identity(session, token, identity)
-    return await _send_code(session, token, identity.email)
-
-
 async def _send_code(session: AsyncSession, token: str, email: str) -> Email:
     """The email is the same if the address has an account: only its reader may find that out."""
     await count_email(session, email)
@@ -301,10 +325,14 @@ async def _send_code(session: AsyncSession, token: str, email: str) -> Email:
     code_hash = await hash_in_thread(code)
 
     await delete_attempts(session, EMAIL_LIMIT)
-    # The address can have been confirmed in the meantime.
+    # The address can have been confirmed or replaced in the meantime.
     provider = await session.scalar(
         update(ExternalSignIn)
-        .where(_is_open(token), ExternalSignIn.is_email_confirmed.is_(False))
+        .where(
+            _is_open(token),
+            ExternalSignIn.email == email,
+            ExternalSignIn.is_email_confirmed.is_(False),
+        )
         .values(code_hash=code_hash, code_attempts=0, code_expires_at=func.now() + CODE_LIFETIME)
         .returning(ExternalSignIn.provider)
     )

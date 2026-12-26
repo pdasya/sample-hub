@@ -35,6 +35,8 @@ export const EmailCodeForm = <Step,>({
   closed: {
     isClosed: (error: Error) => boolean;
     texts: { title: string; explanation: string; action: string };
+    /** Otherwise `onChangeEmail`. */
+    onAction?: () => void;
   };
   onChangeEmail: () => void;
 }) => {
@@ -109,7 +111,12 @@ export const EmailCodeForm = <Step,>({
   const error = renew.error ?? confirm.error;
 
   if (error !== null && closed.isClosed(error)) {
-    return <ClosedForm texts={closed.texts} onAction={onChangeEmail} />;
+    return (
+      <ClosedForm
+        texts={closed.texts}
+        onAction={closed.onAction ?? onChangeEmail}
+      />
+    );
   }
 
   const problem = isIncomplete

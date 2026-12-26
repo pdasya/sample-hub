@@ -69,8 +69,10 @@ class FlowSecrets:
 @dataclass(frozen=True, slots=True)
 class Identity:
     subject: str
-    name: str
-    email: str
+    # None if the person hides it there.
+    name: str | None
+    # None if the service does not send it.
+    email: str | None
     # True only if the service itself runs the mailbox. Otherwise the address was checked once, and
     # can belong to someone else by now.
     is_email_confirmed: bool
@@ -82,7 +84,7 @@ class _Claims(BaseModel):
     exp: int
     nonce: str
     sub: str = Field(min_length=1, max_length=255)
-    email: EmailAddress
+    email: EmailAddress | None = None
     email_verified: bool = False
     # The organisation whose Google Workspace the account belongs to.
     hd: str | None = None
@@ -99,6 +101,9 @@ class ProviderClient:
     authorization_endpoint: str
     token_endpoint: str
     issuers: frozenset[str]
+    scope: str
+    sends_email: bool
+    prompt: str | None = None
 
     def authorization_url(self, secrets: FlowSecrets) -> str:
         """Where the browser goes to sign in."""
@@ -107,14 +112,14 @@ class ProviderClient:
             "client_id": self.client_id,
             "redirect_uri": self.redirect_uri,
             "response_type": "code",
-            "scope": "openid email profile",
+            "scope": self.scope,
             "state": secrets.state,
             "nonce": secrets.nonce,
             "code_challenge": base64.urlsafe_b64encode(challenge).rstrip(b"=").decode(),
             "code_challenge_method": "S256",
-            # Otherwise a browser with one Google account signs in with it without asking.
-            "prompt": "select_account",
         }
+        if self.prompt is not None:
+            query["prompt"] = self.prompt
         return f"{self.authorization_endpoint}?{urlencode(query)}"
 
     async def identify(self, code: str, secrets: FlowSecrets) -> Identity:
@@ -136,17 +141,25 @@ class ProviderClient:
         finally:
             _free_connections.release()
         try:
-            claims = _Claims.model_validate(_read_payload(answer["id_token"]))
+            # ORCID puts the name next to the ID token instead of into it.
+            claims = _Claims.model_validate(
+                {"name": answer.get("name"), **_read_payload(answer["id_token"])}
+            )
         except (LookupError, TypeError, AttributeError, ValueError):
             # Without the cause: it can quote the token or the address.
             raise ProviderFailedError("The answer holds no usable ID token") from None
         self._check(claims, secrets)
+        name = _clean_name(claims.name or "") or None
+        if not self.sends_email:
+            return Identity(claims.sub, name, email=None, is_email_confirmed=False)
         email = claims.email
+        if email is None:
+            raise ProviderFailedError("The ID token holds no address")
         return Identity(
             subject=claims.sub,
-            name=_clean_name(claims.name or "") or email.partition("@")[0],
+            name=name or email.partition("@")[0],
             email=email,
-            is_email_confirmed=_is_run_by_google(claims),
+            is_email_confirmed=_is_run_by_google(email, claims),
         )
 
     def _check(self, claims: _Claims, secrets: FlowSecrets) -> None:
@@ -175,12 +188,38 @@ def google_client(client_id: str, client_secret: SecretStr, *, web_url: str) -> 
         authorization_endpoint="https://accounts.google.com/o/oauth2/v2/auth",
         token_endpoint="https://oauth2.googleapis.com/token",
         issuers=frozenset({"https://accounts.google.com", "accounts.google.com"}),
+        scope="openid email profile",
+        sends_email=True,
+        # Otherwise a browser with one Google account signs in with it without asking.
+        prompt="select_account",
     )
 
 
-def _is_run_by_google(claims: _Claims) -> bool:
+def orcid_client(
+    client_id: str, client_secret: SecretStr, *, web_url: str, is_sandbox: bool
+) -> ProviderClient:
+    """https://orcid.org/.well-known/openid-configuration lists the addresses.
+
+    The sandbox is a copy for trying things out. Anyone can take an identifier there that belongs to
+    someone else in the real ORCID, so one database must never see both.
+    """
+    issuer = "https://sandbox.orcid.org" if is_sandbox else "https://orcid.org"
+    return ProviderClient(
+        client_id=client_id,
+        client_secret=client_secret,
+        redirect_uri=f"{web_url}/sign-in/{Provider.ORCID}",
+        authorization_endpoint=f"{issuer}/oauth/authorize",
+        token_endpoint=f"{issuer}/oauth/token",
+        issuers=frozenset({issuer}),
+        scope="openid",
+        # The address is not part of ORCID's answer, whatever the person allows.
+        sends_email=False,
+    )
+
+
+def _is_run_by_google(email: str, claims: _Claims) -> bool:
     """https://developers.google.com/identity/gsi/web/guides/verify-google-id-token"""
-    is_gmail = claims.email.lower().endswith("@gmail.com")
+    is_gmail = email.lower().endswith("@gmail.com")
     return claims.email_verified and (is_gmail or bool(claims.hd))
 
 

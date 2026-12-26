@@ -378,6 +378,9 @@
                       "$ref": "#/components/schemas/SignedInStep"
                     },
                     {
+                      "$ref": "#/components/schemas/EnterAddressStep"
+                    },
+                    {
                       "$ref": "#/components/schemas/EnterCodeStep"
                     },
                     {
@@ -389,10 +392,53 @@
                     "propertyName": "step",
                     "mapping": {
                       "signed_in": "#/components/schemas/SignedInStep",
+                      "enter_address": "#/components/schemas/EnterAddressStep",
                       "enter_code": "#/components/schemas/EnterCodeStep",
                       "link_account": "#/components/schemas/LinkAccountStep"
                     }
                   }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/external-sign-in/address": {
+      "post": {
+        "tags": [
+          "external-sign-in"
+        ],
+        "summary": "Enter External Sign In Address",
+        "description": "Takes the address that the service did not send, and sends a code to it.\n\nWorks again with another address until one is confirmed: the code for the earlier one stops\nworking. The answer does not tell whether the address has an account. The limit on emails is the\none of signing up. A sign-in that waits for no address: 410 with `external_sign_in_ended`.",
+        "operationId": "enter_external_sign_in_address",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExternalSignInAddress"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnterCodeStep"
                 }
               }
             }
@@ -1258,6 +1304,34 @@
         "title": "CurrentAccount",
         "description": "The person who is signed in."
       },
+      "EnterAddressStep": {
+        "properties": {
+          "step": {
+            "type": "string",
+            "const": "enter_address",
+            "title": "Step",
+            "default": "enter_address"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step",
+          "name"
+        ],
+        "title": "EnterAddressStep",
+        "description": "The service sends no address, so the person enters it. `name` is null if it sent none."
+      },
       "EnterCodeStep": {
         "properties": {
           "step": {
@@ -1386,6 +1460,30 @@
         ],
         "title": "ExternalAccountLink",
         "description": "`email` is the address from the step before, and `password` the one of its account here."
+      },
+      "ExternalSignInAddress": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "pattern": "^[A-Za-z0-9!#$%&'*+/=^_`{|}~-]+(\\.[A-Za-z0-9!#$%&'*+/=^_`{|}~-]+)*@[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$",
+            "title": "Email"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "email"
+        ],
+        "title": "ExternalSignInAddress",
+        "description": "The name that others will see here, and the address to confirm."
       },
       "ExternalSignInAnswer": {
         "properties": {
@@ -1727,7 +1825,8 @@
       "Provider": {
         "type": "string",
         "enum": [
-          "google"
+          "google",
+          "orcid"
         ],
         "title": "Provider",
         "description": "A service that people can sign in with instead of a password."

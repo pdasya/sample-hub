@@ -23,7 +23,7 @@ def linked_email(to: str, *, provider: str) -> Email:
         subject=f"{provider} was connected to your Sample Hub account",
         heading=f"{provider} was connected",
         body=(
-            f"A {provider} account with this address can now sign in to your Sample Hub account.",
+            f"You can now sign in to your Sample Hub account with {provider} too.",
             "If it was not you, someone knows your password and can read your email. Secure your "
             'mailbox first, then set a new password with "Forgot password?" on the sign-in page. '
             f"That also disconnects {provider}.",

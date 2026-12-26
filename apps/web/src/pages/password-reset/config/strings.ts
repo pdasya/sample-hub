@@ -4,7 +4,7 @@ export const PASSWORD_RESET_STRINGS = localized({
   en: {
     title: "Reset password",
     explanation:
-      "We'll email you a 6-digit code. An account created with Google has no password to reset.",
+      "We'll email you a 6-digit code. An account created with Google or ORCID has no password to reset.",
     email: "Email",
     submit: "Send code",
     submitting: "Sending the code…",

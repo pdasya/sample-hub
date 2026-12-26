@@ -141,7 +141,7 @@ const type = (input: HTMLInputElement, value: string) => {
 const openForm = async () => {
   await router.navigate(PATHS.signUp);
   show();
-  await field(SIGN_UP_STRINGS.name);
+  await field(SHARED_STRINGS.person.name);
 };
 
 const sendForm = async (
@@ -149,8 +149,8 @@ const sendForm = async (
   confirmation = values.password ?? VALUES.password,
 ) => {
   const { name, email, password } = { ...VALUES, ...values };
-  type(await field(SIGN_UP_STRINGS.name), name);
-  type(await field(SIGN_UP_STRINGS.email), email);
+  type(await field(SHARED_STRINGS.person.name), name);
+  type(await field(SHARED_STRINGS.person.email), email);
   type(await field(SIGN_UP_STRINGS.password), password);
   type(await field(PASSWORD_STRINGS.confirm), confirmation);
   click(SIGN_UP_STRINGS.submit);
@@ -217,11 +217,11 @@ describe("the form", () => {
         <RouterProvider router={router} />
       </QueryClientProvider>,
     );
-    type(await field(SIGN_UP_STRINGS.name), VALUES.name);
+    type(await field(SHARED_STRINGS.person.name), VALUES.name);
 
     await act(() => queryClient.invalidateQueries());
 
-    expect((await field(SIGN_UP_STRINGS.name)).value).toBe(VALUES.name);
+    expect((await field(SHARED_STRINGS.person.name)).value).toBe(VALUES.name);
   });
 
   test("does not pull back a person who has left it", async () => {
@@ -298,8 +298,8 @@ describe("the form", () => {
     await openForm();
     const fields = await Promise.all(
       [
-        SIGN_UP_STRINGS.name,
-        SIGN_UP_STRINGS.email,
+        SHARED_STRINGS.person.name,
+        SHARED_STRINGS.person.email,
         SIGN_UP_STRINGS.password,
         PASSWORD_STRINGS.confirm,
       ].map(field),
@@ -320,10 +320,12 @@ describe("the form", () => {
     await openForm();
     await sendForm({ name: " ", email: "person", password: "short" });
 
-    expect(screen.getByText(SIGN_UP_STRINGS.nameMissing)).toBeTruthy();
+    expect(screen.getByText(SHARED_STRINGS.person.nameMissing)).toBeTruthy();
     expect(screen.getByText(SHARED_STRINGS.emailInvalid)).toBeTruthy();
     expect(screen.getByText(PASSWORD_STRINGS.tooShort(5))).toBeTruthy();
-    expect(document.activeElement).toBe(await field(SIGN_UP_STRINGS.name));
+    expect(document.activeElement).toBe(
+      await field(SHARED_STRINGS.person.name),
+    );
     expect(server.received).toEqual([]);
   });
 
@@ -351,10 +353,10 @@ describe("the form", () => {
     expect(await screen.findByText(PASSWORD_STRINGS.tooEasy)).toBeTruthy();
     expect(screen.getByText(SHARED_STRINGS.emailInvalid)).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
-    const email = await field(SIGN_UP_STRINGS.email);
+    const email = await field(SHARED_STRINGS.person.email);
     expect(document.activeElement).toBe(email);
     expect([
-      (await field(SIGN_UP_STRINGS.name)).value,
+      (await field(SHARED_STRINGS.person.name)).value,
       email.value,
       (await field(SIGN_UP_STRINGS.password)).value,
     ]).toEqual([VALUES.name, VALUES.email, VALUES.password]);
@@ -513,16 +515,16 @@ describe("the code", () => {
     expect(screen.queryByLabelText(CODE_STRINGS.label)).toBeNull();
 
     fireEvent.click(button);
-    expect((await field(SIGN_UP_STRINGS.name)).value).toBe(VALUES.name);
+    expect((await field(SHARED_STRINGS.person.name)).value).toBe(VALUES.name);
   });
 
   test("can go to another address, without filling in the rest again", async () => {
     await openCode();
     click(CODE_STRINGS.changeEmail);
 
-    const email = await field(SIGN_UP_STRINGS.email);
+    const email = await field(SHARED_STRINGS.person.email);
     expect([
-      (await field(SIGN_UP_STRINGS.name)).value,
+      (await field(SHARED_STRINGS.person.name)).value,
       email.value,
       (await field(SIGN_UP_STRINGS.password)).value,
     ]).toEqual([VALUES.name, VALUES.email, VALUES.password]);

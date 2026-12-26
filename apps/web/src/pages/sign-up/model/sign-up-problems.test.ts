@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
 
 import { PasswordProblem } from "@shared/lib/new-password";
+import { NameProblem } from "@shared/lib/person-problems";
 
-import { findProblems, NameProblem } from "./sign-up-problems";
+import { findProblems } from "./sign-up-problems";
 
 test("nothing is wrong with a form that is filled in", () => {
   expect(

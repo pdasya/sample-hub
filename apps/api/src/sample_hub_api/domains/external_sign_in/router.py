@@ -13,8 +13,10 @@ from sample_hub_api.domains.external_sign_in import service
 from sample_hub_api.domains.external_sign_in.providers import ProviderClient, ProviderFailedError
 from sample_hub_api.domains.external_sign_in.schemas import (
     ConfirmedAddressStep,
+    EnterAddressStep,
     EnterCodeStep,
     ExternalAccountLink,
+    ExternalSignInAddress,
     ExternalSignInAnswer,
     ExternalSignInCode,
     ExternalSignInRequest,
@@ -155,12 +157,34 @@ async def answer_external_sign_in(
         raise ApiError(HTTPStatus.BAD_GATEWAY, "provider_failed", str(error)) from error
     except TooManyAttemptsError as error:
         raise too_many_attempts(error) from error
+    if isinstance(result, service.AddressMissing):
+        return EnterAddressStep(name=result.name)
     if isinstance(result, service.CodeSent):
         mailer.send_soon(result.email)
         return EnterCodeStep(email=result.email.to)
     if isinstance(result, service.AddressTaken):
         return LinkAccountStep(email=result.email, has_password=result.has_password)
     return _finish(response, result, session_cookie, flow_cookie)
+
+
+@router.post("/address")
+async def enter_external_sign_in_address(
+    body: ExternalSignInAddress, session: DatabaseSession, mailer: RequestMailer, token: FlowToken
+) -> EnterCodeStep:
+    """Takes the address that the service did not send, and sends a code to it.
+
+    Works again with another address until one is confirmed: the code for the earlier one stops
+    working. The answer does not tell whether the address has an account. The limit on emails is the
+    one of signing up. A sign-in that waits for no address: 410 with `external_sign_in_ended`.
+    """
+    try:
+        email = await service.enter_address(session, token, name=body.name, email=body.email)
+    except service.ExternalSignInEndedError as error:
+        raise _ended() from error
+    except TooManyAttemptsError as error:
+        raise too_many_attempts(error) from error
+    mailer.send_soon(email)
+    return EnterCodeStep(email=email.to)
 
 
 @router.post("/code", status_code=HTTPStatus.NO_CONTENT)

@@ -10,6 +10,7 @@ from sample_hub_api.app.settings import Settings, open_configured_mailer
 from sample_hub_api.domains.external_sign_in.providers import (
     ProviderClient,
     google_client,
+    orcid_client,
 )
 from sample_hub_api.domains.external_sign_in.router import router as external_sign_in_router
 from sample_hub_api.domains.health.router import router as health_router
@@ -34,6 +35,13 @@ def _configured_providers(settings: Settings) -> dict[Provider, ProviderClient]:
     if settings.google_client_id and settings.google_client_secret:
         providers[Provider.GOOGLE] = google_client(
             settings.google_client_id, settings.google_client_secret, web_url=web_url
+        )
+    if settings.orcid_client_id and settings.orcid_client_secret:
+        providers[Provider.ORCID] = orcid_client(
+            settings.orcid_client_id,
+            settings.orcid_client_secret,
+            web_url=web_url,
+            is_sandbox=settings.orcid_sandbox,
         )
     return providers
 

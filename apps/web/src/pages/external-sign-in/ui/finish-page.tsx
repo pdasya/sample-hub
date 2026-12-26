@@ -19,9 +19,10 @@ import { AuthLayout } from "@widgets/auth-layout";
 import { EXTERNAL_STEP_STRINGS } from "../config/strings";
 import { confirmingFailed, isEnded } from "../model/failure-texts";
 import { pendingState, readPendingStep } from "../model/pending-step";
+import { AddressForm } from "./address-form";
 import { LinkForm } from "./link-form";
 
-const { confirm, link, noPassword, failed } = EXTERNAL_STEP_STRINGS;
+const { address, confirm, link, noPassword, failed } = EXTERNAL_STEP_STRINGS;
 
 /** What is left after another service has said who the person is. */
 export const FinishPage = () => {
@@ -57,7 +58,37 @@ export const FinishPage = () => {
   const signIn = (step: Schema<"SignedInStep">) =>
     startSession(queryClient, step.account);
 
+  const goOn = (...step: Parameters<typeof pendingState>) => {
+    void navigate(PATHS.finishExternalSignIn, {
+      state: { ...returning, ...pendingState(...step) },
+      replace: true,
+    });
+  };
+
+  if (pending.step === "enter_address") {
+    return (
+      <AuthLayout>
+        <PageHeading title={address.title} />
+        <AddressForm
+          initialValues={
+            pending.entered ?? {
+              name: pending.name ?? "",
+              email: returning.email,
+            }
+          }
+          providerName={providerName}
+          onCodeSent={(step, entered) => {
+            goOn(step, pending.provider, entered);
+          }}
+          onLeave={backToSignIn}
+        />
+      </AuthLayout>
+    );
+  }
+
   if (pending.step === "enter_code") {
+    const { entered, provider } = pending;
+
     return (
       <AuthLayout>
         <PageHeading title={confirm.title} />
@@ -79,19 +110,27 @@ export const FinishPage = () => {
           }}
           onConfirmed={(step) => {
             if (step.step === "link_account") {
-              void navigate(PATHS.finishExternalSignIn, {
-                state: {
-                  ...returning,
-                  ...pendingState(step, pending.provider),
-                },
-                replace: true,
-              });
+              goOn(step, provider);
             }
           }}
           onRenew={() => apiRequest("post", "/api/external-sign-in/code")}
           failureTexts={confirmingFailed}
-          closed={{ isClosed: isEnded, texts: failed.ended }}
-          onChangeEmail={backToSignIn}
+          closed={{
+            isClosed: isEnded,
+            texts: failed.ended,
+            onAction: backToSignIn,
+          }}
+          onChangeEmail={() => {
+            if (entered === undefined) {
+              backToSignIn();
+            } else {
+              goOn(
+                { step: "enter_address", name: entered.name },
+                provider,
+                entered,
+              );
+            }
+          }}
         />
       </AuthLayout>
     );

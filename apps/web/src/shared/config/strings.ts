@@ -15,6 +15,13 @@ export const SHARED_STRINGS = localized({
       explanation:
         "We send at most 5 within an hour. Try again later, up to an hour from now.",
     },
+    person: {
+      name: "Full name",
+      namePlaceholder: "As colleagues should see it",
+      nameMissing: "Enter your name",
+      nameInvalid: "Use at most 200 characters, all in one line",
+      email: "Work email",
+    },
     showPassword: "Show password",
     hidePassword: "Hide password",
     newPassword: {

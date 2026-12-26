@@ -3,11 +3,6 @@ import { localized, SHARED_STRINGS } from "@shared/config";
 export const SIGN_UP_STRINGS = localized({
   en: {
     title: "Create your account",
-    name: "Full name",
-    namePlaceholder: "As colleagues should see it",
-    nameMissing: "Enter your name",
-    nameInvalid: "Use at most 200 characters, all in one line",
-    email: "Work email",
     password: "Password",
     submit: "Create account",
     submitting: "Sending the code…",
