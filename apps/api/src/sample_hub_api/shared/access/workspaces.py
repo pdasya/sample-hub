@@ -23,35 +23,44 @@ class WorkspaceAccess:
     role: Role
 
 
-def _roles(account_id: UUID) -> Subquery:
-    """One row for each workspace that this person may open."""
-    personal = select(Workspace.id.label("workspace_id"), literal(Role.OWNER.value).label("role"))
-    shared = select(WorkspaceMember.workspace_id, WorkspaceMember.role).join(
-        Workspace, Workspace.id == WorkspaceMember.workspace_id
+def workspace_roles() -> Subquery:
+    """One row for each workspace and each person who may open it. Filter it by one of the two."""
+    personal = select(
+        Workspace.id.label("workspace_id"),
+        Workspace.personal_account_id.label("account_id"),
+        literal(Role.OWNER.value).label("role"),
     )
+    shared = select(
+        WorkspaceMember.workspace_id, WorkspaceMember.account_id, WorkspaceMember.role
+    ).join(Workspace, Workspace.id == WorkspaceMember.workspace_id)
     return union_all(
-        personal.where(Workspace.personal_account_id == account_id),
+        personal.where(Workspace.personal_account_id.is_not(None)),
         # A member row of a personal workspace must open it to nobody.
-        shared.where(
-            WorkspaceMember.account_id == account_id, Workspace.personal_account_id.is_(None)
-        ),
+        shared.where(Workspace.personal_account_id.is_(None)),
     ).subquery()
 
 
 def open_workspace_ids(account_id: UUID) -> Select[UUID]:
     """For every query that is not about one workspace: `workspace_id.in_(open_workspace_ids(…))`.
 
-    Only for reading: it also returns workspaces where the person is a Viewer.
+    Only for reading: it also returns workspaces where the person is a Viewer. For anything that
+    belongs to a series, use `open_series_ids()` of `shared/access/series.py`: a series can be
+    closed to a part of its workspace.
 
     A subquery and not a condition, because a condition on `workspaces` in a query for another
     table would silently let every row through if the join was forgotten.
     """
-    return select(_roles(account_id).c.workspace_id)
+    roles = workspace_roles()
+    return select(roles.c.workspace_id).where(roles.c.account_id == account_id)
 
 
 def _open_workspaces(account_id: UUID) -> Select[Workspace, str]:
-    roles = _roles(account_id)
-    return select(Workspace, roles.c.role).join(roles, roles.c.workspace_id == Workspace.id)
+    roles = workspace_roles()
+    return (
+        select(Workspace, roles.c.role)
+        .join(roles, roles.c.workspace_id == Workspace.id)
+        .where(roles.c.account_id == account_id)
+    )
 
 
 async def list_open_workspaces(
