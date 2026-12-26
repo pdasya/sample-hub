@@ -46,7 +46,7 @@ export const findConfirmationProblem = (
 ) => {
   if (
     findPasswordProblem(password) !== undefined ||
-    password === confirmation
+    password.normalize("NFC") === confirmation.normalize("NFC")
   ) {
     return undefined;
   }
