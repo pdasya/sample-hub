@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LoaderCircleIcon, LogOutIcon } from "lucide-react";
+import type { ComponentProps } from "react";
 import { useNavigate } from "react-router";
 
 import { apiRequest, sessionQuery } from "@shared/api";
@@ -8,6 +9,14 @@ import { Button } from "@shared/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@shared/ui/tooltip";
 
 import { APP_STRINGS } from "../config/strings";
+
+/**
+ * The tooltip repeats the name of the button, which a screen reader would read out twice. Radix adds
+ * the attribute even when the trigger or the button sets it to undefined.
+ */
+const UndescribedButton = (props: ComponentProps<typeof Button>) => (
+  <Button {...props} aria-describedby={undefined} />
+);
 
 export const SignedInPerson = () => {
   const queryClient = useQueryClient();
@@ -38,9 +47,8 @@ export const SignedInPerson = () => {
           {account?.name}
         </span>
         <Tooltip>
-          {/* The tooltip repeats the name of the button, which would be read out twice. */}
-          <TooltipTrigger asChild aria-describedby={undefined}>
-            <Button
+          <TooltipTrigger asChild>
+            <UndescribedButton
               variant="ghost"
               size="icon"
               className="size-11 lg:size-8.5"
@@ -60,7 +68,7 @@ export const SignedInPerson = () => {
               ) : (
                 <LogOutIcon aria-hidden="true" />
               )}
-            </Button>
+            </UndescribedButton>
           </TooltipTrigger>
           <TooltipContent>{buttonName}</TooltipContent>
         </Tooltip>

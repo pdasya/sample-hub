@@ -527,10 +527,12 @@ test("the icon for signing out shows its name on keyboard focus", async () => {
   await open(SCREENS.series);
   await screen.findByText(PERSON.name);
 
-  fireEvent.focus(screen.getByRole("button", { name: APP_STRINGS.signOut }));
+  const button = screen.getByRole("button", { name: APP_STRINGS.signOut });
+  fireEvent.focus(button);
 
   const hint = await screen.findByRole("tooltip");
   expect(hint.textContent).toBe(APP_STRINGS.signOut);
+  expect(button.hasAttribute("aria-describedby")).toBe(false);
 });
 
 test("opening the menu on a phone does not put the focus on signing out", async () => {
