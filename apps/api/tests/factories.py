@@ -25,6 +25,7 @@ from sample_hub_api.shared.db.workspaces import (
     Workspace,
     WorkspaceMember,
 )
+from sample_hub_api.shared.quantities import find_unit
 
 PASSWORD = "invented-password"
 
@@ -116,6 +117,8 @@ async def make_series(
 
 
 async def make_parameter(session: AsyncSession, series: Series, **values: Any) -> SeriesParameter:
+    if "unit_id" not in values:
+        values["unit_id"] = (await find_unit(session, "number", "1")).id
     defaults = {"name": f"parameter {next(_numbers)}"}
     parameter = SeriesParameter(series_id=series.id, **{**defaults, **values})
     session.add(parameter)
