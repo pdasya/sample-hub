@@ -290,6 +290,14 @@ describe("the new password", () => {
   });
 });
 
+test("a lost answer says that the password may already be changed", async () => {
+  await openChange();
+  server.isReachable = false;
+  await save();
+
+  await findAlert(FAILED.lostConnection.explanation);
+});
+
 describe("a new code", () => {
   test("replaces the old one and leaves the typed password", async () => {
     await openChange();
@@ -297,7 +305,7 @@ describe("a new code", () => {
     type(await passwordField(), PASSWORD);
     click(CODE_STRINGS.sendNew);
 
-    expect(await screen.findByText(CODE_STRINGS.newSent)).toBeTruthy();
+    expect(await screen.findByText(CHANGE.newCodeSent)).toBeTruthy();
     const code = await codeField();
     expect(code.value).toBe("");
     expect(document.activeElement).toBe(code);

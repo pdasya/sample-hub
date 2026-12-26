@@ -31,7 +31,6 @@ export const SHARED_STRINGS = localized({
       expired: "This code no longer works. Send a new one.",
       sendNew: "Send a new code",
       sendingNew: "Sending a new code…",
-      newSent: "We sent a new code. The old one no longer works.",
       noEmail: "No email? Check the spam folder, or",
       changeEmail: "use a different email",
     },

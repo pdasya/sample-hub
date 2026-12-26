@@ -7,12 +7,13 @@ const STRINGS = SHARED_STRINGS.emailCode;
 export const NewCodeButton = ({
   isBusy,
   isSending,
-  isSent,
+  sentText,
   onSend,
 }: {
   isBusy: boolean;
   isSending: boolean;
-  isSent: boolean;
+  /** Undefined until a new code was sent. */
+  sentText: string | undefined;
   onSend: () => void;
 }) => (
   <>
@@ -30,7 +31,7 @@ export const NewCodeButton = ({
       role="status"
       className="text-[13px] text-success-foreground empty:-mt-3"
     >
-      {isSent && STRINGS.newSent}
+      {sentText}
     </div>
   </>
 );

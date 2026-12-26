@@ -1,9 +1,8 @@
-import type { Schema } from "@shared/api";
+import { readDetails, type Schema } from "@shared/api";
 import { looksLikeEmail } from "@shared/lib/email";
 import {
   findPasswordProblem,
   type PasswordProblem,
-  readDetails,
   readPasswordProblem,
 } from "@shared/lib/new-password";
 

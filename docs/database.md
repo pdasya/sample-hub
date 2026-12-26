@@ -30,14 +30,14 @@ The password of an account, at most one. An account that signs in another way ha
 
 ### `account_sessions`
 
-One row is one signed-in browser. A session ends when its row is deleted or when it expires. Deleting the account deletes all its sessions. Expired rows are deleted when someone signs in.
+One row is one signed-in browser. A session ends when its row is deleted or when it expires. A new password and deleting the account delete all its sessions. Expired rows are deleted when someone signs in.
 
 - `token_hash` is the SHA-256 hash of the token that the browser gets. The token itself is not stored.
 - `expires_at` is the moment from which the session is no longer valid.
 
 ### `sign_in_attempts`
 
-One row counts the attempts to sign in with one address, whether it has an account or not. It is deleted when that address signs in or gets a new password, or when anyone signs in after `resets_at`.
+One row counts the attempts to sign in with one address, whether it has an account or not. It is deleted when that address signs in or gets a new password, or when anyone signs in or gets a new password after `resets_at`.
 
 - `email_hash` is the SHA-256 hash of the address in lower case. The address itself is not stored, because it may belong to a stranger.
 - `attempts` stops at the limit: refused attempts are not counted.

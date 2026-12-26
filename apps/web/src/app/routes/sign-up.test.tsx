@@ -419,7 +419,7 @@ describe("the code", () => {
 
     click(CODE_STRINGS.sendNew);
 
-    expect(await screen.findByText(CODE_STRINGS.newSent)).toBeTruthy();
+    expect(await screen.findByText(CONFIRM.newCodeSent)).toBeTruthy();
     expect(screen.queryByText(CODE_STRINGS.expired)).toBeNull();
     expect(code.value).toBe("");
     expect(document.activeElement).toBe(code);

@@ -41,6 +41,12 @@ export class ApiError extends Error {
   }
 }
 
+/** The details of a request that the API found wrong. Empty if it failed for another reason. */
+export const readDetails = (error: Error | null) =>
+  error instanceof ApiError && error.code === ApiErrorCode.ValidationError
+    ? error.details
+    : [];
+
 interface ApiErrorFields {
   code: ApiErrorCode;
   message: string;

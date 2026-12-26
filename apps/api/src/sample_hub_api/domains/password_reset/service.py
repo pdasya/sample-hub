@@ -116,11 +116,12 @@ async def finish_password_reset(
         action="account_password.changed",
         changes=[Change(kind="account_password", id=stored_password.id, old={}, new={})],
     )
+    # In the order of signing in: both also delete rows of others, and could block each other.
+    await delete_attempts(session, SIGN_IN_LIMIT, email)
     await end_all_sessions(session, account.id)
     if previous_token:
         await end_session(session, previous_token)
     await delete_attempts(session, CODES_LIMIT, email)
-    await delete_attempts(session, SIGN_IN_LIMIT, email)
     token = await start_session(session, account.id)
     await session.commit()
     return account, token, password_changed_email(account.email)

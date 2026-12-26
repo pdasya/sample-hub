@@ -1,8 +1,8 @@
 import { type SubmitEvent, useEffect, useRef, useState } from "react";
 
+import { readDetails } from "@shared/api";
 import { SHARED_STRINGS } from "@shared/config";
 import { looksLikeEmail } from "@shared/lib/email";
-import { readDetails } from "@shared/lib/new-password";
 import { Button } from "@shared/ui/button";
 import { FailureAlert } from "@shared/ui/failure-alert";
 import { Field } from "@shared/ui/field";

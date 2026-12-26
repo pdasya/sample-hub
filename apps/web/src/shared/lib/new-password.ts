@@ -1,4 +1,4 @@
-import { ApiError, ApiErrorCode } from "../api";
+import { readDetails } from "../api";
 
 export enum PasswordProblem {
   TooShort,
@@ -22,12 +22,6 @@ export const isLongEnough = (length: number) => length >= PASSWORD_MIN_LENGTH;
 /** What can be seen without the API, which checks everything again and more. */
 export const findPasswordProblem = (password: string) =>
   isLongEnough(passwordLength(password)) ? undefined : PasswordProblem.TooShort;
-
-/** The details of a request that the API found wrong. Empty if it failed for another reason. */
-export const readDetails = (error: Error | null) =>
-  error instanceof ApiError && error.code === ApiErrorCode.ValidationError
-    ? error.details
-    : [];
 
 /** What the API refused about the password. Undefined if it did not refuse it. */
 export const readPasswordProblem = (error: Error | null) => {

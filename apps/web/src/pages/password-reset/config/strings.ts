@@ -19,8 +19,15 @@ export const PASSWORD_RESET_STRINGS = localized({
       signsOut: "Your other browsers will be signed out.",
       submit: "Save and sign in",
       submitting: "Saving…",
+      newCodeSent:
+        "If there is such an account, we sent it a new code. Use the newest one.",
     },
     failed: {
+      lostConnection: {
+        title: "The connection was lost",
+        explanation:
+          "Your password may already be changed. When you are online again, try to sign in with the new one first.",
+      },
       tooManyCodes: {
         title: "Too many wrong codes",
         explanation:

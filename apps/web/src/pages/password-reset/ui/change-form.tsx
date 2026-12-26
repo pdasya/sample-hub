@@ -176,7 +176,7 @@ export const ChangeForm = ({
         <NewCodeButton
           isBusy={isBusy}
           isSending={renew.isPending}
-          isSent={renew.isSuccess}
+          sentText={renew.isSuccess ? STRINGS.newCodeSent : undefined}
           onSend={sendNewCode}
         />
       </form>
