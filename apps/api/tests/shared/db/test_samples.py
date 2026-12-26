@@ -12,6 +12,7 @@ from sqlalchemy.pool import NullPool
 
 from sample_hub_api.shared.db.accounts import Account
 from sample_hub_api.shared.db.base import Base
+from sample_hub_api.shared.db.pieces import PieceKind
 from sample_hub_api.shared.db.samples import (
     Sample,
     SampleParameterValue,
@@ -25,9 +26,11 @@ from tests.factories import (
     make_account,
     make_parameter,
     make_personal_workspace,
+    make_piece,
     make_sample,
     make_series,
     make_shared_workspace,
+    make_synthesis,
 )
 
 
@@ -384,6 +387,25 @@ async def test_deleting_takes_only_the_parts_of_a_sample_or_a_series(
     await session.delete(series)
     await session.flush()
     assert await session.scalar(select(func.count()).select_from(SeriesParameter)) == 0
+
+
+async def test_what_has_material_in_it_cannot_be_deleted(owner_session: AsyncSession) -> None:
+    session = owner_session
+    account = await make_account(session)
+    series = await make_series(session, await make_personal_workspace(session, account), account)
+    synthesis = await make_synthesis(session, series)
+    sample = await make_sample(session, series, synthesis_id=synthesis.id)
+    pellet = await make_piece(session, sample, kind=PieceKind.PELLET)
+    await make_piece(session, sample, kind=PieceKind.BAR, cut_from_id=pellet.id)
+
+    for parent, constraint in (
+        (synthesis, "samples_synthesis_id_series_id_fkey"),
+        (sample, "pieces_sample_id_series_id_fkey"),
+        (pellet, "pieces_cut_from_id_series_id_cut_from_kind_fkey"),
+    ):
+        with pytest.raises(IntegrityError, match=constraint):
+            async with session.begin_nested():
+                await session.delete(parent)
 
 
 @pytest.mark.parametrize(

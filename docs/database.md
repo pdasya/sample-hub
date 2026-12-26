@@ -2,7 +2,7 @@
 
 What the tables mean and how they belong together. The columns with their types are in the models in [`shared/db`](../apps/api/src/sample_hub_api/shared/db), and the rules for writing tables are in the [database skill](../.claude/skills/database/SKILL.md).
 
-So far there are only the tables for accounts, workspaces, quantities with their units, series with their samples, and the event log. The tables for syntheses, pieces, steps, attempts and files come with their own tasks, see the [Roadmap](https://github.com/pdasya/sample-hub/issues/157).
+So far there are only the tables for accounts, workspaces, quantities with their units, series with their samples, syntheses and pieces, and the event log. The tables for steps, attempts and files come with their own tasks, see the [Roadmap](https://github.com/pdasya/sample-hub/issues/157).
 
 The API signs in as the role `sample_hub_api`, which owns no table and gets its rights table by table in the migrations.
 
@@ -172,6 +172,11 @@ erDiagram
     accounts ||--o{ series : "owns"
     series ||--o{ series_parameters : "varies"
     series ||--o{ samples : "consists of"
+    series ||--o{ syntheses : "is made in"
+    syntheses |o--o{ samples : "is shared by"
+    series ||--o{ pieces : "contains"
+    samples ||--o{ pieces : "is divided into"
+    pieces |o--o{ pieces : "is cut into"
     accounts |o--o{ samples : "is in charge of"
     samples ||--o{ sample_parameter_values : "has"
     series_parameters ||--o{ sample_parameter_values : "is given by"
@@ -179,7 +184,7 @@ erDiagram
     samples ||--o{ sample_tags : "is marked with"
 ```
 
-The rules for changing a series are in ["Series"](architecture.md#series). No route uses the tables of samples yet. The API cannot delete a series or a sample; that comes with the trash, see [#87](https://github.com/pdasya/sample-hub/issues/87).
+The rules for changing a series are in ["Series"](architecture.md#series). No route uses the tables of samples, syntheses and pieces yet. The API cannot delete a series, a synthesis, a sample or a piece; that comes with the trash, see [#87](https://github.com/pdasya/sample-hub/issues/87).
 
 Parameters, values and tags have no `version` of their own. Whoever changes one also raises the `version` of its series or sample in the same transaction, so that two people do not overwrite each other. The database does not check this.
 
@@ -201,11 +206,20 @@ One row is one quantity that varies in a series, such as a composition or an ann
 - `name` is unique within the series. Upper and lower case differ.
 - `unit_id` is the unit in which the values were entered. It also says which quantity varies, because each unit belongs to one. The API cannot change it, because that would change what every value means.
 
+### `syntheses`
+
+One row is one batch of material. Several samples of a series can share it, for example when parts of it are annealed at different temperatures. A series with syntheses cannot be deleted, nor a synthesis with samples. The API cannot move a synthesis to another series, because the steps done on it belong to the plan of its series. The API cannot delete a synthesis that has lost its samples either, so it keeps its label. The link between a repeated synthesis and the earlier one comes with [#75](https://github.com/pdasya/sample-hub/issues/75).
+
+- `workspace_id` is always the one of the series, as in `samples`.
+- `label` is what people call the ID of the synthesis. The rules are those of `samples.label`. It is unique among the syntheses of the workspace.
+- `version` goes up with every change, as in `workspace_members`.
+
 ### `samples`
 
 One row is one sample: one combination of the parameters of its series. A repeated synthesis gives another sample with the same values, so a combination can occur more than once. A series or an account with samples cannot be deleted. The API cannot move a sample to another series.
 
 - `workspace_id` is always the one of the series. It is repeated here so that the database can keep `label` unique in the workspace.
+- `synthesis_id` is the batch that the sample comes from, always one of the same series. Empty means that it is not known yet. The database does not check that the values of the samples of one batch fit together.
 - `label` is what people call the ID of the sample and write on its container. It is unique within the workspace, and two that differ only in upper and lower case count as the same. Invisible characters and the special spaces and dashes that a table or a file name can bring along are refused, because two labels could then look the same. Letters of different alphabets that look alike are not recognised. The key of the row is `id`.
 - `composition` is the nominal composition, as typed. Empty means that none was given.
 - `storage_place` says where the sample is, in the words of the group. Empty means unknown.
@@ -223,6 +237,18 @@ One row is the value of one parameter for one sample. If there is no row, the va
 ### `sample_tags`
 
 One row is one tag of one sample. A sample cannot have the same tag twice, whatever the letter case. Deleted together with the sample.
+
+### `pieces`
+
+One row is one piece of a sample with a record of its own: a crystal, a powder, a pellet, a bar or a disc. A sample with pieces cannot be deleted, nor a pellet that something was cut from. Dimensions, the storage place and dropping a piece come with [#72](https://github.com/pdasya/sample-hub/issues/72).
+
+- `workspace_id` and `series_id` are always the ones of the sample.
+- `sample_id` is the sample that the piece belongs to now. A crystal that moves to another sample stays the same row, so everything that refers to it moves along. The event of the move names both samples. A piece can move only within its series. The database does not check that both samples come from the same synthesis. Every service that moves pieces has to, or the piece would get the weighing of another batch.
+- `label` is what people call the ID of the piece. The rules are those of `samples.label`. It is unique among the pieces of the workspace, so a piece can keep it when it moves. The database does not check that it differs from the labels of samples and syntheses.
+- `kind` is `crystal`, `powder`, `pellet`, `bar` or `disc`. The API can correct a wrong one, because it cannot delete the piece.
+- `cut_from_id` is the pellet that a bar or a disc was cut from. These two always have one, and the other kinds never do. The pellet is of the same series, but can belong to another sample, because each of the two can move alone.
+- `cut_from_kind` is always `pellet`. The database fills it in and uses it to refuse a bar that was cut from anything else.
+- `version` goes up with every change, as in `workspace_members`.
 
 ## Stored jobs
 
