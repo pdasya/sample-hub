@@ -19,7 +19,7 @@ import {
   type Schema,
   sessionQuery,
 } from "@shared/api";
-import { PATHS, SHARED_STRINGS } from "@shared/config";
+import { PATHS, SHARED_STRINGS, workspacePaths } from "@shared/config";
 
 import { APP_STRINGS } from "../config/strings";
 import { router } from "./router";
@@ -40,6 +40,14 @@ const PERSON: Schema<"CurrentAccount"> = {
   email: "person@example.com",
 };
 const PASSWORD = "invented-password";
+const PERSONAL: Schema<"WorkspaceSummary"> = {
+  id: "00000000-0000-0000-0000-0000000000a1",
+  is_personal: true,
+  name: null,
+  version: 1,
+  role: "owner",
+};
+const SCREENS = workspacePaths(PERSONAL.id);
 
 const refusal = (status: number, code: ApiErrorCode) =>
   Response.json({ code, message: "for developers", details: [] }, { status });
@@ -73,9 +81,15 @@ const answer = async (request: Request): Promise<Response> => {
     return new Response(null, { status: 204 });
   }
 
-  return server.isSignedIn
-    ? Response.json(server.account)
-    : refusal(401, ApiErrorCode.NotSignedIn);
+  if (!server.isSignedIn) {
+    return refusal(401, ApiErrorCode.NotSignedIn);
+  }
+
+  return Response.json(
+    new URL(request.url).pathname === "/api/workspaces"
+      ? [PERSONAL]
+      : server.account,
+  );
 };
 
 beforeEach(() => {
@@ -129,13 +143,13 @@ const currentAddress = () => {
 };
 
 test("after signing in, the page that sent the person to sign in opens", async () => {
-  await open("/samples?search=INVENTED-01#row");
+  await open(`${SCREENS.samples}?search=INVENTED-01#row`);
   await signIn(` ${PERSON.email} `);
 
   expect(
     await screen.findByRole("heading", { name: APP_STRINGS.screens.samples }),
   ).toBeTruthy();
-  expect(currentAddress()).toBe("/samples?search=INVENTED-01#row");
+  expect(currentAddress()).toBe(`${SCREENS.samples}?search=INVENTED-01#row`);
   expect(server.received).toEqual([
     { email: PERSON.email, password: PASSWORD },
   ]);
@@ -146,7 +160,7 @@ test("the sign-in screen opened directly leads to Home", async () => {
   await signIn();
 
   await waitFor(() => {
-    expect(currentAddress()).toBe(PATHS.home);
+    expect(currentAddress()).toBe(SCREENS.home);
   });
 });
 
@@ -179,7 +193,7 @@ test.each([PATHS.signIn, PATHS.signUp])(
   "a failed check of the session does not show %s to a signed-in person",
   async (path) => {
     server.isSignedIn = true;
-    const queryClient = await open("/series");
+    const queryClient = await open(SCREENS.series);
     await screen.findByText(PERSON.name);
     server.isReachable = false;
     await queryClient.invalidateQueries({ queryKey: sessionQuery.queryKey });
@@ -197,7 +211,7 @@ test("an address of another site is not opened after signing in", async () => {
   await open(PATHS.signIn, { returnPath: "//example.com" });
 
   await waitFor(() => {
-    expect(currentAddress()).toBe(PATHS.home);
+    expect(currentAddress()).toBe(SCREENS.home);
   });
 });
 
@@ -323,7 +337,7 @@ const OTHER_PERSON = {
 
 test("a person who signs in in this tab gets nothing that was loaded for another", async () => {
   server.isSignedIn = true;
-  const queryClient = await open("/series");
+  const queryClient = await open(SCREENS.series);
   await screen.findByText(PERSON.name);
   queryClient.setQueryData(["/api/samples"], ["INVENTED-01"]);
 
@@ -338,7 +352,7 @@ test("a person who signs in in this tab gets nothing that was loaded for another
 
 test("a person who signs in in another tab gets nothing that was loaded for another", async () => {
   server.isSignedIn = true;
-  const queryClient = await open("/series");
+  const queryClient = await open(SCREENS.series);
   await screen.findByText(PERSON.name);
   queryClient.setQueryData(["/api/samples"], ["INVENTED-01"]);
 
@@ -351,7 +365,7 @@ test("a person who signs in in another tab gets nothing that was loaded for anot
 
 test("signing out in another tab drops what was loaded, also when the server is then lost", async () => {
   server.isSignedIn = true;
-  const queryClient = await open("/series");
+  const queryClient = await open(SCREENS.series);
   await screen.findByText(PERSON.name);
   queryClient.setQueryData(["/api/samples"], ["INVENTED-01"]);
 
@@ -362,7 +376,7 @@ test("signing out in another tab drops what was loaded, also when the server is 
 
   server.isReachable = false;
   await queryClient.invalidateQueries({ queryKey: ["/api/session"] });
-  await act(() => router.navigate("/series"));
+  await act(() => router.navigate(SCREENS.series));
   expect(screen.queryByText(PERSON.name)).toBeNull();
   expect(
     screen.queryByRole("heading", { name: APP_STRINGS.screens.series }),
@@ -380,7 +394,7 @@ test("the first check of the session leaves alone what a public page loads", asy
 });
 
 test("the focus follows into the sign-in screen and into the page after it", async () => {
-  await open("/series");
+  await open(SCREENS.series);
   const email = await emailField();
   expect(document.activeElement).toBe(email);
 
@@ -392,7 +406,7 @@ test("the focus follows into the sign-in screen and into the page after it", asy
 
 test("a session that has ended leads to signing in and back", async () => {
   server.isSignedIn = true;
-  const queryClient = await open("/series");
+  const queryClient = await open(SCREENS.series);
   await screen.findByRole("heading", { name: APP_STRINGS.screens.series });
 
   server.isSignedIn = false;
@@ -409,13 +423,13 @@ test("a session that has ended leads to signing in and back", async () => {
   await signIn();
 
   await waitFor(() => {
-    expect(currentAddress()).toBe("/series");
+    expect(currentAddress()).toBe(SCREENS.series);
   });
 });
 
 test("without a connection the open screen stays", async () => {
   server.isSignedIn = true;
-  const queryClient = await open("/series");
+  const queryClient = await open(SCREENS.series);
   const heading = { name: APP_STRINGS.screens.series };
   await screen.findByRole("heading", heading);
 
@@ -427,7 +441,7 @@ test("without a connection the open screen stays", async () => {
 test("a server that cannot be reached at the start can be tried again", async () => {
   server.isSignedIn = true;
   server.isReachable = false;
-  await open("/series");
+  await open(SCREENS.series);
   // The query is repeated once by itself, after a second.
   const retry = await screen.findByRole(
     "button",
@@ -445,7 +459,7 @@ test("a server that cannot be reached at the start can be tried again", async ()
 
 test("signing out forgets what was loaded and asks to sign in", async () => {
   server.isSignedIn = true;
-  const queryClient = await open("/series");
+  const queryClient = await open(SCREENS.series);
   await screen.findByText(PERSON.name);
   queryClient.setQueryData(["/api/samples"], ["INVENTED-01"]);
 
@@ -458,8 +472,8 @@ test("signing out forgets what was loaded and asks to sign in", async () => {
 
 test("signing out leaves the open screen only when the sign-in form can be shown", async () => {
   server.isSignedIn = true;
-  await open("/series");
-  await screen.findByText(PERSON.name);
+  await open(SCREENS.series);
+  await screen.findByRole("heading", { name: APP_STRINGS.screens.series });
   let letAnswer: () => void = () => undefined;
   const isAllowed = new Promise<void>((resolve) => {
     letAnswer = resolve;
@@ -488,7 +502,7 @@ test("signing out leaves the open screen only when the sign-in form can be shown
 
 test("a failed sign-out says so", async () => {
   server.isSignedIn = true;
-  await open("/series");
+  await open(SCREENS.series);
   await screen.findByText(PERSON.name);
   server.isReachable = false;
 

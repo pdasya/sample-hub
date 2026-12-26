@@ -1,8 +1,10 @@
+import { QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { RouterProvider } from "react-router/dom";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { apiQuery, createQueryClient } from "@shared/api";
 import { SHARED_STRINGS } from "@shared/config";
 
 import { APP_STRINGS } from "../config/strings";
@@ -51,6 +53,25 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const show = () => {
+  const queryClient = createQueryClient();
+  queryClient.setQueryDefaults(["/api/workspaces"], { staleTime: Infinity });
+  queryClient.setQueryData(apiQuery("/api/workspaces").queryKey, [
+    {
+      id: "00000000-0000-0000-0000-0000000000a1",
+      is_personal: true,
+      name: null,
+      version: 1,
+      role: "owner",
+    },
+  ]);
+  render(
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+};
+
 const expectErrorWithoutMessage = async () => {
   expect((await screen.findByRole("alert")).textContent).toContain(
     SHARED_STRINGS.states.error.explanation,
@@ -60,14 +81,14 @@ const expectErrorWithoutMessage = async () => {
 
 test("a failure of the navigation shows the error state without the message", async () => {
   failing.layout = true;
-  render(<RouterProvider router={router} />);
+  show();
 
   await expectErrorWithoutMessage();
   expect(screen.queryByRole("navigation")).toBeNull();
 });
 
 test("a screen that fails shows the error state without the message, and the navigation leads out", async () => {
-  render(<RouterProvider router={router} />);
+  show();
 
   await expectErrorWithoutMessage();
 
