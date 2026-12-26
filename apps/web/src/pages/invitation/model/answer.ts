@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useEffectEvent } from "react";
 import { useNavigate } from "react-router";
 
 import { apiQuery, apiRequest, type Schema, sessionQuery } from "@shared/api";
@@ -15,7 +16,7 @@ export const invitationQuery = (id: string) =>
  * For the page and not for the form, because the form can disappear before the answer arrives: a
  * check in the background already finds an accepted invitation.
  */
-export const useAnswer = (id: string) => {
+export const useAnswer = (id: string, accountId: string | undefined) => {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { queryKey } = invitationQuery(id);
@@ -47,6 +48,17 @@ export const useAnswer = (id: string) => {
         queryClient.invalidateQueries({ queryKey }),
       ]),
   });
+
+  const forgetFailure = useEffectEvent(() => {
+    if (request.isError) {
+      request.reset();
+    }
+  });
+
+  // The failure of one account says nothing to the next one, or after signing in again.
+  useEffect(() => {
+    forgetFailure();
+  }, [accountId]);
 
   const send = (answer: Answer) => {
     if (request.isPending) {

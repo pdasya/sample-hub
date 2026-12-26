@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router";
 
 import { ApiError, ApiErrorCode, type Schema, sessionQuery } from "@shared/api";
@@ -55,11 +55,20 @@ const NextStep = ({
 const usePageData = (id: string) => {
   const invitation = useQuery(invitationQuery(id));
   const session = useQuery(sessionQuery);
-  const sessionError =
+  // Remembered, because a query without data forgets its last error while it asks again. Otherwise
+  // "Try again" would show the page of a signed-out person until the answer arrives.
+  const [wasSignedOut, setWasSignedOut] = useState(false);
+  const isSignedOut =
     session.data === undefined &&
-    !hasCode(session.error, ApiErrorCode.NotSignedIn)
-      ? session.error
-      : null;
+    (session.error === null
+      ? wasSignedOut
+      : hasCode(session.error, ApiErrorCode.NotSignedIn));
+
+  if (isSignedOut !== wasSignedOut) {
+    setWasSignedOut(isSignedOut);
+  }
+  const isSessionKnown = session.data !== undefined || isSignedOut;
+  const sessionError = isSessionKnown ? null : session.error;
 
   return {
     invitation: invitation.data,
@@ -68,8 +77,7 @@ const usePageData = (id: string) => {
       invitation.data === undefined
         ? (invitation.error ?? sessionError)
         : sessionError,
-    // Not `isPending` of the session: it is true again during every later check.
-    isLoading: invitation.data === undefined || !session.isFetched,
+    isReady: invitation.data !== undefined && isSessionKnown,
     retry: () => {
       void invitation.refetch();
       void session.refetch();
@@ -79,13 +87,13 @@ const usePageData = (id: string) => {
 
 export const InvitationPage = () => {
   const { invitationId = "" } = useParams();
-  const { invitation, account, error, isLoading, retry } =
+  const { invitation, account, error, isReady, retry } =
     usePageData(invitationId);
-  const answer = useAnswer(invitationId);
+  const answer = useAnswer(invitationId, account?.id);
   const title = useRef<HTMLHeadingElement>(null);
-  const view = isLoading
-    ? undefined
-    : `${invitation?.state ?? ""} ${account?.id ?? ""}`;
+  const view = isReady
+    ? `${invitation?.state ?? ""} ${account?.id ?? ""}`
+    : undefined;
 
   // After an answer or signing out, the button that had the focus is gone. The title comes before
   // everything that a person should know before the next step.
@@ -107,7 +115,7 @@ export const InvitationPage = () => {
     );
   }
 
-  if (isLoading || invitation === undefined) {
+  if (!isReady || invitation === undefined) {
     return (
       <BarePage>
         <LoadingState />
