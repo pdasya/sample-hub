@@ -1,13 +1,10 @@
 import { useMutation } from "@tanstack/react-query";
 import { matchPath, useNavigate } from "react-router";
 
-import { ApiError, ApiErrorCode, apiRequest, type Schema } from "@shared/api";
+import { ApiErrorCode, apiRequest, hasCode, type Schema } from "@shared/api";
 import { PATHS, workspacePaths } from "@shared/config";
 
 import { useRefresh } from "./queries";
-
-export const hasCode = (error: Error | null, code: ApiErrorCode) =>
-  error instanceof ApiError && error.code === code;
 
 /** After a success the change stays pending until the lists show it. */
 const useRefreshAfterChange = (workspaceId: string) => {
@@ -19,7 +16,7 @@ const useRefreshAfterChange = (workspaceId: string) => {
     }
 
     // After a conflict the person loads the current version with the button of the message. Without
-    // a session, loading would lead to the sign-in screen and lose what was typed.
+    // a session, loading would cover the message or lead to the sign-in screen.
     if (
       !hasCode(error, ApiErrorCode.EditConflict) &&
       !hasCode(error, ApiErrorCode.NotSignedIn)
