@@ -54,18 +54,8 @@ export const FinishPage = () => {
     void navigate(PATHS.signIn, { state: returning, replace: true });
   };
 
-  const goOn = async (
-    step: Schema<"SignedInStep" | "EnterCodeStep" | "LinkAccountStep">,
-  ) => {
-    if (step.step === "signed_in") {
-      await startSession(queryClient, step.account);
-    } else {
-      await navigate(PATHS.finishExternalSignIn, {
-        state: { ...returning, ...pendingState(step, pending.provider) },
-        replace: true,
-      });
-    }
-  };
+  const signIn = (step: Schema<"SignedInStep">) =>
+    startSession(queryClient, step.account);
 
   if (pending.step === "enter_code") {
     return (
@@ -75,11 +65,28 @@ export const FinishPage = () => {
           email={pending.email}
           explanation={confirm.explanation(providerName)}
           onConfirm={async (code) => {
-            await goOn(
-              await apiRequest("post", "/api/external-sign-in/confirmation", {
-                body: { code },
-              }),
+            const step = await apiRequest(
+              "post",
+              "/api/external-sign-in/confirmation",
+              { body: { code } },
             );
+
+            if (step.step === "signed_in") {
+              await signIn(step);
+            }
+
+            return step;
+          }}
+          onConfirmed={(step) => {
+            if (step.step === "link_account") {
+              void navigate(PATHS.finishExternalSignIn, {
+                state: {
+                  ...returning,
+                  ...pendingState(step, pending.provider),
+                },
+                replace: true,
+              });
+            }
           }}
           onRenew={() => apiRequest("post", "/api/external-sign-in/code")}
           failureTexts={confirmingFailed}
@@ -98,7 +105,7 @@ export const FinishPage = () => {
           email={pending.email}
           providerName={providerName}
           returning={returning}
-          onLinked={goOn}
+          onLinked={signIn}
           onLeave={backToSignIn}
         />
       ) : (

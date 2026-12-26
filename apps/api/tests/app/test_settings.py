@@ -1,6 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
+from sample_hub_api.app import main
 from sample_hub_api.app.settings import Settings
 
 
@@ -65,3 +66,18 @@ def test_half_a_login_to_another_service_is_refused(
         Settings()  # pyright: ignore[reportCallIssue]
 
     assert "invented-secret" not in str(error.value)
+
+
+@pytest.mark.usefixtures("required")
+@pytest.mark.parametrize("is_set", [True, False])
+def test_google_is_connected_only_with_its_settings(
+    monkeypatch: pytest.MonkeyPatch, is_set: bool
+) -> None:
+    for name in ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"):
+        monkeypatch.setenv(f"SAMPLE_HUB_{name}", "invented" if is_set else "")
+
+    providers = main._configured_providers(Settings())  # pyright: ignore[reportCallIssue]
+
+    assert [client.redirect_uri for client in providers.values()] == (
+        ["https://hub.example.com/sign-in/google"] if is_set else []
+    )

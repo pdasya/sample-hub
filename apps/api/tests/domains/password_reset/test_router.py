@@ -15,6 +15,7 @@ from sample_hub_api.shared.auth.codes import CODE_LIFETIME, MAX_CODE_ATTEMPTS
 from sample_hub_api.shared.db.accounts import (
     AccountSession,
     EmailAttempts,
+    ExternalAccount,
     PasswordReset,
     PasswordResetAttempts,
 )
@@ -366,3 +367,27 @@ async def test_account_without_a_password_is_told_how_it_signs_in(
     assert email.to == "Person@example.com"
     assert "signs in with Google" in email.as_text()
     assert not re.search(r"\d{6}", email.subject + email.as_text())
+
+
+async def test_new_password_disconnects_other_services(
+    client: AsyncClient, session: AsyncSession, outbox: Outbox, start: StartReset
+) -> None:
+    """Whoever had taken over the account can have linked a Google account of their own."""
+    account = await make_account_with_password(session, email=EMAIL)
+    linked = await make_external_account(session, account)
+    other = await make_external_account(session, await make_account(session))
+
+    assert (await finish(client, await start(), outbox.last_code())).status_code == 200
+
+    assert (await session.scalars(select(ExternalAccount.id))).all() == [other.id]
+    event = (await session.scalars(select(Event))).one()
+    assert event.changes[1] == {
+        "kind": "external_account",
+        "id": str(linked.id),
+        "old": {
+            "account_id": str(account.id),
+            "provider": "google",
+            "subject": linked.subject,
+        },
+        "new": None,
+    }

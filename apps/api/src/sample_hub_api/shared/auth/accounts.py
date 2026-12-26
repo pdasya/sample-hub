@@ -11,16 +11,20 @@ from sample_hub_api.shared.db.workspaces import Workspace
 from sample_hub_api.shared.events import Change, record_event
 
 
+def describe_external_account(external: ExternalAccount) -> dict[str, object]:
+    """Its state for an event."""
+    return {
+        "account_id": external.account_id,
+        "provider": external.provider,
+        "subject": external.subject,
+    }
+
+
 def describe_new_way(way: AccountPassword | ExternalAccount) -> Change:
     """Call it after `flush()`."""
     if isinstance(way, AccountPassword):
         return Change(kind="account_password", id=way.id, old={}, new={})
-    return Change(
-        kind="external_account",
-        id=way.id,
-        old=None,
-        new={"account_id": way.account_id, "provider": way.provider, "subject": way.subject},
-    )
+    return Change(kind="external_account", id=way.id, old=None, new=describe_external_account(way))
 
 
 async def create_account(

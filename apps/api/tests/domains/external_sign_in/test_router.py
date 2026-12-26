@@ -29,7 +29,7 @@ from sample_hub_api.shared.db.accounts import (
 )
 from sample_hub_api.shared.db.events import Event
 from sample_hub_api.shared.http.sign_in import SessionCookie
-from tests.conftest import Outbox
+from tests.conftest import Outbox, RunJobs
 from tests.factories import (
     PASSWORD,
     another_code,
@@ -210,11 +210,11 @@ async def test_address_of_an_account_is_linked_only_after_signing_in_to_it(
     assert response.json() == {"step": "link_account", "email": GMAIL, "has_password": True}
     await assert_nobody_signed_in(client, session)
 
-    wrong = await client.post(f"{PATH}/link", json={"password": "another-password"})
+    wrong = await client.post(f"{PATH}/link", json={"email": GMAIL, "password": "another-password"})
     assert (wrong.status_code, wrong.json()["code"]) == (401, "wrong_credentials")
     await assert_nobody_signed_in(client, session)
 
-    linked = await client.post(f"{PATH}/link", json={"password": PASSWORD})
+    linked = await client.post(f"{PATH}/link", json={"email": GMAIL, "password": PASSWORD})
     assert linked.json()["account"]["id"] == str(account.id)
     assert (await client.get("/api/session")).json()["id"] == str(account.id)
     event = (await session.scalars(select(Event))).one()
@@ -232,9 +232,9 @@ async def test_guessing_the_password_while_linking_has_the_limit_of_signing_in(
     await make_account_with_password(session, email=GMAIL)
     await sign_in(client, google)
     for _ in range(SIGN_IN_LIMIT.max_attempts):
-        await client.post(f"{PATH}/link", json={"password": "another-password"})
+        await client.post(f"{PATH}/link", json={"email": GMAIL, "password": "another-password"})
 
-    refused = await client.post(f"{PATH}/link", json={"password": PASSWORD})
+    refused = await client.post(f"{PATH}/link", json={"email": GMAIL, "password": PASSWORD})
 
     assert (refused.status_code, refused.json()["code"]) == (429, "too_many_attempts")
     await assert_nobody_signed_in(client, session)
@@ -248,7 +248,7 @@ async def test_account_without_a_password_says_so(
     response = await sign_in(client, google)
 
     assert response.json() == {"step": "link_account", "email": GMAIL, "has_password": False}
-    refused = await client.post(f"{PATH}/link", json={"password": PASSWORD})
+    refused = await client.post(f"{PATH}/link", json={"email": GMAIL, "password": PASSWORD})
     assert refused.json()["code"] == "wrong_credentials"
 
 
@@ -309,7 +309,7 @@ async def test_code_of_an_address_with_an_account_opens_nothing_but_the_way_to_l
     # Nothing here tells that the address has an account.
     assert (await sign_in(client, google)).json() == {"step": "enter_code", "email": FOREIGN}
     assert "account" not in outbox.emails[-1].as_text()
-    early = await client.post(f"{PATH}/link", json={"password": PASSWORD})
+    early = await client.post(f"{PATH}/link", json={"email": FOREIGN, "password": PASSWORD})
     assert (early.status_code, early.json()["code"]) == (410, "external_sign_in_ended")
 
     confirmed = await client.post(f"{PATH}/confirmation", json={"code": outbox.last_code()})
@@ -318,7 +318,7 @@ async def test_code_of_an_address_with_an_account_opens_nothing_but_the_way_to_l
     for path, body in (("code", None), ("confirmation", {"code": outbox.last_code()})):
         again = await client.post(f"{PATH}/{path}", json=body)
         assert again.json()["code"] == "external_sign_in_ended"
-    linked = await client.post(f"{PATH}/link", json={"password": PASSWORD})
+    linked = await client.post(f"{PATH}/link", json={"email": FOREIGN, "password": PASSWORD})
     assert linked.json()["step"] == "signed_in"
 
 
@@ -432,7 +432,16 @@ async def test_id_token_that_does_not_fit_is_refused(
 
 
 @pytest.mark.parametrize(
-    "answer", [[], "text", {}, {"id_token": None}, {"id_token": "a.b"}, {"id_token": "a.W10.c"}]
+    "answer",
+    [
+        [],
+        "text",
+        {},
+        {"id_token": None},
+        {"id_token": "abc"},
+        {"id_token": "a.b"},
+        {"id_token": "a.W10.c"},
+    ],
 )
 async def test_answer_without_an_id_token_is_refused(
     client: AsyncClient, session: AsyncSession, google: FakeGoogle, answer: Any
@@ -477,3 +486,64 @@ async def test_configured_service_is_offered(client: AsyncClient) -> None:
     assert (await client.get(f"{PATH}/providers")).json() == {"providers": ["google"]}
     unknown = await client.post(PATH, json={"provider": "invented"})
     assert unknown.status_code == 422
+
+
+async def test_owner_is_told_when_google_is_linked(
+    client: AsyncClient,
+    session: AsyncSession,
+    google: FakeGoogle,
+    outbox: Outbox,
+    run_jobs: RunJobs,
+) -> None:
+    await make_account_with_password(session, email=GMAIL)
+    await sign_in(client, google)
+    await client.post(f"{PATH}/link", json={"email": GMAIL, "password": PASSWORD})
+    assert not outbox.emails
+
+    await run_jobs()
+
+    (email,) = outbox.emails
+    assert (email.to, email.subject) == (GMAIL, "Google was connected to your Sample Hub account")
+
+
+async def test_link_is_refused_for_an_address_from_an_older_tab(
+    client: AsyncClient, session: AsyncSession, google: FakeGoogle
+) -> None:
+    await make_account_with_password(session, email=GMAIL)
+    await sign_in(client, google)
+
+    refused = await client.post(
+        f"{PATH}/link", json={"email": "another@gmail.com", "password": PASSWORD}
+    )
+
+    assert refused.json()["code"] == "external_sign_in_ended"
+    await assert_nobody_signed_in(client, session)
+
+
+async def test_identity_that_got_an_account_while_the_code_was_awaited_opens_that_one(
+    client: AsyncClient, session: AsyncSession, google: FakeGoogle, outbox: Outbox
+) -> None:
+    google.claims["email"] = FOREIGN
+    await sign_in(client, google)
+    account = await make_account(session)
+    await make_external_account(session, account, subject=SUBJECT)
+
+    confirmed = await client.post(f"{PATH}/confirmation", json={"code": outbox.last_code()})
+
+    assert confirmed.json()["account"]["id"] == str(account.id)
+    assert await number_of(session, Account) == 1
+
+
+@pytest.mark.parametrize("is_own", [True, False])
+async def test_identity_that_was_linked_in_another_browser_opens_only_its_account(
+    client: AsyncClient, session: AsyncSession, google: FakeGoogle, is_own: bool
+) -> None:
+    account = await make_account_with_password(session, email=GMAIL)
+    await sign_in(client, google)
+    owner = account if is_own else await make_account(session)
+    await make_external_account(session, owner, subject=SUBJECT)
+
+    response = await client.post(f"{PATH}/link", json={"email": GMAIL, "password": PASSWORD})
+
+    assert response.status_code == (200 if is_own else 410)
+    assert await number_of(session, Event) == 0

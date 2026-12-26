@@ -29,6 +29,7 @@ _CLOCK_TOLERANCE_S = 60
 
 # Each question holds a thread that hashing passwords needs too.
 _free_connections = asyncio.Semaphore(4)
+_MAX_WAIT_S = 10
 
 
 class ProviderFailedError(Exception):
@@ -125,11 +126,18 @@ class ProviderClient:
             "client_secret": self.client_secret.get_secret_value(),
             "code_verifier": secrets.code_verifier,
         }
-        async with _free_connections:
+        try:
+            async with asyncio.timeout(_MAX_WAIT_S):
+                await _free_connections.acquire()
+        except TimeoutError:
+            raise ProviderFailedError("Too many people are signing in at once") from None
+        try:
             answer = await asyncio.to_thread(_post_form, self.token_endpoint, form)
+        finally:
+            _free_connections.release()
         try:
             claims = _Claims.model_validate(_read_payload(answer["id_token"]))
-        except (KeyError, TypeError, AttributeError, ValueError):
+        except (LookupError, TypeError, AttributeError, ValueError):
             # Without the cause: it can quote the token or the address.
             raise ProviderFailedError("The answer holds no usable ID token") from None
         self._check(claims, secrets)

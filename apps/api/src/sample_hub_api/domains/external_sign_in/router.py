@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sample_hub_api.domains.external_sign_in import service
 from sample_hub_api.domains.external_sign_in.providers import ProviderClient, ProviderFailedError
 from sample_hub_api.domains.external_sign_in.schemas import (
+    ConfirmedAddressStep,
     EnterCodeStep,
     ExternalAccountLink,
     ExternalSignInAnswer,
@@ -189,10 +190,12 @@ async def confirm_external_sign_in(
     flow_cookie: FlowCookie,
     session_cookie: Annotated[SessionCookie, Depends(get_session_cookie)],
     previous_token: SessionToken,
-) -> ExternalSignInStep:
-    """Confirms the address, and creates the account if the address has none.
+) -> ConfirmedAddressStep:
+    """Confirms the address, and creates the account and signs in to it if the address has none.
 
-    The rules for the code are the ones of signing up.
+    If it has one, `step` is `link_account`. A code works for 15 minutes. A wrong one: 400 with
+    `wrong_code`. After 5 wrong ones, and for a code that is too old: 410 with `code_expired`. A
+    sign-in that no longer waits for a code: 410 with `external_sign_in_ended`.
     """
     try:
         result = await service.confirm_address(
@@ -219,11 +222,17 @@ async def link_external_account(
 ) -> SignedInStep:
     """Links the other service to the account that has the address, and signs in to it.
 
-    The password is checked as when signing in, with the same answers and the same limit.
+    The password is checked as when signing in, with the same answers and the same limit. The owner
+    gets an email. If the sign-in was finished, is too old, or its address is another one or not
+    confirmed yet: 410 with `external_sign_in_ended`.
     """
     try:
         signed_in = await service.link_account(
-            session, token, body.password.get_secret_value(), previous_token=previous_token
+            session,
+            token,
+            body.email,
+            body.password.get_secret_value(),
+            previous_token=previous_token,
         )
     except service.ExternalSignInEndedError as error:
         raise _ended() from error

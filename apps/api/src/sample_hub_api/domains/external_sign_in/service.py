@@ -23,6 +23,7 @@ from sample_hub_api.domains.external_sign_in.providers import (
     Identity,
     ProviderClient,
 )
+from sample_hub_api.domains.external_sign_in.worker import send_linked_notice
 from sample_hub_api.shared.auth.accounts import (
     create_account,
     describe_new_way,
@@ -48,6 +49,7 @@ from sample_hub_api.shared.db.accounts import (
 )
 from sample_hub_api.shared.email.content import Email
 from sample_hub_api.shared.events import record_event
+from sample_hub_api.shared.jobs import queue_job
 
 # So long a new code can be requested without going to the other service again.
 EXTERNAL_SIGN_IN_LIFETIME = timedelta(days=1)
@@ -198,21 +200,27 @@ async def confirm_address(
 
 
 async def link_account(
-    session: AsyncSession, token: str, password: str, *, previous_token: str | None
+    session: AsyncSession, token: str, email: str, password: str, *, previous_token: str | None
 ) -> SignedIn:
-    """Signs in to the account that has the address, and links the other service to it."""
-    email = await session.scalar(
-        select(ExternalSignIn.email).where(
-            _is_open(token), ExternalSignIn.is_email_confirmed.is_(True)
+    """Signs in to the account that has the address, and links the other service to it.
+
+    `email` is the address that the person sees. Another tab can have started again with another
+    one, whose account must not be linked here. A job tells the owner by email.
+    """
+    flow_id = await session.scalar(
+        select(ExternalSignIn.id).where(
+            _is_open(token),
+            ExternalSignIn.is_email_confirmed.is_(True),
+            ExternalSignIn.email == email,
         )
     )
-    if email is None:
+    if flow_id is None:
         raise ExternalSignInEndedError
     account = await check_credentials(session, email, password)
 
     # It can have been finished in another tab while the password was checked.
     flow = await session.scalar(
-        delete(ExternalSignIn).where(_is_open(token)).returning(ExternalSignIn)
+        delete(ExternalSignIn).where(ExternalSignIn.id == flow_id).returning(ExternalSignIn)
     )
     if flow is None:
         raise ExternalSignInEndedError
@@ -222,15 +230,19 @@ async def link_account(
         .on_conflict_do_nothing()
         .returning(ExternalAccount)
     )
-    if linked is None:
-        # Linked by another sign-in in the meantime.
-        raise ExternalSignInEndedError
-    record_event(
-        session,
-        actor_id=account.id,
-        action="external_account.linked",
-        changes=[describe_new_way(linked)],
-    )
+    if linked is not None:
+        record_event(
+            session,
+            actor_id=account.id,
+            action="external_account.linked",
+            changes=[describe_new_way(linked)],
+        )
+        await queue_job(session, send_linked_notice, external_account_id=linked.id)
+    else:
+        # Linked in another browser in the meantime.
+        owner = await _find_account(session, flow.provider, flow.subject or "")
+        if owner is None or owner.id != account.id:
+            raise ExternalSignInEndedError
     return await _sign_in(session, token, account, previous_token)
 
 
@@ -307,7 +319,9 @@ async def _use_confirmed_address(
     """Creates the account, unless the address already has one."""
     # The database lets no identity be saved in parts.
     assert flow.subject is not None and flow.name is not None and flow.email is not None
-    account = await create_account(
+    # It can have been linked in another browser while the code was awaited.
+    account = await _find_account(session, flow.provider, flow.subject)
+    account = account or await create_account(
         session,
         name=flow.name,
         email=flow.email,

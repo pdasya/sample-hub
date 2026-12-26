@@ -1,5 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -73,7 +74,7 @@ const refusal = (status: number, code: ApiErrorCode) =>
 const server = {
   isSignedIn: false,
   providers: ["google"],
-  answers: new Map<string, () => Response>(),
+  answers: new Map<string, () => Response | Promise<Response>>(),
   received: [] as { path: string; body: unknown }[],
 };
 
@@ -102,7 +103,8 @@ const answer = async (request: Request): Promise<Response> => {
     path,
     body: text === "" ? undefined : JSON.parse(text),
   });
-  const response = server.answers.get(path)?.() ?? Response.json(SIGNED_IN);
+  const response =
+    (await server.answers.get(path)?.()) ?? Response.json(SIGNED_IN);
   const body: unknown =
     response.status === 204 ? undefined : await response.clone().json();
 
@@ -288,8 +290,8 @@ test("an address with an account asks for its password and then links it", async
 
   await expectPath(HOME);
   expect(bodiesOf(`${API}/link`)).toEqual([
-    { password: "wrong" },
-    { password: "an invented phrase" },
+    { email: EMAIL, password: "wrong" },
+    { email: EMAIL, password: "an invented phrase" },
   ]);
 });
 
@@ -309,4 +311,61 @@ test("the page for the last step means nothing without one", async () => {
   await show(PATHS.finishExternalSignIn);
 
   await expectPath(PATHS.signIn);
+});
+
+test("an address of an unknown service is not taken for an answer", async () => {
+  await show("/sign-in/invented?state=invented-state&code=invented-code");
+
+  await expectPath(PATHS.signIn);
+  expect(server.received).toEqual([]);
+});
+
+/** An answer that comes only when the test lets it. */
+const holdAnswer = (path: string, body: object) => {
+  let resolve: (answer: Response) => void = () => undefined;
+  const promise = new Promise<Response>((settle) => {
+    resolve = settle;
+  });
+  server.answers.set(path, () => promise);
+
+  return async () => {
+    await act(async () => {
+      resolve(Response.json(body));
+      await promise;
+      // Long enough for the page to act on the answer.
+      await new Promise((done) => {
+        setTimeout(done, 20);
+      });
+    });
+  };
+};
+
+test("a start answered after the person has left the page leads nowhere", async () => {
+  const answerNow = holdAnswer(API, { authorization_url: GOOGLE_URL });
+  await show(PATHS.signIn);
+  await click(GOOGLE_BUTTON);
+  await waitFor(() => {
+    expect(bodiesOf(API)).toHaveLength(1);
+  });
+
+  await act(() => router.navigate(PATHS.resetPassword));
+  await answerNow();
+
+  expect(leaveTo).not.toHaveBeenCalled();
+});
+
+test("a code answered after the person has left the page does not pull them back", async () => {
+  server.answers.set(`${API}/answer`, () => Response.json(ENTER_CODE));
+  const answerNow = holdAnswer(`${API}/confirmation`, LINK);
+  await show(ANSWER_PATH);
+  await fill(CODE_STRINGS.label, "482913");
+  await click(CODE_STRINGS.submit);
+  await waitFor(() => {
+    expect(bodiesOf(`${API}/confirmation`)).toHaveLength(1);
+  });
+
+  await act(() => router.navigate(PATHS.signIn));
+  await answerNow();
+
+  expect(router.state.location.pathname).toBe(PATHS.signIn);
 });

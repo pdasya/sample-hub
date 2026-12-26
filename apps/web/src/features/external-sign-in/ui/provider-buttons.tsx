@@ -1,4 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
+import { useEffect } from "react";
 
 import { apiRequest, type Schema } from "@shared/api";
 import { leaveTo } from "@shared/lib/leave-to";
@@ -18,11 +19,24 @@ export const ProviderButtons = ({ returning }: { returning: ReturnState }) => {
   const start = useMutation({
     mutationFn: (provider: Schema<"Provider">) =>
       apiRequest("post", "/api/external-sign-in", { body: { provider } }),
-    onSuccess: ({ authorization_url: url }) => {
-      keepReturnState(returning);
-      leaveTo(url);
-    },
   });
+  const { reset } = start;
+  // Also while the browser is still loading the other page.
+  const isLeaving = start.isPending || start.isSuccess;
+
+  // Going back can bring this page out of the memory of the browser, just as it was left.
+  useEffect(() => {
+    const wakeUp = ({ persisted }: PageTransitionEvent) => {
+      if (persisted) {
+        reset();
+      }
+    };
+    globalThis.addEventListener("pageshow", wakeUp);
+
+    return () => {
+      globalThis.removeEventListener("pageshow", wakeUp);
+    };
+  }, [reset]);
 
   if (providers.length === 0) {
     return null;
@@ -39,16 +53,22 @@ export const ProviderButtons = ({ returning }: { returning: ReturnState }) => {
           type="button"
           size="lg"
           variant="outline"
-          aria-disabled={start.isPending}
+          aria-disabled={isLeaving}
           className="aria-disabled:opacity-50"
           onClick={() => {
-            if (!start.isPending) {
-              start.mutate(provider);
+            if (!isLeaving) {
+              start.mutate(provider, {
+                // Not in `useMutation`: there it would also run after the person has left this page.
+                onSuccess: ({ authorization_url: url }) => {
+                  keepReturnState(returning);
+                  leaveTo(url);
+                },
+              });
             }
           }}
         >
           <ProviderLogo provider={provider} />
-          {start.isPending && start.variables === provider
+          {isLeaving && start.variables === provider
             ? EXTERNAL_SIGN_IN_STRINGS.opening(PROVIDER_NAMES[provider])
             : EXTERNAL_SIGN_IN_STRINGS.continueWith(PROVIDER_NAMES[provider])}
         </Button>

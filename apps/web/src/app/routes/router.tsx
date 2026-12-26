@@ -1,5 +1,6 @@
-import { createBrowserRouter } from "react-router";
+import { createBrowserRouter, generatePath } from "react-router";
 
+import { PROVIDERS } from "@features/external-sign-in";
 import { AnswerPage, FinishPage } from "@pages/external-sign-in";
 import { InvitationPage } from "@pages/invitation";
 import { MembersPage } from "@pages/members";
@@ -35,11 +36,11 @@ export const router = createBrowserRouter([
     element: <FinishPage />,
     errorElement: pageError,
   },
-  {
-    path: PATHS.externalAnswer,
-    element: <AnswerPage />,
+  ...PROVIDERS.map((provider) => ({
+    path: generatePath(PATHS.externalAnswer, { provider }),
+    element: <AnswerPage provider={provider} />,
     errorElement: pageError,
-  },
+  })),
   {
     path: PATHS.resetPassword,
     element: <PasswordResetPage />,

@@ -100,8 +100,8 @@ def upgrade() -> None:
     op.create_index(
         op.f("external_accounts_account_id_idx"), "external_accounts", ["account_id"], unique=False
     )
-    # Nothing removes or changes a linked account yet, so the API may not either.
-    op.execute("GRANT SELECT, INSERT ON external_accounts TO sample_hub_api")
+    # Nothing changes a linked account, so the API may not either.
+    op.execute("GRANT SELECT, INSERT, DELETE ON external_accounts TO sample_hub_api")
     op.execute("GRANT SELECT, INSERT, UPDATE, DELETE ON external_sign_ins TO sample_hub_api")
 
 

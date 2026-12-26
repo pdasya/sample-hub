@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 
 import {
   ExternalFailure,
@@ -22,9 +22,7 @@ const CANCELLED = "access_denied";
  * Another service sends the browser here. The page passes the answer on to the API and always leads
  * somewhere else, in place of this address, so that nobody comes back to an answer that was used.
  */
-export const AnswerPage = () => {
-  // The API refuses a name that it does not know.
-  const provider = useParams().provider as Schema<"Provider">;
+export const AnswerPage = ({ provider }: { provider: Schema<"Provider"> }) => {
   const [query] = useSearchParams();
   const queryClient = useQueryClient();
   const navigate = useNavigate();

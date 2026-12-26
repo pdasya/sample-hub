@@ -6,6 +6,8 @@ export const PROVIDER_NAMES: Record<Schema<"Provider">, string> = {
   google: "Google",
 };
 
+export const PROVIDERS = Object.keys(PROVIDER_NAMES) as Schema<"Provider">[];
+
 export const EXTERNAL_SIGN_IN_STRINGS = localized({
   en: {
     continueWith: (name: string) => `Continue with ${name}`,

@@ -40,7 +40,7 @@ export const LinkForm = ({
     mutationFn: async (typed: string) => {
       await onLinked(
         await apiRequest("post", "/api/external-sign-in/link", {
-          body: { password: typed },
+          body: { email, password: typed },
         }),
       );
     },

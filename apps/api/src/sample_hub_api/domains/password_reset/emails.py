@@ -39,7 +39,8 @@ def password_changed_email(to: str) -> Email:
         heading="Your password was changed",
         body=(
             "The password of your Sample Hub account was changed with a code sent to this address, "
-            "and all other browsers were signed out.",
+            "and all other browsers were signed out. If Google was connected, it was disconnected "
+            "and asks for the new password once.",
             "If it was not you, someone can read your email. Secure your mailbox first, then set a "
             'new password with "Forgot password?" on the sign-in page.',
         ),

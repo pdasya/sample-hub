@@ -31,7 +31,7 @@ The password of an account, at most one. An account that signs in another way ha
 
 ### `external_accounts`
 
-One row is one account at another service that opens an account here. An account can have several, also of one service. Deleted together with the account. The API can only read and add rows.
+One row is one account at another service that opens an account here. An account can have several, also of one service. Deleted together with the account. A new password deletes them. The API can read, add and delete rows, but not change them.
 
 - `provider` is `google`.
 - `subject` is the permanent identifier at the service, unique within it. The address there is not stored, because it can change.
@@ -146,7 +146,7 @@ The rules behind it are in ["Event log"](architecture.md#event-log). So far ther
 
 - `account.created`, with the account, its password or its account at another service, and its personal workspace
 - `external_account.linked`, when an account got another way of signing in
-- `account_password.changed`, when a forgotten password was replaced
+- `account_password.changed`, when a forgotten password was replaced, with the accounts at other services that were disconnected
 - `workspace.created`, for a shared workspace with its owner as the first member. The migration also wrote one, for the personal workspaces of accounts that were older than workspaces
 - `workspace.renamed`
 - `invitation.created`, `invitation.accepted`, `invitation.declined` and `invitation.revoked`. The first one also names the invitation that was replaced, and the second one the new member. They leave out the address, because an event cannot be deleted

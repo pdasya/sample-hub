@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from sample_hub_api.shared.db.accounts import Provider
 from sample_hub_api.shared.http.sign_in import CurrentAccount
-from sample_hub_api.shared.schemas import CodeText, PasswordText, ResponseModel
+from sample_hub_api.shared.schemas import CodeText, EmailAddress, PasswordText, ResponseModel
 
 
 class SignInProviders(ResponseModel):
@@ -44,10 +44,11 @@ class ExternalSignInCode(BaseModel):
 
 
 class ExternalAccountLink(BaseModel):
-    """The password of the account that already has the address."""
+    """`email` is the address from the step before, and `password` the one of its account here."""
 
     model_config = ConfigDict(extra="forbid")
 
+    email: EmailAddress
     password: PasswordText
 
 
@@ -79,3 +80,4 @@ class LinkAccountStep(ResponseModel):
 ExternalSignInStep = Annotated[
     SignedInStep | EnterCodeStep | LinkAccountStep, Field(discriminator="step")
 ]
+ConfirmedAddressStep = Annotated[SignedInStep | LinkAccountStep, Field(discriminator="step")]

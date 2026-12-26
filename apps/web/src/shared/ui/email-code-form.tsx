@@ -13,10 +13,11 @@ import { NewCodeButton, NoEmailHelp } from "./new-code";
 const STRINGS = SHARED_STRINGS.emailCode;
 
 /** Asks for the code that was sent to a new address. */
-export const EmailCodeForm = ({
+export const EmailCodeForm = <Step,>({
   email,
   explanation,
   onConfirm,
+  onConfirmed,
   onRenew,
   failureTexts,
   closed,
@@ -25,7 +26,9 @@ export const EmailCodeForm = ({
   email: string;
   /** Follows the sentence with the address. */
   explanation: string;
-  onConfirm: (code: string) => Promise<unknown>;
+  onConfirm: (code: string) => Promise<Step>;
+  /** Leads on. Not called if the person has left the page before the answer came. */
+  onConfirmed?: (step: Step) => void;
   onRenew: () => Promise<unknown>;
   failureTexts: (error: Error) => { title: string; explanation: string };
   /** What to show instead of the form once no code can help. */
@@ -88,7 +91,11 @@ export const EmailCodeForm = ({
       setIsIncomplete(true);
       input.current?.focus();
     } else {
-      confirm.mutate(code);
+      confirm.mutate(code, {
+        onSuccess: (step) => {
+          onConfirmed?.(step);
+        },
+      });
     }
   };
 

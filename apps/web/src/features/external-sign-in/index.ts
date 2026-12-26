@@ -1,4 +1,4 @@
-export { PROVIDER_NAMES } from "./config/strings";
+export { PROVIDER_NAMES, PROVIDERS } from "./config/strings";
 export {
   ExternalFailure,
   failureState,

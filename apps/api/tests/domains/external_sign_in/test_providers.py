@@ -1,3 +1,4 @@
+import asyncio
 import json
 import threading
 from collections.abc import Iterator
@@ -5,11 +6,13 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs
 
 import pytest
+from pydantic import SecretStr
 
 from sample_hub_api.domains.external_sign_in import providers
 from sample_hub_api.domains.external_sign_in.providers import (
     FlowSecrets,
     ProviderFailedError,
+    google_client,
 )
 
 
@@ -66,6 +69,15 @@ def test_refusal_and_nonsense_are_failures_that_quote_nothing(
 def test_unreachable_service_is_a_failure(endpoint: str) -> None:
     with pytest.raises(ProviderFailedError):
         providers._post_form(endpoint.replace("http://", "http://invented.invalid."), {})
+
+
+async def test_waiting_for_a_free_connection_has_an_end(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(providers, "_free_connections", asyncio.Semaphore(0))
+    monkeypatch.setattr(providers, "_MAX_WAIT_S", 0)
+    client = google_client("invented", SecretStr("invented"), web_url="https://hub.example.com")
+
+    with pytest.raises(ProviderFailedError, match="Too many"):
+        await client.identify("invented-code", FlowSecrets("invented-token"))
 
 
 def test_values_of_a_sign_in_differ_and_do_not_show_the_token() -> None:
