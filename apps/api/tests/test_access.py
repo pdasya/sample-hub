@@ -1,0 +1,90 @@
+"""A route without an access check fails here, before anyone calls it."""
+
+from collections.abc import Iterator
+
+from fastapi import FastAPI
+from fastapi.dependencies.models import Dependant
+from fastapi.routing import iter_route_contexts
+
+from sample_hub_api.app.main import create_app
+from sample_hub_api.shared.access.roles import Action
+from sample_hub_api.shared.http.sign_in import get_signed_in_account
+from sample_hub_api.shared.http.workspace import OpenWorkspace, RequireWorkspace
+
+# Open to everyone, also without signing in.
+PUBLIC = {
+    ("GET", "/api/docs"),
+    ("GET", "/docs/oauth2-redirect"),
+    ("GET", "/api/openapi.json"),
+    ("GET", "/api/ready"),
+    ("POST", "/api/session"),
+    ("DELETE", "/api/session"),
+    ("POST", "/api/sign-ups"),
+    ("POST", "/api/sign-ups/{sign_up_id}/code"),
+    ("POST", "/api/sign-ups/{sign_up_id}/confirmation"),
+}
+# Only about the signed-in person: their account, or a list filtered by what they may open.
+OWN = {
+    ("GET", "/api/session"),
+    ("GET", "/api/workspaces"),
+}
+
+
+def _calls(dependant: Dependant | None) -> Iterator[object]:
+    if dependant is None:
+        return
+    yield dependant.call
+    for child in dependant.dependencies:
+        yield from _calls(child)
+
+
+def routes_with_checks(app: FastAPI) -> dict[tuple[str, str | None], list[object]]:
+    # `app.routes` alone holds an included router as one entry, without its routes.
+    return {
+        (method, route.path): list(_calls(getattr(route, "dependant", None)))
+        for route in iter_route_contexts(app.routes)
+        for method in (route.methods or {"ANY"}) - {"HEAD"}
+    }
+
+
+def without_workspace_check(app: FastAPI) -> set[tuple[str, str | None]]:
+    return {
+        route
+        for route, calls in routes_with_checks(app).items()
+        if not any(isinstance(call, RequireWorkspace) for call in calls)
+    }
+
+
+def changing_with_the_right_to_view(app: FastAPI) -> set[tuple[str, str | None]]:
+    return {
+        route
+        for route, calls in routes_with_checks(app).items()
+        if route[0] != "GET" and RequireWorkspace(Action.VIEW) in calls
+    }
+
+
+def test_only_listed_routes_lack_the_check_of_a_workspace() -> None:
+    assert without_workspace_check(create_app()) == PUBLIC | OWN
+
+
+def test_only_public_routes_are_open_without_signing_in() -> None:
+    routes = routes_with_checks(create_app())
+
+    assert {r for r, calls in routes.items() if get_signed_in_account not in calls} == PUBLIC
+
+
+def test_no_route_changes_something_with_the_right_to_view() -> None:
+    assert changing_with_the_right_to_view(create_app()) == set()
+
+
+def test_finds_a_route_without_the_right_check() -> None:
+    app = create_app()
+
+    @app.get("/invented")
+    async def list_invented() -> None: ...
+
+    @app.delete("/invented/{workspace_id}")
+    async def delete_invented(access: OpenWorkspace) -> None: ...
+
+    assert without_workspace_check(app) - PUBLIC - OWN == {("GET", "/invented")}
+    assert changing_with_the_right_to_view(app) == {("DELETE", "/invented/{workspace_id}")}

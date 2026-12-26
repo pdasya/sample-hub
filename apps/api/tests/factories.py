@@ -1,13 +1,15 @@
 """Rows for tests. The values are invented."""
 
+from collections.abc import Mapping
 from itertools import count
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from sample_hub_api.shared.access.roles import Role
 from sample_hub_api.shared.auth.passwords import hash_password
 from sample_hub_api.shared.db.accounts import Account, AccountPassword
-from sample_hub_api.shared.db.workspaces import Workspace
+from sample_hub_api.shared.db.workspaces import Workspace, WorkspaceMember
 
 PASSWORD = "invented-password"
 
@@ -36,3 +38,23 @@ async def make_personal_workspace(session: AsyncSession, account: Account) -> Wo
     session.add(workspace)
     await session.flush()
     return workspace
+
+
+async def make_shared_workspace(
+    session: AsyncSession, members: Mapping[Account, Role]
+) -> Workspace:
+    workspace = Workspace()
+    session.add(workspace)
+    await session.flush()
+    for account, role in members.items():
+        await make_member(session, workspace, account, role)
+    return workspace
+
+
+async def make_member(
+    session: AsyncSession, workspace: Workspace, account: Account, role: Role
+) -> WorkspaceMember:
+    member = WorkspaceMember(workspace_id=workspace.id, account_id=account.id, role=role)
+    session.add(member)
+    await session.flush()
+    return member

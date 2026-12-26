@@ -31,7 +31,7 @@ async def test_only_the_owner_sees_a_personal_workspace(
         for workspace_id in (of_another.id, shared.id, uuid4())
     ]
 
-    assert listed.json() == [{"id": str(own.id), "is_personal": True}]
+    assert listed.json() == [{"id": str(own.id), "is_personal": True, "role": "owner"}]
     assert {answer.status_code for answer in refused} == {404}
     assert refused[0].json() == refused[1].json() == refused[2].json()
     assert refused[0].json()["code"] == "not_found"

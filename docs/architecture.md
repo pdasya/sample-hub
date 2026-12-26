@@ -77,7 +77,18 @@ Decided on 2026-12-25: the API uses SQLAlchemy asynchronously (`AsyncSession`), 
 - **A personal workspace is open to its owner and to nobody else.** The column `personal_account_id` alone decides this, so no list of members can open it, and nobody can be invited into it.
 - **It cannot be deleted while the account exists.** The API has no right to delete a workspace or to change whose it is.
 - **A workspace of someone else looks like one that does not exist:** 404 with the same answer.
-- **Not built yet:** roles ([#29](https://github.com/pdasya/sample-hub/issues/29)) and shared workspaces ([#195](https://github.com/pdasya/sample-hub/issues/195)). A shared one has an empty `personal_account_id`, and until then nobody can open it.
+- **A shared workspace is open to its members,** each with one role. A role counts only in its own workspace.
+
+  | Role   | See the data and the members | Add and change data | Manage members and roles |
+  | ------ | ---------------------------- | ------------------- | ------------------------ |
+  | Owner  | yes                          | yes                 | yes                      |
+  | Editor | yes                          | yes                 | no                       |
+  | Viewer | yes                          | no                  | no                       |
+
+- **This table is in the code once,** in `shared/access/roles.py`. Every route about a workspace names the action it needs, and a test fails for a route that does not. Who may change which series is decided on top of it with [#43](https://github.com/pdasya/sample-hub/issues/43).
+- **A workspace always keeps an owner.** The last one can neither be removed nor get a lower role, also when two owners remove each other at the same moment.
+- **A removed member loses access with the next request.** Their account and what they added stay.
+- **Not built yet:** creating shared workspaces ([#195](https://github.com/pdasya/sample-hub/issues/195)) and inviting people ([#30](https://github.com/pdasya/sample-hub/issues/30)).
 
 ### Email
 

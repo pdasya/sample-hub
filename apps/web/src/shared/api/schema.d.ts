@@ -165,6 +165,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workspaces/{workspace_id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Workspace Members
+         * @description Everyone in a shared workspace. The list of a personal one is empty: it has no members.
+         */
+        get: operations["list_workspace_members"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspace_id}/members/{account_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Workspace Member
+         * @description Closes the workspace to this person at once. Their account and what they added stay.
+         *
+         *     Only for owners. 409 with `last_owner` if nobody else is an owner.
+         */
+        delete: operations["remove_workspace_member"];
+        options?: never;
+        head?: never;
+        /**
+         * Change Member Role
+         * @description Only for owners. 409 with `last_owner` if nobody else is an owner.
+         */
+        patch: operations["change_member_role"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -219,6 +265,8 @@ export interface components {
          *     - `forbidden`: the record is visible, but this person may not change it.
          *     - `not_found`: the record does not exist, or this person may not see it.
          *     - `edit_conflict`: someone else changed the record after it was loaded.
+         *     - `last_owner`: the workspace would be left without an owner. Someone else has to become one
+         *       first.
          *     - `validation_error`: `details` lists what is wrong in the request.
          */
         ErrorResponse: {
@@ -226,7 +274,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "not_signed_in" | "wrong_credentials" | "too_many_attempts" | "wrong_code" | "code_expired" | "forbidden" | "not_found" | "edit_conflict" | "validation_error" | "http_error" | "internal_error";
+            code: "not_signed_in" | "wrong_credentials" | "too_many_attempts" | "wrong_code" | "code_expired" | "forbidden" | "not_found" | "edit_conflict" | "last_owner" | "validation_error" | "http_error" | "internal_error";
             /** Message */
             message: string;
             /** Details */
@@ -253,6 +301,16 @@ export interface components {
              * @enum {string}
              */
             file_store: "ok" | "unavailable";
+        };
+        /**
+         * Role
+         * @description The role of a person in one workspace. It says nothing about any other workspace.
+         * @enum {string}
+         */
+        Role: "owner" | "editor" | "viewer";
+        /** RoleChange */
+        RoleChange: {
+            role: components["schemas"]["Role"];
         };
         /** SignUpCode */
         SignUpCode: {
@@ -287,9 +345,24 @@ export interface components {
              */
             id: string;
         };
+        /** WorkspaceMemberSummary */
+        WorkspaceMemberSummary: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /** Name */
+            name: string;
+            /** Email */
+            email: string;
+            role: components["schemas"]["Role"];
+        };
         /**
          * WorkspaceSummary
-         * @description A personal workspace has no name of its own: the web app names it in its language.
+         * @description `role` is the one of the person who asks. In their personal workspace they are the owner.
+         *
+         *     A personal workspace has no name of its own: the web app names it in its language.
          */
         WorkspaceSummary: {
             /**
@@ -299,6 +372,7 @@ export interface components {
             id: string;
             /** Is Personal */
             is_personal: boolean;
+            role: components["schemas"]["Role"];
         };
     };
     responses: never;
@@ -581,6 +655,101 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WorkspaceSummary"];
                 };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_workspace_members: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceMemberSummary"][];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    remove_workspace_member: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    change_member_role: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Any error */
             default: {
