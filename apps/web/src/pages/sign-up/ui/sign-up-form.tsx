@@ -3,11 +3,14 @@ import { type SubmitEvent, useEffect, useRef, useState } from "react";
 
 import { apiRequest, type Schema } from "@shared/api";
 import { SHARED_STRINGS } from "@shared/config";
-import { passwordLength } from "@shared/lib/new-password";
+import {
+  findConfirmationProblemWhileTyping,
+  passwordLength,
+} from "@shared/lib/new-password";
 import { Button } from "@shared/ui/button";
 import { FailureAlert } from "@shared/ui/failure-alert";
 import { Field } from "@shared/ui/field";
-import { NewPasswordField } from "@shared/ui/new-password-field";
+import { NewPasswordFields } from "@shared/ui/new-password-fields";
 
 import { SIGN_UP_STRINGS } from "../config/strings";
 import { failureTexts } from "../model/failure-texts";
@@ -43,6 +46,7 @@ export const SignUpForm = ({
   const name = useRef<HTMLInputElement>(null);
   const email = useRef<HTMLInputElement>(null);
   const password = useRef<HTMLInputElement>(null);
+  const confirmation = useRef<HTMLInputElement>(null);
   const [length, setLength] = useState(passwordLength(initialValues.password));
   const [problems, setProblems] = useState<SignUpProblems>({});
 
@@ -60,7 +64,17 @@ export const SignUpForm = ({
       email.current?.focus();
     } else if (found.password !== undefined) {
       password.current?.focus();
+    } else if (found.confirmation !== undefined) {
+      confirmation.current?.focus();
     }
+  };
+
+  const compare = () => {
+    const found = findConfirmationProblemWhileTyping(
+      password.current?.value ?? "",
+      confirmation.current?.value ?? "",
+    );
+    setProblems((shown) => ({ ...shown, confirmation: found }));
   };
 
   const signUp = useMutation({
@@ -84,7 +98,7 @@ export const SignUpForm = ({
       email: email.current?.value.trim() ?? "",
       password: password.current?.value ?? "",
     };
-    const found = findProblems(values);
+    const found = findProblems(values, confirmation.current?.value ?? "");
     setLength(passwordLength(values.password));
     show(found);
 
@@ -132,12 +146,18 @@ export const SignUpForm = ({
         placeholder={SHARED_STRINGS.emailPlaceholder}
         defaultValue={initialValues.email}
       />
-      <NewPasswordField
-        ref={password}
+      <NewPasswordFields
+        passwordRef={password}
+        confirmationRef={confirmation}
         label={SIGN_UP_STRINGS.password}
         problem={problems.password}
+        confirmationProblem={problems.confirmation}
         length={length}
-        onLengthChange={setLength}
+        onLengthChange={(changed) => {
+          setLength(changed);
+          setProblems((shown) => ({ ...shown, password: undefined }));
+        }}
+        onChange={compare}
         isSending={signUp.isPending}
         defaultValue={initialValues.password}
       />

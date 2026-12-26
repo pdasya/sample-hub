@@ -16,7 +16,6 @@ export const PASSWORD_RESET_STRINGS = localized({
           "has an account with a password, we sent it a 6-digit code. It works for 15 minutes.",
       },
       password: "New password",
-      signsOut: "Your other browsers will be signed out.",
       submit: "Save and sign in",
       submitting: "Saving…",
       newCodeSent:

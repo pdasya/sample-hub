@@ -127,6 +127,7 @@ const field = (label: string) =>
 const emailField = () => field(PASSWORD_RESET_STRINGS.email);
 const codeField = () => field(CODE_STRINGS.label);
 const passwordField = () => field(CHANGE.password);
+const confirmationField = () => field(PASSWORD_STRINGS.confirm);
 const click = (name: string) => {
   fireEvent.click(screen.getByRole("button", { name }));
 };
@@ -151,9 +152,14 @@ const openChange = async () => {
   await codeField();
 };
 
-const save = async (code = CODE, password = PASSWORD) => {
+const save = async (
+  code = CODE,
+  password = PASSWORD,
+  confirmation = password,
+) => {
   type(await codeField(), code);
   type(await passwordField(), password);
+  type(await confirmationField(), confirmation);
   click(CHANGE.submit);
 };
 
@@ -269,6 +275,37 @@ describe("the new password", () => {
     expect(server.received).toHaveLength(1);
   });
 
+  test("shows its rules, and what is wrong while it is typed", async () => {
+    await openChange();
+    const password = await passwordField();
+    const rules = document.getElementById(
+      password.getAttribute("aria-describedby") ?? "",
+    );
+
+    expect(rules?.textContent).toContain(PASSWORD_STRINGS.length);
+    expect(rules?.textContent).toContain(PASSWORD_STRINGS.notEmail);
+
+    type(password, "short");
+    expect(screen.getByText(PASSWORD_STRINGS.tooShort(5))).toBeTruthy();
+    expect(rules?.textContent).not.toContain(PASSWORD_STRINGS.length);
+
+    type(password, PASSWORD);
+    expect(rules?.textContent).toContain(PASSWORD_STRINGS.longEnough);
+  });
+
+  test("is not sent when the two differ", async () => {
+    await openChange();
+    await save(CODE, PASSWORD, "another phrase");
+
+    expect(screen.getByText(PASSWORD_STRINGS.confirmDifferent)).toBeTruthy();
+    const confirmation = await confirmationField();
+    expect(document.activeElement).toBe(confirmation);
+    expect(server.received).toHaveLength(1);
+
+    type(await passwordField(), "another phrase");
+    expect(screen.queryByText(PASSWORD_STRINGS.confirmDifferent)).toBeNull();
+  });
+
   test("that the API finds too easy is explained, and the code stays", async () => {
     await openChange();
     server.refuse = () =>
@@ -313,6 +350,7 @@ describe("the new password", () => {
       server.refuse = () => refusal(429, ApiErrorCode.TooManyCodes);
       type(await codeField(), CODE);
       type(await passwordField(), PASSWORD);
+      type(await confirmationField(), PASSWORD);
       click(button);
 
       await findAlert(FAILED.tooManyCodes.title);
@@ -339,6 +377,7 @@ describe("a new code", () => {
     await openChange();
     type(await codeField(), "1");
     type(await passwordField(), PASSWORD);
+    type(await confirmationField(), PASSWORD);
     click(CODE_STRINGS.sendNew);
 
     expect(await screen.findByText(CHANGE.newCodeSent)).toBeTruthy();
@@ -346,6 +385,7 @@ describe("a new code", () => {
     expect(code.value).toBe("");
     expect(document.activeElement).toBe(code);
     expect((await passwordField()).value).toBe(PASSWORD);
+    expect((await confirmationField()).value).toBe(PASSWORD);
 
     await save();
     await waitFor(() => {
