@@ -1,15 +1,23 @@
 import logging
 import smtplib
 import threading
+from dataclasses import replace
+from email import message_from_bytes, policy
 from email.message import EmailMessage
 from typing import Any
 
 import pytest
 
 from sample_hub_api.shared.email import mailer as mailer_module
-from sample_hub_api.shared.email.mailer import Email, open_mailer
+from sample_hub_api.shared.email.content import Email
+from sample_hub_api.shared.email.mailer import open_mailer
 
-EMAIL = Email(to="person@example.com", subject="Invented subject", text="Invented text\n")
+EMAIL = Email(
+    to="person@example.com",
+    subject="Invented subject",
+    heading="Invented heading",
+    body=("Invented text",),
+)
 SETTINGS: dict[str, Any] = {
     "host": "mail.example.com",
     "port": 587,
@@ -79,8 +87,22 @@ async def test_closing_waits_until_the_email_is_sent(server: type[FakeServer]) -
     ]
     (message,) = server.messages
     assert (message["From"], message["To"]) == ("Sample Hub <hub@example.com>", EMAIL.to)
-    assert (message["Subject"], message.get_content()) == (EMAIL.subject, EMAIL.text)
+    assert message["Subject"] == EMAIL.subject
     assert message["Message-ID"].endswith("@example.com>")
+
+
+async def test_email_has_a_text_and_a_page_with_its_logo(server: type[FakeServer]) -> None:
+    async with open_mailer(**SETTINGS) as mailer:
+        await mailer.send(EMAIL)
+
+    # As it travels and is read again.
+    message = message_from_bytes(server.messages[0].as_bytes(), policy=policy.default)
+    text, page = message.iter_parts()
+    html, logo = page.iter_parts()
+    assert (text.get_content_type(), text.get_content()) == ("text/plain", EMAIL.as_text())
+    assert (html.get_content_type(), html.get_content()) == ("text/html", EMAIL.as_html())
+    assert logo.get_content_type() == "image/png"
+    assert f'src="cid:{logo["Content-ID"].strip("<>")}"' in html.get_content()
 
 
 async def test_password_is_not_sent_without_encryption(server: type[FakeServer]) -> None:
@@ -97,7 +119,7 @@ async def test_address_that_means_another_mailbox_is_refused(
     server: type[FakeServer], to: str
 ) -> None:
     async with open_mailer(**SETTINGS) as mailer:
-        mailer.send_soon(Email(to=to, subject="Invented subject", text="Invented text\n"))
+        mailer.send_soon(replace(EMAIL, to=to))
 
     assert server.messages == []
 

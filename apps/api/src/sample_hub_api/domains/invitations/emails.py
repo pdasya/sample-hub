@@ -1,6 +1,6 @@
 """The email with an invitation."""
 
-from sample_hub_api.shared.email.mailer import Email
+from sample_hub_api.shared.email.content import Button, Email
 
 
 def invitation_email(to: str, link: str, *, invited_by_email: str, valid_days: int) -> Email:
@@ -11,15 +11,14 @@ def invitation_email(to: str, link: str, *, invited_by_email: str, valid_days: i
     """
     return Email(
         to=to,
-        subject="Invitation to a Sample Hub workspace",
-        text=(
-            f"{invited_by_email} invites you to a workspace in Sample Hub.\n"
-            "\n"
-            f"See the invitation, then accept or decline it:\n{link}\n"
-            "\n"
+        subject="Invitation to a Sample Hub space",
+        heading="You are invited to a space",
+        body=(
+            f"{invited_by_email} invites you to a shared space in Sample Hub. "
+            "Open the invitation to accept or decline it.",
+            Button("See the invitation", link),
             f"It works for {valid_days} days and only with a Sample Hub account for {to}. "
-            "You can create one on the way.\n"
-            "\n"
-            "If you do not know this person, ignore this email.\n"
+            "You can create one on the way.",
+            "If you do not know this person, ignore this email.",
         ),
     )

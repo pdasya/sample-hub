@@ -6,24 +6,21 @@ import smtplib
 import ssl
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
 from email.message import EmailMessage
 from email.utils import formatdate, make_msgid, parseaddr
+from pathlib import Path
 from typing import Literal
 
+from sample_hub_api.shared.email.content import LOGO_ID, Email
+
 _logger = logging.getLogger(__name__)
+
+_LOGO = (Path(__file__).parent / "logo.png").read_bytes()
 
 _TIMEOUT_S = 10
 # Docker stops a container after 10 s, and the database is closed after the mailer. The process
 # itself can take longer: a thread that is already sending cannot be stopped.
 _FINISH_TIMEOUT_S = 5
-
-
-@dataclass(frozen=True, slots=True)
-class Email:
-    to: str
-    subject: str
-    text: str
 
 
 # No such mailbox, moved, not a valid name. Others, such as 554, can mean a wrong setting of ours.
@@ -123,7 +120,11 @@ class Mailer:
         message["Message-ID"] = make_msgid(domain=parseaddr(self._sender)[1].rpartition("@")[2])
         # Keeps out-of-office replies away.
         message["Auto-Submitted"] = "auto-generated"
-        message.set_content(email.text)
+        message.set_content(email.as_text())
+        # In this order: a mail program shows the last version that it understands.
+        message.add_alternative(email.as_html(), subtype="html")
+        _, html = message.iter_parts()
+        html.add_related(_LOGO, "image", "png", cid=f"<{LOGO_ID}>")
         with self._connect() as server:
             if self._username is not None and self._password is not None:
                 server.login(self._username, self._password)

@@ -27,7 +27,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from sqlalchemy.pool import NullPool
 
 from sample_hub_api.app.main import create_app
-from sample_hub_api.shared.email.mailer import Email, Mailer
+from sample_hub_api.shared.email.content import Email
+from sample_hub_api.shared.email.mailer import Mailer
 from sample_hub_api.shared.http.mailer import get_mailer
 from sample_hub_api.shared.http.session import get_session
 from sample_hub_api.shared.http.sign_in import SessionCookie, get_session_cookie
@@ -139,7 +140,7 @@ class Outbox:
 
     def last_code(self) -> str:
         """The code in the newest email."""
-        (code,) = re.findall(r"\b\d{6}\b", self.emails[-1].text)
+        (code,) = re.findall(r"\b\d{6}\b", self.emails[-1].as_text())
         return str(code)
 
 

@@ -28,7 +28,7 @@ from sample_hub_api.shared.auth.passwords import check_password, hash_in_thread
 from sample_hub_api.shared.auth.sessions import end_session, start_session
 from sample_hub_api.shared.db.accounts import Account, AccountPassword, SignUp
 from sample_hub_api.shared.db.workspaces import Workspace
-from sample_hub_api.shared.email.mailer import Email
+from sample_hub_api.shared.email.content import Email
 from sample_hub_api.shared.events import Change, record_event
 
 # So long a new code can be requested without filling in the form again.

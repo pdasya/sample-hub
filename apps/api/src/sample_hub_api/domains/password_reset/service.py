@@ -40,7 +40,7 @@ from sample_hub_api.shared.db.accounts import (
     PasswordReset,
     PasswordResetAttempts,
 )
-from sample_hub_api.shared.email.mailer import Email
+from sample_hub_api.shared.email.content import Email
 from sample_hub_api.shared.events import Change, record_event
 from sample_hub_api.shared.jobs import queue_job
 

@@ -115,6 +115,7 @@ Decided on 2026-12-25: the API uses SQLAlchemy asynchronously (`AsyncSession`), 
 - **`smtplib` of the standard library, in a thread**, so sending needs no dependency. Any provider with SMTP works. The connection is encrypted unless `SAMPLE_HUB_SMTP_SECURITY=none`, which is only for a mail server on the same machine.
 - **An email of signing up or with a code is sent by the API after the change is saved, and not repeated.** If the mail server is down or the API restarts, it is lost, and the person requests a new code. Such an email is of no use later, and a code would have to be stored.
 - **Every other email is sent by a [stored job](#stored-jobs),** because nobody would notice that it is missing.
+- **Each email has two versions from one source,** plain text and HTML (`shared/email/content.py`). The HTML uses tables and styles on each element, because mail programs ignore most of modern CSS. The logo is a part of the email: pictures from the internet are often blocked and would tell when an email was opened.
 - **The log names the kind of a failure,** without the address.
 - **On a local machine** Mailpit catches every email and shows it at http://localhost:8025.
 
