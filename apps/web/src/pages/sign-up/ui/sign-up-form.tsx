@@ -3,7 +3,10 @@ import { type SubmitEvent, useEffect, useRef, useState } from "react";
 
 import { apiRequest, type Schema } from "@shared/api";
 import { SHARED_STRINGS } from "@shared/config";
-import { passwordLength } from "@shared/lib/new-password";
+import {
+  findConfirmationProblemWhileTyping,
+  passwordLength,
+} from "@shared/lib/new-password";
 import { Button } from "@shared/ui/button";
 import { FailureAlert } from "@shared/ui/failure-alert";
 import { Field } from "@shared/ui/field";
@@ -64,6 +67,14 @@ export const SignUpForm = ({
     } else if (found.confirmation !== undefined) {
       confirmation.current?.focus();
     }
+  };
+
+  const compare = () => {
+    const found = findConfirmationProblemWhileTyping(
+      password.current?.value ?? "",
+      confirmation.current?.value ?? "",
+    );
+    setProblems((shown) => ({ ...shown, confirmation: found }));
   };
 
   const signUp = useMutation({
@@ -142,10 +153,11 @@ export const SignUpForm = ({
         problem={problems.password}
         confirmationProblem={problems.confirmation}
         length={length}
-        onLengthChange={setLength}
-        onChange={() => {
-          setProblems((shown) => ({ ...shown, confirmation: undefined }));
+        onLengthChange={(changed) => {
+          setLength(changed);
+          setProblems((shown) => ({ ...shown, password: undefined }));
         }}
+        onChange={compare}
         isSending={signUp.isPending}
         defaultValue={initialValues.password}
       />

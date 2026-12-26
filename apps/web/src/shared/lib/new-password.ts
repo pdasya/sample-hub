@@ -56,6 +56,15 @@ export const findConfirmationProblem = (
     : ConfirmationProblem.Different;
 };
 
+/** Says nothing about a beginning that matches, because the rest may still be typed. */
+export const findConfirmationProblemWhileTyping = (
+  password: string,
+  confirmation: string,
+) =>
+  password.normalize("NFC").startsWith(confirmation.normalize("NFC"))
+    ? undefined
+    : findConfirmationProblem(password, confirmation);
+
 /** What the API refused about the password. Undefined if it did not refuse it. */
 export const readPasswordProblem = (error: Error | null) => {
   const detail = readDetails(error).find(

@@ -275,7 +275,7 @@ describe("the new password", () => {
     expect(server.received).toHaveLength(1);
   });
 
-  test("shows its rules before it is sent", async () => {
+  test("shows its rules, and what is wrong while it is typed", async () => {
     await openChange();
     const password = await passwordField();
     const rules = document.getElementById(
@@ -284,6 +284,10 @@ describe("the new password", () => {
 
     expect(rules?.textContent).toContain(PASSWORD_STRINGS.length);
     expect(rules?.textContent).toContain(PASSWORD_STRINGS.notEmail);
+
+    type(password, "short");
+    expect(screen.getByText(PASSWORD_STRINGS.tooShort(5))).toBeTruthy();
+    expect(rules?.textContent).not.toContain(PASSWORD_STRINGS.length);
 
     type(password, PASSWORD);
     expect(rules?.textContent).toContain(PASSWORD_STRINGS.longEnough);

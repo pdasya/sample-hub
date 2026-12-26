@@ -17,7 +17,7 @@ export enum NameProblem {
 export interface SignUpProblems {
   name?: NameProblem;
   email?: true;
-  password?: PasswordProblem;
+  password?: PasswordProblem | undefined;
   confirmation?: ConfirmationProblem | undefined;
 }
 

@@ -7,6 +7,7 @@ import { codeProblem } from "@shared/lib/code-problem";
 import {
   type ConfirmationProblem,
   findConfirmationProblem,
+  findConfirmationProblemWhileTyping,
   findPasswordProblem,
   passwordLength,
   type PasswordProblem,
@@ -76,6 +77,15 @@ export const ChangeForm = ({
       renew.reset();
       setIsIncomplete(false);
     }
+  };
+
+  const compare = () => {
+    setConfirmationProblem(
+      findConfirmationProblemWhileTyping(
+        passwordInput.current?.value ?? "",
+        confirmationInput.current?.value ?? "",
+      ),
+    );
   };
 
   const showRefusal = (error: Error) => {
@@ -193,10 +203,11 @@ export const ChangeForm = ({
           problem={passwordProblem}
           confirmationProblem={confirmationProblem}
           length={length}
-          onLengthChange={setLength}
-          onChange={() => {
-            setConfirmationProblem(undefined);
+          onLengthChange={(changed) => {
+            setLength(changed);
+            setPasswordProblem(undefined);
           }}
+          onChange={compare}
           isSending={change.isPending}
         />
         <Button

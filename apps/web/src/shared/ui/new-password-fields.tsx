@@ -17,19 +17,25 @@ const STRINGS = SHARED_STRINGS.newPassword;
 const isUnusable = (problem: PasswordProblem | undefined) =>
   problem === PasswordProblem.TooEasy || problem === PasswordProblem.Invalid;
 
-/** The text about the length follows the typing and goes away when it is right. */
+/** Follows the typing. An empty field is only wrong once the form was sent. */
 const errorText = (problem: PasswordProblem | undefined, length: number) => {
+  if (isTooLong(length)) {
+    return STRINGS.tooLong;
+  }
+
+  if (!isLongEnough(length)) {
+    return length > 0 || problem === PasswordProblem.TooShort
+      ? STRINGS.tooShort(length)
+      : undefined;
+  }
+
   switch (problem) {
-    case undefined:
-      return undefined;
-    case PasswordProblem.TooShort:
-      return isLongEnough(length) ? undefined : STRINGS.tooShort(length);
-    case PasswordProblem.TooLong:
-      return isTooLong(length) ? STRINGS.tooLong : undefined;
     case PasswordProblem.TooEasy:
       return STRINGS.tooEasy;
-    default:
+    case PasswordProblem.Invalid:
       return STRINGS.invalid;
+    default:
+      return undefined;
   }
 };
 
@@ -58,14 +64,14 @@ export const NewPasswordRules = ({
         {STRINGS.longEnough}
       </p>
     )}
-    {!isLongEnough(length) && problem !== PasswordProblem.TooShort && (
+    {length === 0 && problem !== PasswordProblem.TooShort && (
       <p className="m-0">{STRINGS.length}</p>
     )}
     <p className="m-0">{STRINGS.notEmail}</p>
   </>
 );
 
-/** A new password, typed twice. The form compares them when it is sent. */
+/** A new password, typed twice. */
 export const NewPasswordFields = ({
   passwordRef,
   confirmationRef,
@@ -87,8 +93,9 @@ export const NewPasswordFields = ({
   confirmationProblem: ConfirmationProblem | undefined;
   /** From `passwordLength`. The form holds it, because it also reads what was filled in unseen. */
   length: number;
+  /** What the API said about the password is then out of date. */
   onLengthChange: (length: number) => void;
-  /** After each change of either field: what was said about the two is out of date. */
+  /** After each change of either field, to compare the two again. */
   onChange: () => void;
   isSending: boolean;
   defaultValue?: string;

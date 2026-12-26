@@ -247,13 +247,31 @@ describe("the form", () => {
     expect(router.state.location.pathname).toBe(PATHS.signIn);
   });
 
-  test("says nothing under the passwords before it is sent", async () => {
+  test("checks the password while it is typed", async () => {
     await openForm();
     const password = await field(SIGN_UP_STRINGS.password);
-    type(password, "short");
-
     expect(password.getAttribute("aria-describedby")).toBeNull();
-    expect(screen.queryByText(PASSWORD_STRINGS.tooShort(5))).toBeNull();
+
+    type(password, "short");
+    expect(screen.getByText(PASSWORD_STRINGS.tooShort(5))).toBeTruthy();
+
+    type(password, VALUES.password);
+    expect(password.getAttribute("aria-describedby")).toBeNull();
+  });
+
+  test("compares the passwords while they are typed", async () => {
+    await openForm();
+    type(await field(SIGN_UP_STRINGS.password), VALUES.password);
+    const confirmation = await field(PASSWORD_STRINGS.confirm);
+
+    type(confirmation, VALUES.password.slice(0, 4));
+    expect(confirmation.getAttribute("aria-describedby")).toBeNull();
+
+    type(confirmation, "x");
+    expect(screen.getByText(PASSWORD_STRINGS.confirmDifferent)).toBeTruthy();
+
+    type(confirmation, VALUES.password);
+    expect(screen.queryByText(PASSWORD_STRINGS.confirmDifferent)).toBeNull();
   });
 
   test("is not sent with two different passwords", async () => {
