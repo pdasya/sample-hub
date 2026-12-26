@@ -5,12 +5,13 @@ from decimal import Decimal
 from itertools import count
 from typing import Any
 
-from sqlalchemy import func
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sample_hub_api.shared.access.roles import Role
 from sample_hub_api.shared.auth.passwords import hash_password
 from sample_hub_api.shared.db.accounts import Account, AccountPassword, ExternalAccount, Provider
+from sample_hub_api.shared.db.attempts import Attempt
 from sample_hub_api.shared.db.pieces import Piece, PieceKind
 from sample_hub_api.shared.db.samples import (
     Sample,
@@ -19,6 +20,7 @@ from sample_hub_api.shared.db.samples import (
     SeriesParameter,
     Synthesis,
 )
+from sample_hub_api.shared.db.steps import SeriesStep, StepType
 from sample_hub_api.shared.db.workspaces import (
     INVITATION_LIFETIME,
     Invitation,
@@ -174,3 +176,41 @@ async def make_piece(session: AsyncSession, sample: Sample, **values: Any) -> Pi
     session.add(piece)
     await session.flush()
     return piece
+
+
+async def make_step(
+    session: AsyncSession, series: Series, code: str = "annealing", **values: Any
+) -> SeriesStep:
+    """A step of a built-in type, unless `step_type_id` names another."""
+    is_wanted = (
+        StepType.id == values["step_type_id"] if "step_type_id" in values else StepType.code == code
+    )
+    step_type = (await session.scalars(select(StepType).where(is_wanted))).one()
+    defaults = {
+        "step_type_id": step_type.id,
+        "name": f"{step_type.name} {next(_numbers)}",
+        "done_on": step_type.done_on,
+        "position": next(_numbers),
+    }
+    step = SeriesStep(series_id=series.id, **{**defaults, **values})
+    session.add(step)
+    await session.flush()
+    return step
+
+
+async def make_attempt(
+    session: AsyncSession, step: SeriesStep, subject: Synthesis | Sample | Piece, **values: Any
+) -> Attempt:
+    defaults: dict[str, Any] = {"done_on": step.done_on}
+    match subject:
+        case Synthesis():
+            defaults["synthesis_id"] = subject.id
+        case Sample():
+            defaults["sample_id"] = subject.id
+        case Piece():
+            defaults["sample_id"] = subject.sample_id
+            defaults["piece_id"] = subject.id
+    attempt = Attempt(series_id=step.series_id, series_step_id=step.id, **{**defaults, **values})
+    session.add(attempt)
+    await session.flush()
+    return attempt

@@ -48,6 +48,8 @@ class Piece(TimestampMixin, Base):
             ondelete="RESTRICT",
         ),
         UniqueConstraint("id", "series_id", "kind"),
+        # For the foreign key of the attempts, which follow a piece to another sample.
+        UniqueConstraint("id", "sample_id", "kind"),
         CheckConstraint("kind IN ('crystal', 'powder', 'pellet', 'bar', 'disc')", name="kind"),
         CheckConstraint("(kind IN ('bar', 'disc')) = (cut_from_id IS NOT NULL)", name="cut_from"),
         CheckConstraint(LABEL_CHECK, name="label"),

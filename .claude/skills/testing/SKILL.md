@@ -68,7 +68,7 @@ The repository is public. Samples, files and values are invented and say so: `IN
 - No `sleep`. Pass the time in as a parameter, or wait for a condition with a limit.
 - `now()` in PostgreSQL is the start of the transaction. In a test that is one transaction, so every `created_at` is the same. Sort by `id`, or set the time in the factory.
 - No random values without a fixed seed.
-- Two connections cannot see each other's uncommitted rows, so a test of simultaneous edits needs its own committed data and cleans up after itself.
+- Two connections cannot see each other's uncommitted rows, so a test of simultaneous edits needs its own committed data and cleans up after itself. It deletes its own rows, never with `TRUNCATE ... CASCADE`, which also empties tables that the migrations fill, such as `step_types`.
 
 ## Names and places
 

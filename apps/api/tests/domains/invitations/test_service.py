@@ -46,11 +46,9 @@ async def test_simultaneous_answers_and_a_revocation_have_one_outcome(
     finally:
         owner_engine = create_async_engine(owner_url, poolclass=NullPool)
         async with owner_engine.begin() as connection:
-            await connection.execute(
-                text(
-                    "TRUNCATE accounts, workspaces, workspace_members, invitations, events CASCADE"
-                )
-            )
+            # Not TRUNCATE ... CASCADE: it would also empty step_types, built-in types included.
+            for table in ("events", "invitations", "workspace_members", "workspaces", "accounts"):
+                await connection.execute(text(f"DELETE FROM {table}"))
         await owner_engine.dispose()
         await engine.dispose()
 
