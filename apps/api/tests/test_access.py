@@ -8,6 +8,7 @@ from fastapi.routing import iter_route_contexts
 
 from sample_hub_api.app.main import create_app
 from sample_hub_api.shared.access.roles import Action
+from sample_hub_api.shared.http.series import OpenSeries, RequireSeries
 from sample_hub_api.shared.http.sign_in import get_signed_in_account
 from sample_hub_api.shared.http.workspace import OpenWorkspace, RequireWorkspace
 
@@ -75,7 +76,23 @@ def changing_with_the_right_to_view(app: FastAPI) -> set[tuple[str, str | None]]
     return {
         route
         for route, calls in routes_with_checks(app).items()
-        if route[0] != "GET" and RequireWorkspace(Action.VIEW) in calls
+        if route[0] != "GET"
+        and RequireWorkspace(Action.VIEW) in calls
+        # The check of a series asks for the right to open its workspace, and for its own.
+        and (
+            RequireSeries(Action.VIEW) in calls
+            or not any(isinstance(call, RequireSeries) for call in calls)
+        )
+    }
+
+
+def without_series_check(app: FastAPI) -> set[tuple[str, str | None]]:
+    """The right to the workspace is not enough: a series can be closed, or changed only by some."""
+    return {
+        (method, path)
+        for (method, path), calls in routes_with_checks(app).items()
+        if "{series_id}" in (path or "")
+        and not any(isinstance(call, RequireSeries) for call in calls)
     }
 
 
@@ -103,6 +120,10 @@ def test_no_route_changes_something_with_the_right_to_view() -> None:
     assert changing_with_the_right_to_view(create_app()) == set()
 
 
+def test_every_route_about_a_series_checks_the_access_to_it() -> None:
+    assert without_series_check(create_app()) == set()
+
+
 def test_every_checked_workspace_is_named_in_the_path() -> None:
     assert with_a_workspace_from_elsewhere(create_app()) == set()
 
@@ -119,6 +140,16 @@ def test_finds_a_route_without_the_right_check() -> None:
     @app.get("/invented/samples/{sample_id}")
     async def get_invented(sample_id: str, access: OpenWorkspace) -> None: ...
 
+    @app.get("/invented/{workspace_id}/{series_id}")
+    async def get_invented_series(series_id: str, access: OpenWorkspace) -> None: ...
+
+    @app.put("/invented/{workspace_id}/{series_id}")
+    async def change_invented_series(access: OpenSeries) -> None: ...
+
+    assert without_series_check(app) == {("GET", "/invented/{workspace_id}/{series_id}")}
     assert with_a_workspace_from_elsewhere(app) == {("GET", "/invented/samples/{sample_id}")}
     assert without_workspace_check(app) - PUBLIC - OWN - REFERENCE == {("GET", "/invented")}
-    assert changing_with_the_right_to_view(app) == {("DELETE", "/invented/{workspace_id}")}
+    assert changing_with_the_right_to_view(app) == {
+        ("DELETE", "/invented/{workspace_id}"),
+        ("PUT", "/invented/{workspace_id}/{series_id}"),
+    }

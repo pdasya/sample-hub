@@ -10,10 +10,13 @@ from sqlalchemy import ColumnElement, and_, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from sample_hub_api.shared.access.roles import Action, Role, may
+from sample_hub_api.shared.access.series import find_series_role, series_roles
 from sample_hub_api.shared.access.step_types import is_usable_in
 from sample_hub_api.shared.db.accounts import Account
 from sample_hub_api.shared.db.quantities import Quantity, Unit
 from sample_hub_api.shared.db.samples import (
+    GroupAccess,
     Sample,
     SampleParameterValue,
     Series,
@@ -34,7 +37,11 @@ REQUIREMENT_FIELDS = ("series_id", "step_id", "required_step_id")
 
 
 class SeriesNotFoundError(Exception):
-    """Also if the series is in another workspace."""
+    """Also if the series is closed to this person or in another workspace."""
+
+
+class NotAllowedError(Exception):
+    """The right to do this was lost after the request was checked."""
 
 
 class ParameterNotFoundError(Exception):
@@ -114,27 +121,36 @@ class StepDetails:
 
 @dataclass(frozen=True, slots=True)
 class SeriesDetails:
+    """`role` is the one of the person who asks."""
+
     series: Series
+    role: Role
     owner_name: str
     parameters: Sequence[ParameterDetails]
     steps: Sequence[StepDetails]
 
 
 async def list_series(
-    session: AsyncSession, workspace_id: UUID, *, series_id: UUID | None = None
+    session: AsyncSession, account_id: UUID, workspace_id: UUID, *, series_id: UUID | None = None
 ) -> list[SeriesDetails]:
-    """The newest first."""
+    """Those that this person may see, the newest first."""
+    roles = series_roles()
     query = (
-        select(Series, Account.name)
+        select(Series, roles.c.role, Account.name)
+        .join(roles, roles.c.series_id == Series.id)
         .join(Account, Account.id == Series.owner_id)
-        .where(Series.workspace_id == workspace_id)
+        .where(
+            Series.workspace_id == workspace_id,
+            roles.c.account_id == account_id,
+            roles.c.role.is_not(None),
+        )
         .order_by(Series.id.desc())
     )
     if series_id is not None:
         query = query.where(Series.id == series_id)
     rows = (await session.execute(query)).all()
 
-    series_ids = [series.id for series, _ in rows]
+    series_ids = [series.id for series, _, _ in rows]
     parameters = defaultdict(list)
     for details in await _load_parameters(session, SeriesParameter.series_id.in_(series_ids)):
         parameters[details.parameter.series_id].append(details)
@@ -142,13 +158,15 @@ async def list_series(
     for step in await _load_steps(session, series_ids):
         steps[step.step.series_id].append(step)
     return [
-        SeriesDetails(series, owner_name, parameters[series.id], steps[series.id])
-        for series, owner_name in rows
+        SeriesDetails(series, Role(role), owner_name, parameters[series.id], steps[series.id])
+        for series, role, owner_name in rows
     ]
 
 
-async def get_series(session: AsyncSession, workspace_id: UUID, series_id: UUID) -> SeriesDetails:
-    found = await list_series(session, workspace_id, series_id=series_id)
+async def get_series(
+    session: AsyncSession, account_id: UUID, workspace_id: UUID, series_id: UUID
+) -> SeriesDetails:
+    found = await list_series(session, account_id, workspace_id, series_id=series_id)
     if not found:
         raise SeriesNotFoundError
     return found[0]
@@ -165,10 +183,16 @@ async def create_series(
     step_template_id: UUID | None,
     added_step_type_ids: Sequence[UUID],
 ) -> UUID:
-    """The person who creates a series is its owner. The steps are copied from the template, so a
-    later change of it does not reach the series.
+    """The person who creates a series is its owner. The whole workspace sees it. The
+    steps are copied from the template, so a later change of it does not reach the series.
     """
-    series = Series(workspace_id=workspace_id, name=name, formula=formula, owner_id=actor_id)
+    series = Series(
+        workspace_id=workspace_id,
+        name=name,
+        formula=formula,
+        owner_id=actor_id,
+        group_access=GroupAccess.VIEW,
+    )
     session.add(series)
     await session.flush()
     changes = [
@@ -181,6 +205,7 @@ async def create_series(
                 "name": name,
                 "formula": formula,
                 "owner_id": actor_id,
+                "group_access": series.group_access,
             },
         )
     ]
@@ -210,7 +235,7 @@ async def change_series(
     formula: str | None,
     version: int,
 ) -> None:
-    series = await _lock_series(session, workspace_id, series_id, version)
+    series = await lock_series(session, actor_id, workspace_id, series_id, version)
     old = {"name": series.name, "formula": series.formula}
     new = {"name": name, "formula": formula}
     changed = [field for field in new if old[field] != new[field]]
@@ -237,7 +262,7 @@ async def add_parameter(
     *,
     version: int,
 ) -> None:
-    series = await _lock_series(session, workspace_id, series_id, version)
+    series = await lock_series(session, actor_id, workspace_id, series_id, version)
     await _check_name_is_free(session, series_id, new.name)
     count = await session.scalar(select(func.count()).where(SeriesParameter.series_id == series_id))
     if (count or 0) >= MAX_PARAMETERS:
@@ -258,7 +283,7 @@ async def rename_parameter(
     name: str,
     version: int,
 ) -> None:
-    series = await _lock_series(session, workspace_id, series_id, version)
+    series = await lock_series(session, actor_id, workspace_id, series_id, version)
     details = await _find_parameter(session, series_id, parameter_id)
     if details.parameter.name == name:
         return
@@ -286,7 +311,9 @@ async def remove_parameter(
     """
     # The stronger lock also waits for everyone who is adding or changing a value, see
     # "Series and samples" in docs/database.md.
-    series = await _lock_series(session, workspace_id, series_id, version, against_samples=True)
+    series = await lock_series(
+        session, actor_id, workspace_id, series_id, version, against_samples=True
+    )
     details = await _find_parameter(session, series_id, parameter_id)
     # The rows that are really deleted, so that the event cannot miss a change made meanwhile.
     values = sorted(
@@ -333,17 +360,22 @@ async def remove_parameter(
     await session.commit()
 
 
-async def _lock_series(
+async def lock_series(
     session: AsyncSession,
+    actor_id: UUID,
     workspace_id: UUID,
     series_id: UUID,
-    version: int,
+    version: int | None,
     *,
+    action: Action = Action.EDIT,
     against_samples: bool = False,
 ) -> Series:
-    """The series as it is now, locked until the transaction ends.
+    """The series as it is now, locked until the transaction ends, if this person may do the action
+    in it. `version` is None for a change that does not depend on the one that was loaded.
 
-    Samples can still be added and changed meanwhile, unless `against_samples` is set.
+    Closing the series and changing a role in it take this lock too, so the right is checked again
+    after waiting for it. Removing a person from the workspace does not. Samples can still be
+    added and changed meanwhile, unless `against_samples` is set.
     """
     series = await session.scalar(
         select(Series)
@@ -352,7 +384,13 @@ async def _lock_series(
     )
     if series is None:
         raise SeriesNotFoundError
-    if series.version != version:
+    # A query of its own: one that waited for the lock would still see the old roles.
+    role = await find_series_role(session, actor_id, workspace_id, series_id)
+    if role is None:
+        raise SeriesNotFoundError
+    if not may(role, action):
+        raise NotAllowedError
+    if version is not None and series.version != version:
         raise EditConflictError
     return series
 
@@ -515,7 +553,7 @@ def _added(kind: str, row: SeriesStep | StepRequirement, fields: Sequence[str]) 
 
 
 async def _check_name_is_free(session: AsyncSession, series_id: UUID, name: str) -> None:
-    """Call it after `_lock_series()`, so that nobody takes the name in between."""
+    """Call it after `lock_series()`, so that nobody takes the name in between."""
     taken = await session.scalar(
         select(SeriesParameter.id).where(
             SeriesParameter.series_id == series_id, SeriesParameter.name == name

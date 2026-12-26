@@ -911,7 +911,7 @@
           "workspaces"
         ],
         "summary": "Remove Workspace Member",
-        "description": "Closes the workspace to this person at once. Their account and what they added stay, but\ntheir open invitations are revoked.\n\nOnly for owners. 409 with `last_owner` if nobody else is an owner.",
+        "description": "Closes the workspace to this person at once. Their account and what they added stay, also\nthe series that they own, but their roles in other series are removed and their open\ninvitations revoked.\n\nOnly for owners. 409 with `last_owner` if nobody else is an owner.",
         "operationId": "remove_workspace_member",
         "parameters": [
           {
@@ -1239,7 +1239,7 @@
           "series"
         ],
         "summary": "List Series",
-        "description": "All series of the workspace, the newest first.",
+        "description": "The series of the workspace that this person may see, the newest first.",
         "operationId": "list_series",
         "parameters": [
           {
@@ -1285,7 +1285,7 @@
           "series"
         ],
         "summary": "Create Series",
-        "description": "The person who creates a series is its owner. Names of series can repeat.",
+        "description": "The person who creates a series is its owner. Every member of the workspace sees it, and\nnobody else changes it, until the owner decides otherwise. Names of series can repeat.",
         "operationId": "create_series",
         "parameters": [
           {
@@ -1339,6 +1339,7 @@
           "series"
         ],
         "summary": "Get Series",
+        "description": "404 with `not_found` also for a series that is closed to this person.",
         "operationId": "get_series",
         "parameters": [
           {
@@ -1522,16 +1523,6 @@
         "operationId": "rename_series_parameter",
         "parameters": [
           {
-            "name": "series_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Series Id"
-            }
-          },
-          {
             "name": "parameter_id",
             "in": "path",
             "required": true,
@@ -1539,6 +1530,16 @@
               "type": "string",
               "format": "uuid",
               "title": "Parameter Id"
+            }
+          },
+          {
+            "name": "series_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Series Id"
             }
           },
           {
@@ -1594,16 +1595,6 @@
         "operationId": "remove_series_parameter",
         "parameters": [
           {
-            "name": "series_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Series Id"
-            }
-          },
-          {
             "name": "parameter_id",
             "in": "path",
             "required": true,
@@ -1611,6 +1602,16 @@
               "type": "string",
               "format": "uuid",
               "title": "Parameter Id"
+            }
+          },
+          {
+            "name": "series_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Series Id"
             }
           },
           {
@@ -1653,6 +1654,250 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/workspaces/{workspace_id}/series/{series_id}/access": {
+      "patch": {
+        "tags": [
+          "series"
+        ],
+        "summary": "Change Series Access",
+        "description": "Opens the series to the members of the workspace, or closes it to all who have no role of\ntheir own in it. Only for the owner of the series. 409 with `edit_conflict` as above.",
+        "operationId": "change_series_access",
+        "parameters": [
+          {
+            "name": "series_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Series Id"
+            }
+          },
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupAccessChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeriesSummary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/workspaces/{workspace_id}/series/{series_id}/members": {
+      "get": {
+        "tags": [
+          "series"
+        ],
+        "summary": "List Series Members",
+        "description": "Every member of the workspace by name, with their access to the series and where it comes\nfrom. Closing the series takes it from those without a `direct_role`.",
+        "operationId": "list_series_members",
+        "parameters": [
+          {
+            "name": "series_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Series Id"
+            }
+          },
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SeriesMemberSummary"
+                  },
+                  "title": "Response List Series Members"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/workspaces/{workspace_id}/series/{series_id}/members/{account_id}": {
+      "put": {
+        "tags": [
+          "series"
+        ],
+        "summary": "Set Series Role",
+        "description": "Gives a member of the workspace a role in the series, or changes it. Only for the owner of\nthe series, whose own role cannot change. 409 with `edit_conflict` if the person has\nanother role by now than `previous_role`.",
+        "operationId": "set_series_role",
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Account Id"
+            }
+          },
+          {
+            "name": "series_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Series Id"
+            }
+          },
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeriesRoleChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "series"
+        ],
+        "summary": "Remove Series Role",
+        "description": "The person keeps what the series allows to every member of the workspace. Only for the owner\nof the series.",
+        "operationId": "remove_series_role",
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Account Id"
+            }
+          },
+          {
+            "name": "series_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Series Id"
+            }
+          },
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "default": {
             "description": "Any error",
@@ -2088,6 +2333,35 @@
         ],
         "title": "ExternalSignInStarted",
         "description": "The browser goes to `authorization_url`, a page of the other service."
+      },
+      "GroupAccess": {
+        "type": "string",
+        "enum": [
+          "none",
+          "view",
+          "edit"
+        ],
+        "title": "GroupAccess",
+        "description": "What a series allows to members of the workspace who have no role of their own in it."
+      },
+      "GroupAccessChange": {
+        "properties": {
+          "group_access": {
+            "$ref": "#/components/schemas/GroupAccess"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "group_access",
+          "version"
+        ],
+        "title": "GroupAccessChange",
+        "description": "`version` is the one of the series."
       },
       "InvitationAnswer": {
         "properties": {
@@ -2573,7 +2847,7 @@
           "viewer"
         ],
         "title": "Role",
-        "description": "The role of a person in one workspace. It says nothing about any other workspace."
+        "description": "The role of a person in one workspace or one series. It says nothing about any other.\n\nThe highest comes first."
       },
       "RoleChange": {
         "properties": {
@@ -2631,6 +2905,59 @@
         "title": "SeriesChange",
         "description": "`version` is the one of the series that the change was made for."
       },
+      "SeriesMemberSummary": {
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Account Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Role"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "direct_role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Role"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "group_role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Role"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "account_id",
+          "name",
+          "role",
+          "direct_role",
+          "group_role"
+        ],
+        "title": "SeriesMemberSummary",
+        "description": "A member of the workspace and their access to the series.\n\n`role` is the one that applies: the higher one of `direct_role` and `group_role`. Null means\nthat the series is closed to this person. `direct_role` was given in the series itself and stays\nwhen the series is closed. `group_role` comes from the workspace and ends when it is\nclosed."
+      },
       "SeriesOwner": {
         "properties": {
           "account_id": {
@@ -2684,6 +3011,41 @@
         ],
         "title": "SeriesParameterSummary",
         "description": "`quantity` is a code and `unit` a symbol from `/api/quantities`. `value_count` says how many\nsamples have a value."
+      },
+      "SeriesRoleChange": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "editor",
+              "viewer"
+            ],
+            "title": "Role"
+          },
+          "previous_role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "editor",
+                  "viewer"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Role"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "role",
+          "previous_role"
+        ],
+        "title": "SeriesRoleChange",
+        "description": "`previous_role` is the `direct_role` that was shown before, null if there was none."
       },
       "SeriesStepSummary": {
         "properties": {
@@ -2773,6 +3135,9 @@
             "type": "array",
             "title": "Steps"
           },
+          "group_access": {
+            "$ref": "#/components/schemas/GroupAccess"
+          },
           "version": {
             "type": "integer",
             "title": "Version"
@@ -2780,6 +3145,10 @@
           "can_edit": {
             "type": "boolean",
             "title": "Can Edit"
+          },
+          "can_manage": {
+            "type": "boolean",
+            "title": "Can Manage"
           }
         },
         "type": "object",
@@ -2790,11 +3159,13 @@
           "owner",
           "parameters",
           "steps",
+          "group_access",
           "version",
-          "can_edit"
+          "can_edit",
+          "can_manage"
         ],
         "title": "SeriesSummary",
-        "description": "`parameters` are in the order in which they were added, and none is the main one. `steps`\nare in the order of the columns, which says nothing about what has to be done first.\n\n`can_edit` says whether this person may change the series, so that the web app shows the\nbuttons for it. `version` goes up with every change, also of a parameter or a step."
+        "description": "`parameters` are in the order in which they were added, and none is the main one. `steps`\nare in the order of the columns, which says nothing about what has to be done first.\n\n`group_access` says what members of the workspace may do without a role of their own in the\nseries: `none` closes it to them, and `edit` lets those change it who may change data in the\nworkspace. `can_edit` says whether this person may change the series, and `can_manage` whether\nthey may decide who has access, so that the web app shows the buttons for it. The latter never\nin a personal workspace, which is open to nobody else. `version` goes up with every change, also\nof a parameter or a step."
       },
       "SignInProviders": {
         "properties": {

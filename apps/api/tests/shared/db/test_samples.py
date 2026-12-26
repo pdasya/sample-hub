@@ -10,6 +10,7 @@ from sqlalchemy.exc import DataError, IntegrityError, ProgrammingError
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
+from sample_hub_api.shared.access.roles import Role
 from sample_hub_api.shared.db.accounts import Account
 from sample_hub_api.shared.db.base import Base
 from sample_hub_api.shared.db.pieces import PieceKind
@@ -29,6 +30,7 @@ from tests.factories import (
     make_piece,
     make_sample,
     make_series,
+    make_series_member,
     make_shared_workspace,
     make_synthesis,
 )
@@ -47,6 +49,34 @@ async def workspace(session: AsyncSession, owner: Account) -> Workspace:
 @pytest.fixture
 async def series(session: AsyncSession, workspace: Workspace, owner: Account) -> Series:
     return await make_series(session, workspace, owner)
+
+
+async def test_group_access_is_one_of_three(
+    session: AsyncSession, workspace: Workspace, owner: Account
+) -> None:
+    with pytest.raises(IntegrityError, match="series_group_access_check"):
+        await make_series(session, workspace, owner, group_access="all")
+
+
+async def test_a_role_in_a_series_is_for_members_of_its_workspace(session: AsyncSession) -> None:
+    owner, member, stranger = [await make_account(session) for _ in range(3)]
+    workspace = await make_shared_workspace(session, {owner: Role.OWNER, member: Role.VIEWER})
+    series = await make_series(session, workspace, owner)
+    await make_series_member(session, series, member, Role.EDITOR)
+
+    for account, role, constraint in (
+        (stranger, Role.EDITOR, "series_members_workspace_id_account_id_fkey"),
+        (owner, Role.OWNER, "series_members_role_check"),
+        (member, Role.VIEWER, "series_members_series_id_account_id_key"),
+    ):
+        with pytest.raises(IntegrityError, match=constraint):
+            async with session.begin_nested():
+                await make_series_member(session, series, account, role)
+    # While the role is there, the member cannot be removed from the workspace.
+    with pytest.raises(IntegrityError, match="series_members_workspace_id_account_id_fkey"):
+        await session.execute(
+            text("DELETE FROM workspace_members WHERE account_id = :id"), {"id": member.id}
+        )
 
 
 async def test_sample_needs_a_series(session: AsyncSession, workspace: Workspace) -> None:
@@ -238,6 +268,17 @@ async def test_parameter_with_values_cannot_be_deleted(
     await session.delete(parameter)
     with pytest.raises(IntegrityError, match="sample_parameter_values_parameter_id_series_id_fkey"):
         await session.flush()
+
+
+@pytest.mark.parametrize("reason", ["", " \n", "a" * 2001])
+async def test_dropping_a_sample_needs_a_reason_with_text(
+    session: AsyncSession, series: Series, reason: str
+) -> None:
+    sample = await make_sample(session, series, drop_reason="Invented:\nthe ampoule broke")
+    assert sample.drop_reason is not None
+
+    with pytest.raises(IntegrityError, match="samples_drop_reason_check"):
+        await make_sample(session, series, drop_reason=reason)
 
 
 async def test_sample_has_a_storage_place_a_person_in_charge_and_tags(

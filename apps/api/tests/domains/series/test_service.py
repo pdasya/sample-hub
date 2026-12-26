@@ -7,14 +7,17 @@ from sqlalchemy import URL, delete, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
-from sample_hub_api.domains.series import service
+from sample_hub_api.domains.series import access, service
+from sample_hub_api.domains.workspaces import service as workspaces
 from sample_hub_api.shared.access.roles import Role
 from sample_hub_api.shared.db.accounts import Account
 from sample_hub_api.shared.db.events import Event
 from sample_hub_api.shared.db.samples import (
+    GroupAccess,
     Sample,
     SampleParameterValue,
     Series,
+    SeriesMember,
     SeriesParameter,
 )
 from sample_hub_api.shared.db.workspaces import Workspace, WorkspaceMember
@@ -23,6 +26,7 @@ from tests.factories import (
     make_parameter,
     make_sample,
     make_series,
+    make_series_member,
     make_shared_workspace,
 )
 
@@ -40,6 +44,7 @@ async def engine(database_url: URL, owner_url: URL) -> AsyncIterator[AsyncEngine
             SampleParameterValue,
             Sample,
             SeriesParameter,
+            SeriesMember,
             Series,
             WorkspaceMember,
             Workspace,
@@ -113,3 +118,86 @@ async def test_removing_a_parameter_waits_for_a_value_that_is_being_added(
         await removal
     async with AsyncSession(engine) as session:
         assert (await session.scalars(select(SampleParameterValue.value))).all() == [Decimal("0.1")]
+
+
+async def test_closing_a_series_stops_a_change_that_waits_for_it(engine: AsyncEngine) -> None:
+    """The person could edit the series when the request was checked."""
+    async with AsyncSession(engine, expire_on_commit=False) as session:
+        owner, series = await make_person_with_series(session)
+        series.group_access = GroupAccess.EDIT
+        editor = await make_account(session)
+        session.add(
+            WorkspaceMember(
+                workspace_id=series.workspace_id, account_id=editor.id, role=Role.EDITOR
+            )
+        )
+        await session.commit()
+
+    async def add_parameter() -> None:
+        async with AsyncSession(engine, expire_on_commit=False) as session:
+            await service.add_parameter(
+                session,
+                editor.id,
+                series.workspace_id,
+                series.id,
+                service.NewParameter("x", "number", "1"),
+                version=series.version,
+            )
+
+    async with AsyncSession(engine, expire_on_commit=False) as closing:
+        locked = await service.lock_series(
+            closing, owner.id, series.workspace_id, series.id, series.version
+        )
+        change = asyncio.create_task(add_parameter())
+        done, _ = await asyncio.wait({change}, timeout=0.5)
+        locked.group_access = GroupAccess.NONE
+        await closing.commit()
+
+    assert not done
+    with pytest.raises(service.SeriesNotFoundError):
+        await change
+
+
+async def test_nobody_gets_a_role_while_leaving_the_workspace(engine: AsyncEngine) -> None:
+    async with AsyncSession(engine, expire_on_commit=False) as session:
+        owner, series = await make_person_with_series(session)
+        other_series = await make_series(
+            session, await session.get_one(Workspace, series.workspace_id), owner
+        )
+        leaving = await make_account(session)
+        session.add(
+            WorkspaceMember(
+                workspace_id=series.workspace_id, account_id=leaving.id, role=Role.VIEWER
+            )
+        )
+        await session.flush()
+        await make_series_member(session, other_series, leaving, Role.EDITOR)
+        await session.commit()
+
+    async def give(target: Series) -> str:
+        async with AsyncSession(engine, expire_on_commit=False) as session:
+            try:
+                await access.set_role(
+                    session,
+                    owner.id,
+                    series.workspace_id,
+                    target.id,
+                    leaving.id,
+                    role=Role.VIEWER,
+                    previous_role=None if target is series else Role.EDITOR,
+                )
+            except access.MemberNotFoundError:
+                return "no member"
+        return "given"
+
+    async def remove() -> str:
+        async with AsyncSession(engine, expire_on_commit=False) as session:
+            await workspaces.remove_member(session, owner.id, series.workspace_id, leaving.id)
+        return "removed"
+
+    results = await asyncio.gather(give(series), remove(), give(other_series))
+
+    assert results[1] == "removed"
+    assert {results[0], results[2]} <= {"given", "no member"}
+    async with AsyncSession(engine) as session:
+        assert (await session.scalars(select(SeriesMember))).all() == []

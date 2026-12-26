@@ -1,10 +1,11 @@
 """Series, their parameters, syntheses and samples.
 
 A sample belongs to one series, and through it to a workspace. Which people may see or change it is
-decided there.
+decided by the series, see `shared/access/series.py`.
 """
 
 from decimal import Decimal
+from enum import StrEnum, auto
 from typing import Any
 from uuid import UUID
 
@@ -15,6 +16,7 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Index,
     Numeric,
+    Text,
     UniqueConstraint,
     func,
     text,
@@ -26,6 +28,7 @@ from sample_hub_api.shared.db.base import NAME_CHECK, Base, TimestampMixin, one_
 FORMULA_MAX_LENGTH = 200
 LABEL_MAX_LENGTH = 100
 STORAGE_PLACE_MAX_LENGTH = 200
+DROP_REASON_MAX_LENGTH = 2000
 
 # Text from a table or a file name can hold characters that nobody sees or tells from a space or a
 # hyphen: no-break space, soft hyphen, General Punctuation, minus sign, wide space, byte order mark.
@@ -43,6 +46,15 @@ class ExactNumeric(Numeric[Decimal]):
         return repr(x) == repr(y)
 
 
+class GroupAccess(StrEnum):
+    """What a series allows to members of the workspace who have no role of their own in it."""
+
+    NONE = auto()
+    VIEW = auto()
+    # For everyone whose role in the workspace allows it. A Viewer there still only sees the series.
+    EDIT = auto()
+
+
 class Series(TimestampMixin, Base):
     __tablename__ = "series"
     __table_args__ = (
@@ -50,6 +62,7 @@ class Series(TimestampMixin, Base):
         UniqueConstraint("id", "workspace_id"),
         CheckConstraint(NAME_CHECK, name="name"),
         CheckConstraint(one_line_check("formula", FORMULA_MAX_LENGTH), name="formula"),
+        CheckConstraint("group_access IN ('none', 'view', 'edit')", name="group_access"),
         Index(None, "workspace_id"),
         Index(None, "owner_id"),
     )
@@ -60,9 +73,39 @@ class Series(TimestampMixin, Base):
     # The general formula, with parameters in it. Empty if the samples have none in common.
     formula: Mapped[str | None]
     owner_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id", ondelete="RESTRICT"))
+    group_access: Mapped[GroupAccess] = mapped_column(Text, server_default=GroupAccess.VIEW)
     version: Mapped[int] = mapped_column(server_default=text("1"))
 
     __mapper_args__ = {**Base.__mapper_args__, "version_id_col": version}
+
+
+class SeriesMember(TimestampMixin, Base):
+    """A role that a member of the workspace was given in one series. Its owner has no row here."""
+
+    __tablename__ = "series_members"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["series_id", "workspace_id"],
+            ["series.id", "series.workspace_id"],
+            ondelete="CASCADE",
+        ),
+        # Nobody has a role in a series of a workspace that they do not belong to.
+        ForeignKeyConstraint(
+            ["workspace_id", "account_id"],
+            ["workspace_members.workspace_id", "workspace_members.account_id"],
+            ondelete="RESTRICT",
+        ),
+        UniqueConstraint("series_id", "account_id"),
+        # Names of `Role` in `shared/access/roles.py`. The owner is in the series itself.
+        CheckConstraint("role IN ('editor', 'viewer')", name="role"),
+        Index(None, "workspace_id", "account_id"),
+    )
+
+    series_id: Mapped[UUID]
+    # The one of the series, repeated here for the foreign key of the member.
+    workspace_id: Mapped[UUID]
+    account_id: Mapped[UUID]
+    role: Mapped[str]
 
 
 class SeriesParameter(TimestampMixin, Base):
@@ -137,6 +180,11 @@ class Sample(TimestampMixin, Base):
         CheckConstraint(
             one_line_check("storage_place", STORAGE_PLACE_MAX_LENGTH), name="storage_place"
         ),
+        CheckConstraint(
+            f"char_length(drop_reason) <= {DROP_REASON_MAX_LENGTH}"
+            " AND drop_reason ~ '[^[:space:]]'",
+            name="drop_reason",
+        ),
         Index(None, "series_id", "workspace_id"),
         Index(None, "synthesis_id", "series_id"),
         Index(None, "responsible_id"),
@@ -156,6 +204,8 @@ class Sample(TimestampMixin, Base):
     responsible_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("accounts.id", ondelete="RESTRICT")
     )
+    # Why the sample is out of the work, such as a broken ampoule. Empty while it is not dropped.
+    drop_reason: Mapped[str | None]
     version: Mapped[int] = mapped_column(server_default=text("1"))
 
     __mapper_args__ = {**Base.__mapper_args__, "version_id_col": version}

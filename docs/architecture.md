@@ -110,7 +110,7 @@ Google is the only one, with OpenID Connect. ORCID is not offered, because it do
   | Editor | yes                          | yes                 | no                       |
   | Viewer | yes                          | no                  | no                       |
 
-- **This table is in the code once,** in `shared/access/roles.py`. Every route about a workspace names the action it needs, and a test fails for a route that does not. Who may change which [series](#series) is decided on top of it.
+- **This table is in the code once,** in `shared/access/roles.py`. Every route about a workspace names the action it needs, and a test fails for a route that does not. Who may see and change which series is decided [on top of it](#access-to-a-series).
 - **Two owners who change the same role, or rename the workspace, do not overwrite each other.** The second one gets 409 with `edit_conflict` and sees the current value first.
 - **A workspace always keeps an owner.** The last one can neither be removed nor get a lower role, also when two owners remove each other at the same moment.
 - **A removed member loses access with the next request.** Their account and what they added stay.
@@ -119,7 +119,7 @@ Google is the only one, with OpenID Connect. ORCID is not offered, because it do
 
 ### Series
 
-- **Owners and Editors of the workspace create and change series.** Whoever creates one is its owner. Who may see and change which series comes with [#43](https://github.com/pdasya/sample-hub/issues/43). `can_edit` in the answer of the API tells the web app whether to show the buttons.
+- **Owners and Editors of the workspace create series.** Whoever creates one is its owner. Who sees and changes it is described in ["Access to a series"](#access-to-a-series).
 - **A series has up to 50 equal parameters, also none,** and the API has no field for a main one.
 - **One version for the whole series.** Two people who change it at the same time, also two different parameters, do not overwrite each other: the second one gets 409 with `edit_conflict`.
 - **A parameter names its quantity and a unit of it,** see ["Quantities and units"](#quantities-and-units). A plain number, such as x, is the quantity `number` with the unit `1`. A unit that does not fit is refused with `unit_mismatch` next to the field.
@@ -132,6 +132,26 @@ Google is the only one, with OpenID Connect. ORCID is not offered, because it do
 - **A minus or plus can also belong to an amount.** `Bi2Te3-xSex` is one substance with 3-x of tellurium. The sign separates two substances if there is a space before it, if an element follows it, if a percentage follows it, or if a number or the same variable stands before both substances, as in `(1-x)Bi2Te3-xSb2Te3`. `(1-x)SrTiO3-δ` is one substance. So `Bi2Te3-xSb2Te3` is read as one substance; `Bi2Te3 - xSb2Te3` is two. `(1-x)La3-xTe4` cannot be told apart and is read as two; `(1-x)La_{3-x}Te4` is one.
 - **Nothing is calculated from a formula yet.** The substances to weigh ([#66](https://github.com/pdasya/sample-hub/issues/66)) and the nominal composition ([#67](https://github.com/pdasya/sample-hub/issues/67)) will need what the notation leaves open: whether at.% and mol% count the added substance itself, what a % without a word means, and which site a dopant takes. `(Bi,Sb)2Te3` and `SnSe:Na` name no amounts at all. That has to be asked for, not guessed.
 - **What a formula cannot say:** charges, vacancies and a sum inside brackets. With a point instead of the dot, `CuSO4.5H2O` is read as 4.5 oxygen atoms. Nobody checks that a variable is also a parameter: an unknown deviation such as δ is none, and a parameter can have a longer name.
+
+### Access to a series
+
+- **Every member of the workspace sees a new series, and only its owner changes it.** The owner can give members a role in it, open it for everyone to edit, or close it.
+- **The roles are those of a workspace,** with the same table in `shared/access/roles.py`. In a series, managing means deciding who has access.
+
+  | Role   | In a series                                                     |
+  | ------ | --------------------------------------------------------------- |
+  | Owner  | the person whose series it is. Sees, changes, decides on access |
+  | Editor | sees and changes. Given by the owner                            |
+  | Viewer | sees, also when the series is closed. Given by the owner        |
+
+- **The higher role applies.** A person can have one directly, and one through the group: Viewer in a series that the group can see, Editor in one that is open for everyone to edit. So an Editor of a series can be a Viewer in the workspace.
+- **Opening a series for everyone gives nobody more than their role in the workspace.** A Viewer there still only sees it, unless the owner of the series makes them an Editor.
+- **An owner of the workspace has no special right to a series,** and does not see a closed one. Removing the owner of a closed series from the workspace does not open it either: its data stay, whoever has a role in it goes on working, and the owner has their access again when they come back. In a series that is not closed, the owners of the workspace are Editors while its owner is away. They cannot decide who has access, or a role that they give themselves would open the series to them after its owner has come back and closed it.
+- **A closed series looks like one that does not exist:** it is in no list, and a link to it answers 404. Whoever has a role in it still sees it.
+- **Whoever leaves the workspace loses their roles in its series,** so that they do not have them again after another invitation. The series they own stay theirs. A lower role in the workspace changes nothing about the roles in series.
+- **`can_edit` and `can_manage` in the answer of the API tell the web app which buttons to show,** and the list of members says for each person where the role comes from.
+- **Every route with a series in its path checks the access to it,** and a test fails for one that does not. A query across series filters with `open_series_ids()`. The right to change is checked again under the lock of the series, so a series that is closed in the meantime is not changed.
+- **Known limits.** A closed series in which nobody has a role can be opened only by the administrator of the database if its owner does not come back. Nobody can give roles in a series whose owner is away. A change that is being saved at the moment when its author is removed from the workspace can still go through. A series cannot be given to another owner yet. In a personal workspace there is nobody to give a role to, so access cannot be changed there.
 
 ### Invitations
 

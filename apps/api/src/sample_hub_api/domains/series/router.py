@@ -8,22 +8,28 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException
 from fastapi.exceptions import RequestValidationError
 
+from sample_hub_api.domains.series import access as series_access
 from sample_hub_api.domains.series import service
 from sample_hub_api.domains.series.schemas import (
     AddedParameter,
+    GroupAccessChange,
     NewParameter,
     NewSeries,
     ParameterRenaming,
     SeriesChange,
+    SeriesMemberSummary,
     SeriesOwner,
     SeriesParameterSummary,
+    SeriesRoleChange,
     SeriesStepSummary,
     SeriesSummary,
 )
-from sample_hub_api.shared.access.roles import Action, may
-from sample_hub_api.shared.access.workspaces import WorkspaceAccess
+from sample_hub_api.shared.access.roles import Action, Role, may
+from sample_hub_api.shared.db.accounts import Account
 from sample_hub_api.shared.db.steps import DoneOn
+from sample_hub_api.shared.db.workspaces import Workspace
 from sample_hub_api.shared.errors import ApiError
+from sample_hub_api.shared.http.series import EditableSeries, ManagedSeries, OpenSeries
 from sample_hub_api.shared.http.session import DatabaseSession
 from sample_hub_api.shared.http.sign_in import SignedInAccount
 from sample_hub_api.shared.http.workspace import EditableWorkspace, OpenWorkspace
@@ -33,11 +39,13 @@ router = APIRouter(prefix="/workspaces/{workspace_id}/series", tags=["series"])
 
 
 @router.get("")
-async def list_series(access: OpenWorkspace, session: DatabaseSession) -> list[SeriesSummary]:
-    """All series of the workspace, the newest first."""
+async def list_series(
+    access: OpenWorkspace, account: SignedInAccount, session: DatabaseSession
+) -> list[SeriesSummary]:
+    """The series of the workspace that this person may see, the newest first."""
     return [
-        _summary(details, access)
-        for details in await service.list_series(session, access.workspace.id)
+        _summary(details, access.workspace)
+        for details in await service.list_series(session, account.id, access.workspace.id)
     ]
 
 
@@ -45,7 +53,9 @@ async def list_series(access: OpenWorkspace, session: DatabaseSession) -> list[S
 async def create_series(
     body: NewSeries, access: EditableWorkspace, actor: SignedInAccount, session: DatabaseSession
 ) -> SeriesSummary:
-    """The person who creates a series is its owner. Names of series can repeat."""
+    """The person who creates a series is its owner. Every member of the workspace sees it, and
+    nobody else changes it, until the owner decides otherwise. Names of series can repeat.
+    """
     with _refusals():
         series_id = await service.create_series(
             session,
@@ -57,22 +67,22 @@ async def create_series(
             step_template_id=body.step_template_id,
             added_step_type_ids=body.added_step_type_ids,
         )
-        return await _load(session, access, series_id)
+        return await _load(session, actor, access.workspace, series_id)
 
 
 @router.get("/{series_id}")
 async def get_series(
-    series_id: UUID, access: OpenWorkspace, session: DatabaseSession
+    access: OpenSeries, account: SignedInAccount, session: DatabaseSession
 ) -> SeriesSummary:
+    """404 with `not_found` also for a series that is closed to this person."""
     with _refusals():
-        return await _load(session, access, series_id)
+        return await _load(session, account, access.workspace, access.series_id)
 
 
 @router.patch("/{series_id}")
 async def change_series(
-    series_id: UUID,
     body: SeriesChange,
-    access: EditableWorkspace,
+    access: EditableSeries,
     actor: SignedInAccount,
     session: DatabaseSession,
 ) -> SeriesSummary:
@@ -84,19 +94,18 @@ async def change_series(
             session,
             actor.id,
             access.workspace.id,
-            series_id,
+            access.series_id,
             name=body.name,
             formula=body.formula,
             version=body.version,
         )
-        return await _load(session, access, series_id)
+        return await _load(session, actor, access.workspace, access.series_id)
 
 
 @router.post("/{series_id}/parameters", status_code=HTTPStatus.CREATED)
 async def add_series_parameter(
-    series_id: UUID,
     body: AddedParameter,
-    access: EditableWorkspace,
+    access: EditableSeries,
     actor: SignedInAccount,
     session: DatabaseSession,
 ) -> SeriesSummary:
@@ -108,19 +117,18 @@ async def add_series_parameter(
             session,
             actor.id,
             access.workspace.id,
-            series_id,
+            access.series_id,
             _new_parameter(body),
             version=body.version,
         )
-        return await _load(session, access, series_id)
+        return await _load(session, actor, access.workspace, access.series_id)
 
 
 @router.patch("/{series_id}/parameters/{parameter_id}")
 async def rename_series_parameter(
-    series_id: UUID,
     parameter_id: UUID,
     body: ParameterRenaming,
-    access: EditableWorkspace,
+    access: EditableSeries,
     actor: SignedInAccount,
     session: DatabaseSession,
 ) -> SeriesSummary:
@@ -132,20 +140,19 @@ async def rename_series_parameter(
             session,
             actor.id,
             access.workspace.id,
-            series_id,
+            access.series_id,
             parameter_id,
             name=body.name,
             version=body.version,
         )
-        return await _load(session, access, series_id)
+        return await _load(session, actor, access.workspace, access.series_id)
 
 
 @router.delete("/{series_id}/parameters/{parameter_id}")
 async def remove_series_parameter(
-    series_id: UUID,
     parameter_id: UUID,
     version: int,
-    access: EditableWorkspace,
+    access: EditableSeries,
     actor: SignedInAccount,
     session: DatabaseSession,
     value_count: int = 0,
@@ -160,21 +167,107 @@ async def remove_series_parameter(
             session,
             actor.id,
             access.workspace.id,
-            series_id,
+            access.series_id,
             parameter_id,
             version=version,
             value_count=value_count,
         )
-        return await _load(session, access, series_id)
+        return await _load(session, actor, access.workspace, access.series_id)
+
+
+@router.patch("/{series_id}/access")
+async def change_series_access(
+    body: GroupAccessChange,
+    access: ManagedSeries,
+    actor: SignedInAccount,
+    session: DatabaseSession,
+) -> SeriesSummary:
+    """Opens the series to the members of the workspace, or closes it to all who have no role of
+    their own in it. Only for the owner of the series. 409 with `edit_conflict` as above.
+    """
+    with _refusals():
+        await series_access.change_group_access(
+            session,
+            actor.id,
+            access.workspace.id,
+            access.series_id,
+            group_access=body.group_access,
+            version=body.version,
+        )
+        return await _load(session, actor, access.workspace, access.series_id)
+
+
+@router.get("/{series_id}/members")
+async def list_series_members(
+    access: OpenSeries, session: DatabaseSession
+) -> list[SeriesMemberSummary]:
+    """Every member of the workspace by name, with their access to the series and where it comes
+    from. Closing the series takes it from those without a `direct_role`.
+    """
+    return [
+        SeriesMemberSummary(
+            account_id=account_id,
+            name=name,
+            role=_role(role),
+            direct_role=_role(direct_role),
+            group_role=_role(group_role),
+        )
+        for account_id, name, role, direct_role, group_role in (
+            await series_access.list_members(session, access.series_id)
+        )
+    ]
+
+
+@router.put("/{series_id}/members/{account_id}", status_code=HTTPStatus.NO_CONTENT)
+async def set_series_role(
+    account_id: UUID,
+    body: SeriesRoleChange,
+    access: ManagedSeries,
+    actor: SignedInAccount,
+    session: DatabaseSession,
+) -> None:
+    """Gives a member of the workspace a role in the series, or changes it. Only for the owner of
+    the series, whose own role cannot change. 409 with `edit_conflict` if the person has
+    another role by now than `previous_role`.
+    """
+    with _role_refusals():
+        await series_access.set_role(
+            session,
+            actor.id,
+            access.workspace.id,
+            access.series_id,
+            account_id,
+            role=body.role,
+            previous_role=body.previous_role,
+        )
+
+
+@router.delete("/{series_id}/members/{account_id}", status_code=HTTPStatus.NO_CONTENT)
+async def remove_series_role(
+    account_id: UUID, access: ManagedSeries, actor: SignedInAccount, session: DatabaseSession
+) -> None:
+    """The person keeps what the series allows to every member of the workspace. Only for the owner
+    of the series.
+    """
+    with _role_refusals():
+        await series_access.remove_role(
+            session, actor.id, access.workspace.id, access.series_id, account_id
+        )
+
+
+def _role(role: str | None) -> Role | None:
+    return Role(role) if role else None
 
 
 async def _load(
-    session: DatabaseSession, access: WorkspaceAccess, series_id: UUID
+    session: DatabaseSession, account: Account, workspace: Workspace, series_id: UUID
 ) -> SeriesSummary:
-    return _summary(await service.get_series(session, access.workspace.id, series_id), access)
+    return _summary(
+        await service.get_series(session, account.id, workspace.id, series_id), workspace
+    )
 
 
-def _summary(details: service.SeriesDetails, access: WorkspaceAccess) -> SeriesSummary:
+def _summary(details: service.SeriesDetails, workspace: Workspace) -> SeriesSummary:
     series = details.series
     return SeriesSummary(
         id=series.id,
@@ -203,8 +296,10 @@ def _summary(details: service.SeriesDetails, access: WorkspaceAccess) -> SeriesS
             )
             for item in details.steps
         ],
+        group_access=series.group_access,
         version=series.version,
-        can_edit=may(access.role, Action.EDIT),
+        can_edit=may(details.role, Action.EDIT),
+        can_manage=not workspace.is_personal and may(details.role, Action.MANAGE),
     )
 
 
@@ -244,6 +339,19 @@ def _wrong_added_steps(error: service.AddedStepsError) -> RequestValidationError
 
 
 @contextmanager
+def _role_refusals() -> Iterator[None]:
+    with _refusals():
+        try:
+            yield
+        except series_access.MemberNotFoundError as error:
+            raise HTTPException(HTTPStatus.NOT_FOUND, "No such member") from error
+        except series_access.OwnerRoleError as error:
+            raise HTTPException(
+                HTTPStatus.FORBIDDEN, "The owner of a series keeps their role"
+            ) from error
+
+
+@contextmanager
 def _refusals() -> Iterator[None]:
     try:
         yield
@@ -251,6 +359,8 @@ def _refusals() -> Iterator[None]:
         raise HTTPException(HTTPStatus.NOT_FOUND, "No such series") from error
     except service.ParameterNotFoundError as error:
         raise HTTPException(HTTPStatus.NOT_FOUND, "No such parameter") from error
+    except service.NotAllowedError as error:
+        raise HTTPException(HTTPStatus.FORBIDDEN, "The role does not allow this") from error
     except service.EditConflictError as error:
         raise ApiError(
             HTTPStatus.CONFLICT, "edit_conflict", "Someone else changed this in the meantime"

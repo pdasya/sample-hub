@@ -84,8 +84,10 @@ async def test_an_editor_creates_a_series(client: AsyncClient, session: AsyncSes
             {"id": second["id"], **NEW_SERIES["parameters"][1], "value_count": 0},
         ],
         "steps": [],
+        "group_access": "view",
         "version": 1,
         "can_edit": True,
+        "can_manage": True,
     }
     assert (await client.get(f"/api/workspaces/{workspace.id}/series")).json() == [series]
     path = f"/api/workspaces/{workspace.id}/series/{series['id']}"
@@ -102,6 +104,7 @@ async def test_an_editor_creates_a_series(client: AsyncClient, session: AsyncSes
                 "name": "Invented Series",
                 "formula": "Bi2-xSbxTe3",
                 "owner_id": str(editor.id),
+                "group_access": "view",
             },
         },
         *(
@@ -328,7 +331,9 @@ async def test_the_number_of_parameters_is_limited(
 async def send_all(
     client: AsyncClient, workspace_id: UUID, series_id: UUID, parameter_id: UUID
 ) -> list[Response]:
-    """Every route, first the two that read and then the ones that change."""
+    """Every route for the content of series, first the two that read and then the ones that change.
+    Those for access are in `test_access.py`.
+    """
     path = f"/api/workspaces/{workspace_id}/series"
     parameters = f"{path}/{series_id}/parameters"
     return [

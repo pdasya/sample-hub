@@ -61,7 +61,7 @@ One test goes through all routes of the application and fails on a route without
 
 ## Data in tests
 
-The repository is public. Samples, files and values are invented and say so: `INVENTED-01`, a header line `invented data` in a file. Never cut a piece out of a real instrument file; write a small one in the same format. Addresses end in `@example.com`.
+The repository is public. Samples, files and values are invented and say so: `INVENTED-01`, a header line `invented data` in a file. Never cut a piece out of a real instrument file; write a small one in the same format. For a whole series with every state of a step, repeated attempts and dropped samples, call `add_invented_series(session)` from `sample_hub_api.app.add_invented_series`. A new case that several tests need goes there. Addresses end in `@example.com`.
 
 ## Flaky tests
 

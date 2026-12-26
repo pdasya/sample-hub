@@ -19,6 +19,7 @@ from sample_hub_api.shared.db.samples import (
     Sample,
     SampleParameterValue,
     Series,
+    SeriesMember,
     SeriesParameter,
     Synthesis,
 )
@@ -118,6 +119,17 @@ async def make_series(
     session.add(series)
     await session.flush()
     return series
+
+
+async def make_series_member(
+    session: AsyncSession, series: Series, account: Account, role: Role
+) -> SeriesMember:
+    member = SeriesMember(
+        series_id=series.id, workspace_id=series.workspace_id, account_id=account.id, role=role
+    )
+    session.add(member)
+    await session.flush()
+    return member
 
 
 async def make_parameter(session: AsyncSession, series: Series, **values: Any) -> SeriesParameter:

@@ -170,6 +170,8 @@ A migration that corrects a factor, an offset or the unit of a parameter must al
 erDiagram
     workspaces ||--o{ series : "holds"
     accounts ||--o{ series : "owns"
+    series ||--o{ series_members : "is open to"
+    workspace_members ||--o{ series_members : "gets a role through"
     series ||--o{ series_parameters : "varies"
     series ||--o{ samples : "consists of"
     series ||--o{ syntheses : "is made in"
@@ -184,7 +186,7 @@ erDiagram
     samples ||--o{ sample_tags : "is marked with"
 ```
 
-The rules for changing a series are in ["Series"](architecture.md#series). No route uses the tables of samples, syntheses and pieces yet. The API cannot delete a series, a synthesis, a sample or a piece; that comes with the trash, see [#87](https://github.com/pdasya/sample-hub/issues/87).
+The rules for changing a series are in ["Series"](architecture.md#series), and who may do it in ["Access to a series"](architecture.md#access-to-a-series). No route uses the tables of samples, syntheses and pieces yet. The API cannot delete a series, a synthesis, a sample or a piece; that comes with the trash, see [#87](https://github.com/pdasya/sample-hub/issues/87).
 
 Parameters, values and tags have no `version` of their own. Whoever changes one also raises the `version` of its series or sample in the same transaction, so that two people do not overwrite each other. The database does not check this.
 
@@ -192,12 +194,20 @@ Whoever adds or changes a value locks the series of the sample first, `FOR KEY S
 
 ### `series`
 
-One row is one series of samples in one workspace. A workspace or an account with series cannot be deleted. The API can change only the name and the formula, with the version.
+One row is one series of samples in one workspace. A workspace or an account with series cannot be deleted. The API can change only the name, the formula and the access of the group, with the version.
 
 - `name` can repeat within a workspace.
 - `formula` is the general formula, with variables in it, as typed. The API refuses one that it cannot read; the database checks only the length and that it is one line. Empty means that the samples have none in common, as in a series for trials.
-- `owner_id` is the person whose series it is. The database does not check that they belong to the workspace.
+- `owner_id` is the person whose series it is. The database does not check that they belong to the workspace, and someone who left it stays the owner here without having access.
+- `group_access` says what members of the workspace may do without a role of their own: `none`, `view` or `edit`. A new series has `view`.
 - `version` goes up with every change, as in `workspace_members`.
+
+### `series_members`
+
+One row is the role that one member of the workspace was given in one series. The owner of the series has no row. A person has at most one role in a series. Deleted together with the series.
+
+- `workspace_id` is always the one of the series. It is repeated here so that the database can refuse a person who does not belong to the workspace. A member with such a role cannot be removed from the workspace before it, so the API removes both together.
+- `role` is `editor` or `viewer`. It is the only thing that the API can change. There is no `version`: a change names the role that was shown before.
 
 ### `series_parameters`
 
@@ -223,6 +233,7 @@ One row is one sample: one combination of the parameters of its series. A repeat
 - `label` is what people call the ID of the sample and write on its container. It is unique within the workspace, and two that differ only in upper and lower case count as the same. Invisible characters and the special spaces and dashes that a table or a file name can bring along are refused, because two labels could then look the same. Letters of different alphabets that look alike are not recognised. The key of the row is `id`.
 - `composition` is the nominal composition, as typed. Empty means that none was given.
 - `storage_place` says where the sample is, in the words of the group. Empty means unknown.
+- `drop_reason` says why the sample was dropped, for example because its ampoule broke. Empty means that it is not dropped. A dropped sample keeps all its data. The API cannot change this column yet; that comes with [#86](https://github.com/pdasya/sample-hub/issues/86).
 - `responsible_id` is the person in charge. Empty means that there is none. The database does not check that they belong to the workspace.
 - `version` goes up with every change, as in `workspace_members`.
 
@@ -416,6 +427,7 @@ The rules behind it are in ["Event log"](architecture.md#event-log). So far ther
 - `workspace_member.role_changed` and `workspace_member.removed`, both with the workspace, the account and the role, and with the invitations that were revoked for it
 - `series.created`, with its parameters, its steps and what each step waits for, and `series.changed`
 - `series_parameter.added`, `series_parameter.renamed` and `series_parameter.removed`. The last one also names each value that was removed with it and the samples that had them
+- `series.filled` and `workspace_member.added`, only from the command that adds [invented series](../README.md#invented-series) to a local database. The first one names all rows added for one synthesis, or the steps of a series
 
 ### `events`
 
