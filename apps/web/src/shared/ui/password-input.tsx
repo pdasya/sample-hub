@@ -1,5 +1,5 @@
 import { EyeIcon, EyeOffIcon } from "lucide-react";
-import { type ComponentProps, useEffect, useRef, useState } from "react";
+import { type ComponentProps, useState } from "react";
 
 import { SHARED_STRINGS } from "../config";
 import { cn } from "../lib/utils";
@@ -8,23 +8,18 @@ import { Input } from "./input";
 /** A password with a button that shows it. */
 export const PasswordInput = ({
   className,
+  isSending,
   ...input
-}: Omit<ComponentProps<typeof Input>, "type">) => {
-  const box = useRef<HTMLDivElement>(null);
+}: {
+  /** Hides the password. A form that only found a mistake leaves it as it was. */
+  isSending: boolean;
+} & Omit<ComponentProps<typeof Input>, "type">) => {
   const [isShown, setIsShown] = useState(false);
 
-  // While the form is being sent, nobody checks the password any more.
-  useEffect(() => {
-    const form = box.current?.closest("form");
-    const hide = () => {
-      setIsShown(false);
-    };
-    form?.addEventListener("submit", hide);
-
-    return () => {
-      form?.removeEventListener("submit", hide);
-    };
-  }, []);
+  // The state changes too, so that the password stays hidden if the form comes back with an error.
+  if (isSending && isShown) {
+    setIsShown(false);
+  }
 
   const Icon = isShown ? EyeOffIcon : EyeIcon;
   const action = isShown
@@ -32,7 +27,7 @@ export const PasswordInput = ({
     : SHARED_STRINGS.showPassword;
 
   return (
-    <div ref={box} className="relative">
+    <div className="relative">
       <Input
         {...input}
         type={isShown ? "text" : "password"}
@@ -48,7 +43,7 @@ export const PasswordInput = ({
         type="button"
         aria-label={action}
         title={action}
-        className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-md text-(--color-zinc-600) outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
+        className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-md text-(--color-zinc-600) outline-hidden hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
         onMouseDown={(event) => {
           // The cursor stays in the field.
           event.preventDefault();

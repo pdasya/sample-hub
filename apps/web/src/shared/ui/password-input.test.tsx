@@ -7,28 +7,32 @@ import { Field } from "./field";
 afterEach(cleanup);
 
 const LABEL = "Password";
+const field = (isSending: boolean) => (
+  <Field
+    label={LABEL}
+    error={undefined}
+    type="password"
+    isSending={isSending}
+  />
+);
 const show = () => {
-  render(
-    <form
-      aria-label="Invented form"
-      onSubmit={(event) => {
-        event.preventDefault();
-      }}
-    >
-      <Field label={LABEL} error={undefined} type="password" />
-    </form>,
-  );
+  const { rerender } = render(field(false));
   const input = screen.getByLabelText<HTMLInputElement>(LABEL);
   fireEvent.change(input, { target: { value: "an invented phrase" } });
 
-  return input;
+  return {
+    input,
+    setSending: (isSending: boolean) => {
+      rerender(field(isSending));
+    },
+  };
 };
 const click = (name: string) => {
   fireEvent.click(screen.getByRole("button", { name }));
 };
 
 test("a password is shown and hidden again, and stays typed", () => {
-  const input = show();
+  const { input } = show();
   expect(input.type).toBe("password");
 
   click(SHARED_STRINGS.showPassword);
@@ -39,11 +43,13 @@ test("a password is shown and hidden again, and stays typed", () => {
   expect([input.type, input.value]).toEqual(["password", "an invented phrase"]);
 });
 
-test("a shown password is hidden when the form is sent", () => {
-  const input = show();
+test("a shown password is hidden when the form is sent, and stays hidden", () => {
+  const { input, setSending } = show();
   click(SHARED_STRINGS.showPassword);
 
-  fireEvent.submit(screen.getByRole("form"));
+  setSending(true);
+  expect(input.type).toBe("password");
 
+  setSending(false);
   expect(input.type).toBe("password");
 });

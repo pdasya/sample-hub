@@ -23,6 +23,7 @@ export const Field = ({
   hint,
   error,
   type,
+  isSending = false,
   ...input
 }: {
   label: string;
@@ -30,6 +31,8 @@ export const Field = ({
   labelAction?: ReactNode;
   hint?: ReactNode;
   error: string | undefined;
+  /** Hides a password that is shown while the form is being sent. */
+  isSending?: boolean;
 } & ComponentProps<typeof Input>) => {
   const id = useId();
   const hintId = useId();
@@ -56,7 +59,7 @@ export const Field = ({
         {labelAction}
       </div>
       {type === "password" ? (
-        <PasswordInput {...inputProps} />
+        <PasswordInput isSending={isSending} {...inputProps} />
       ) : (
         <Input type={type} {...inputProps} />
       )}

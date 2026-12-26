@@ -161,6 +161,7 @@ export const ChangeForm = ({
           problem={passwordProblem}
           length={length}
           onLengthChange={setLength}
+          isSending={change.isPending}
         />
         <p className="m-0 text-xs text-(--color-zinc-600)">
           {STRINGS.signsOut}

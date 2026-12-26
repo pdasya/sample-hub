@@ -138,6 +138,7 @@ export const SignUpForm = ({
         problem={problems.password}
         length={length}
         onLengthChange={setLength}
+        isSending={signUp.isPending}
         defaultValue={initialValues.password}
       />
       <Button
