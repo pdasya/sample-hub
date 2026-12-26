@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { LogOutIcon } from "lucide-react";
+import { LoaderCircleIcon, LogOutIcon } from "lucide-react";
 import { useNavigate } from "react-router";
 
 import { apiRequest, sessionQuery } from "@shared/api";
 import { PATHS } from "@shared/config";
 import { Button } from "@shared/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@shared/ui/tooltip";
 
 import { APP_STRINGS } from "../config/strings";
 
@@ -23,24 +24,47 @@ export const SignedInPerson = () => {
     },
   });
 
+  const buttonName = signOut.isPending
+    ? APP_STRINGS.signingOut
+    : APP_STRINGS.signOut;
+
   return (
     <div className="mt-auto flex flex-col gap-1 border-t pt-3">
-      <span className="truncate px-2 font-medium" title={account?.email}>
-        {account?.name}
-      </span>
-      <Button
-        variant="ghost"
-        className="h-11 justify-start px-2 has-[>svg]:px-2 lg:h-8.5"
-        aria-disabled={signOut.isPending}
-        onClick={() => {
-          if (!signOut.isPending) {
-            signOut.mutate();
-          }
-        }}
-      >
-        <LogOutIcon aria-hidden="true" />
-        {signOut.isPending ? APP_STRINGS.signingOut : APP_STRINGS.signOut}
-      </Button>
+      <div className="flex items-center gap-1">
+        <span
+          className="min-w-0 flex-1 truncate px-2 font-medium"
+          title={account?.email}
+        >
+          {account?.name}
+        </span>
+        <Tooltip>
+          {/* The tooltip repeats the name of the button, which would be read out twice. */}
+          <TooltipTrigger asChild aria-describedby={undefined}>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-11 lg:size-8.5"
+              aria-label={buttonName}
+              aria-disabled={signOut.isPending}
+              onClick={() => {
+                if (!signOut.isPending) {
+                  signOut.mutate();
+                }
+              }}
+            >
+              {signOut.isPending ? (
+                <LoaderCircleIcon
+                  aria-hidden="true"
+                  className="animate-spin motion-reduce:animate-none"
+                />
+              ) : (
+                <LogOutIcon aria-hidden="true" />
+              )}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{buttonName}</TooltipContent>
+        </Tooltip>
+      </div>
       {signOut.isError && (
         <p role="alert" className="m-0 px-2 text-xs text-destructive">
           {APP_STRINGS.signOutFailed}
