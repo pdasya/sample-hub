@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 from decimal import Decimal
+from hashlib import sha256
 from itertools import count
 from typing import Any
 
@@ -12,6 +13,7 @@ from sample_hub_api.shared.access.roles import Role
 from sample_hub_api.shared.auth.passwords import hash_password
 from sample_hub_api.shared.db.accounts import Account, AccountPassword, ExternalAccount, Provider
 from sample_hub_api.shared.db.attempts import Attempt
+from sample_hub_api.shared.db.files import File, Measurement
 from sample_hub_api.shared.db.pieces import Piece, PieceKind
 from sample_hub_api.shared.db.samples import (
     Sample,
@@ -214,3 +216,38 @@ async def make_attempt(
     session.add(attempt)
     await session.flush()
     return attempt
+
+
+async def make_file(
+    session: AsyncSession,
+    workspace: Workspace,
+    uploaded_by: Account,
+    content: bytes | None = None,
+    **values: Any,
+) -> File:
+    """Only the row. Nothing is put into the file store."""
+    number = next(_numbers)
+    content = content or f"Invented content {number}".encode()
+    defaults = {
+        "name": f"invented-{number}.dat",
+        "size_bytes": len(content),
+        "sha256": sha256(content).digest(),
+    }
+    file = File(workspace_id=workspace.id, uploaded_by_id=uploaded_by.id, **{**defaults, **values})
+    session.add(file)
+    await session.flush()
+    return file
+
+
+async def make_measurement(
+    session: AsyncSession, workspace: Workspace, attempt: Attempt, **values: Any
+) -> Measurement:
+    defaults = {
+        "workspace_id": workspace.id,
+        "series_id": attempt.series_id,
+        "attempt_id": attempt.id,
+    }
+    measurement = Measurement(**{**defaults, **values})
+    session.add(measurement)
+    await session.flush()
+    return measurement

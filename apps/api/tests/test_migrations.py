@@ -181,3 +181,37 @@ def test_steps_are_added_to_a_database_with_pieces_and_not_lost() -> None:
 
         with pytest.raises(DBAPIError, match="would be lost"):
             command.downgrade(alembic_config(url), "d2e532a6f764")
+
+
+def test_files_can_be_taken_back_only_while_there_are_none() -> None:
+    with new_database() as url:
+        for _ in range(2):
+            command.upgrade(alembic_config(url), "9e07eab5d456")
+            command.downgrade(alembic_config(url), "11f271f12652")
+        command.upgrade(alembic_config(url), "9e07eab5d456")
+        with psycopg.connect(_dsn(url)) as connection:
+            _add_parameters(connection, [])
+            connection.execute(
+                "INSERT INTO files (workspace_id, name, size_bytes, sha256, uploaded_by_id)"
+                " SELECT workspace_id, 'invented.dat', 1, sha256('a'), owner_id FROM series"
+            )
+
+        with pytest.raises(DBAPIError, match="would be lost"):
+            command.downgrade(alembic_config(url), "11f271f12652")
+
+
+def test_reason_for_dropping_can_be_taken_back_only_while_no_sample_is_dropped() -> None:
+    with new_database() as url:
+        for _ in range(2):
+            command.upgrade(alembic_config(url), "f3a86d1c0e57")
+            command.downgrade(alembic_config(url), "9e07eab5d456")
+        command.upgrade(alembic_config(url), "f3a86d1c0e57")
+        with psycopg.connect(_dsn(url)) as connection:
+            _add_parameters(connection, [])
+            connection.execute(
+                "INSERT INTO samples (workspace_id, series_id, label, drop_reason)"
+                " SELECT workspace_id, id, 'INVENTED-DROPPED', 'Invented: it broke' FROM series"
+            )
+
+        with pytest.raises(DBAPIError, match="would count again"):
+            command.downgrade(alembic_config(url), "9e07eab5d456")
