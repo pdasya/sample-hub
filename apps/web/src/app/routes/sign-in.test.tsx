@@ -150,6 +150,48 @@ test("the sign-in screen opened directly leads to Home", async () => {
   });
 });
 
+test.each([PATHS.signIn, PATHS.signUp])(
+  "a signed-in person who comes back to %s does not see its form",
+  async (path) => {
+    server.isSignedIn = true;
+    let letAnswer: () => void = () => undefined;
+    const isAllowed = new Promise<void>((resolve) => {
+      letAnswer = resolve;
+    });
+    vi.stubGlobal("fetch", async (request: Request) => {
+      await isAllowed;
+
+      return answer(request);
+    });
+    await open(path);
+
+    expect(screen.getByRole("status")).toBeTruthy();
+    expect(screen.queryByRole("heading")).toBeNull();
+
+    letAnswer();
+    expect(
+      await screen.findByRole("heading", { name: APP_STRINGS.screens.home }),
+    ).toBeTruthy();
+  },
+);
+
+test.each([PATHS.signIn, PATHS.signUp])(
+  "a failed check of the session does not show %s to a signed-in person",
+  async (path) => {
+    server.isSignedIn = true;
+    const queryClient = await open("/series");
+    await screen.findByText(PERSON.name);
+    server.isReachable = false;
+    await queryClient.invalidateQueries({ queryKey: sessionQuery.queryKey });
+
+    await act(() => router.navigate(path));
+
+    expect(
+      await screen.findByRole("heading", { name: APP_STRINGS.screens.home }),
+    ).toBeTruthy();
+  },
+);
+
 test("an address of another site is not opened after signing in", async () => {
   server.isSignedIn = true;
   await open(PATHS.signIn, { returnPath: "//example.com" });
@@ -161,7 +203,9 @@ test("an address of another site is not opened after signing in", async () => {
 
 test("the link for a person without an account opens without signing in", async () => {
   await open(PATHS.signIn);
-  fireEvent.click(screen.getByRole("link", { name: SIGN_IN_STRINGS.signUp }));
+  fireEvent.click(
+    await screen.findByRole("link", { name: SIGN_IN_STRINGS.signUp }),
+  );
 
   expect(
     await screen.findByRole("heading", { name: SIGN_UP_STRINGS.title }),
@@ -395,6 +439,36 @@ test("signing out forgets what was loaded and asks to sign in", async () => {
   await emailField();
   expect(currentAddress()).toBe(PATHS.signIn);
   expect(queryClient.getQueryData(["/api/samples"])).toBeUndefined();
+});
+
+test("signing out leaves the open screen only when the sign-in form can be shown", async () => {
+  server.isSignedIn = true;
+  await open("/series");
+  await screen.findByText(PERSON.name);
+  let letAnswer: () => void = () => undefined;
+  const isAllowed = new Promise<void>((resolve) => {
+    letAnswer = resolve;
+  });
+  const checkSession = vi.fn(async (request: Request) => {
+    await isAllowed;
+
+    return answer(request);
+  });
+  vi.stubGlobal("fetch", (request: Request) =>
+    request.method === "GET" ? checkSession(request) : answer(request),
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: APP_STRINGS.signOut }));
+  await waitFor(() => {
+    expect(checkSession).toHaveBeenCalled();
+  });
+  expect(
+    screen.getByRole("heading", { name: APP_STRINGS.screens.series }),
+  ).toBeTruthy();
+
+  letAnswer();
+  expect(await emailField()).toBeTruthy();
+  expect(currentAddress()).toBe(PATHS.signIn);
 });
 
 test("a failed sign-out says so", async () => {
