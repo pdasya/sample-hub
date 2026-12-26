@@ -275,22 +275,16 @@ describe("the new password", () => {
     expect(server.received).toHaveLength(1);
   });
 
-  test("shows its rules, and what is wrong while it is typed", async () => {
+  test("is checked while it is typed", async () => {
     await openChange();
     const password = await passwordField();
-    const rules = document.getElementById(
-      password.getAttribute("aria-describedby") ?? "",
-    );
-
-    expect(rules?.textContent).toContain(PASSWORD_STRINGS.length);
-    expect(rules?.textContent).toContain(PASSWORD_STRINGS.notEmail);
+    expect(password.getAttribute("aria-describedby")).toBeNull();
 
     type(password, "short");
     expect(screen.getByText(PASSWORD_STRINGS.tooShort(5))).toBeTruthy();
-    expect(rules?.textContent).not.toContain(PASSWORD_STRINGS.length);
 
     type(password, PASSWORD);
-    expect(rules?.textContent).toContain(PASSWORD_STRINGS.longEnough);
+    expect(password.getAttribute("aria-describedby")).toBeNull();
   });
 
   test("is not sent when the two differ", async () => {
