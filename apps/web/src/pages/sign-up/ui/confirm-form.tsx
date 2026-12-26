@@ -1,59 +1,19 @@
-import {
-  type Ref,
-  type SubmitEvent,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import { type SubmitEvent, useEffect, useRef, useState } from "react";
 
+import { SHARED_STRINGS } from "@shared/config";
+import { CODE_LENGTH } from "@shared/lib/code-digits";
+import { codeProblem } from "@shared/lib/code-problem";
 import { Button } from "@shared/ui/button";
+import { CodeField } from "@shared/ui/code-field";
 import { FailureAlert } from "@shared/ui/failure-alert";
-import { FieldError } from "@shared/ui/field";
+import { NewCodeButton, NoEmailHelp } from "@shared/ui/new-code";
 
 import { SIGN_UP_STRINGS } from "../config/strings";
-import { CODE_LENGTH } from "../model/code-digits";
-import { codeProblem, useCodeRequests } from "../model/code-requests";
+import { useCodeRequests } from "../model/code-requests";
 import { failureTexts } from "../model/failure-texts";
 import type { PendingSignUp } from "../model/pending-sign-up";
-import { CodeInput } from "./code-input";
 
 const STRINGS = SIGN_UP_STRINGS.confirm;
-
-const CodeField = ({
-  ref,
-  value,
-  problem,
-  onChange,
-}: {
-  ref: Ref<HTMLInputElement>;
-  value: string;
-  problem: string | undefined;
-  onChange: (value: string) => void;
-}) => {
-  const id = useId();
-  const errorId = useId();
-
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-[13px] font-medium">
-        {STRINGS.code}
-      </label>
-      <CodeInput
-        ref={ref}
-        id={id}
-        value={value}
-        onChange={onChange}
-        errorId={problem === undefined ? undefined : errorId}
-      />
-      <div role="alert" className="empty:-mt-1.5">
-        {problem !== undefined && (
-          <FieldError id={errorId}>{problem}</FieldError>
-        )}
-      </div>
-    </div>
-  );
-};
 
 export const ConfirmForm = ({
   signUp: { id, email },
@@ -119,7 +79,7 @@ export const ConfirmForm = ({
   };
 
   const problem = isIncomplete
-    ? STRINGS.codeIncomplete
+    ? SHARED_STRINGS.emailCode.incomplete
     : codeProblem(confirm.error);
   const failure = renew.error ?? (problem === undefined ? confirm.error : null);
 
@@ -151,34 +111,14 @@ export const ConfirmForm = ({
         >
           {confirm.isPending ? STRINGS.submitting : STRINGS.submit}
         </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="lg"
-          aria-disabled={isBusy}
-          className="aria-disabled:opacity-50"
-          onClick={sendNewCode}
-        >
-          {renew.isPending ? STRINGS.sendingNewCode : STRINGS.sendNewCode}
-        </Button>
-        <div
-          role="status"
-          className="text-[13px] text-success-foreground empty:-mt-3"
-        >
-          {renew.isSuccess && STRINGS.newCodeSent}
-        </div>
+        <NewCodeButton
+          isBusy={isBusy}
+          isSending={renew.isPending}
+          sentText={renew.isSuccess ? STRINGS.newCodeSent : undefined}
+          onSend={sendNewCode}
+        />
       </form>
-      <p className="m-0 text-[13px] text-(--color-zinc-600)">
-        {STRINGS.noEmail}{" "}
-        <button
-          type="button"
-          className="font-medium text-foreground underline"
-          onClick={onChangeEmail}
-        >
-          {STRINGS.changeEmail}
-        </button>
-        .
-      </p>
+      <NoEmailHelp onChangeEmail={onChangeEmail} />
     </>
   );
 };

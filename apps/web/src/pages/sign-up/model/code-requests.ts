@@ -1,20 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { ApiError, ApiErrorCode, apiRequest, startSession } from "@shared/api";
-
-import { SIGN_UP_STRINGS } from "../config/strings";
-
-/** What is wrong with the code itself. Undefined if the request failed for another reason. */
-export const codeProblem = (error: Error | null) => {
-  switch (error instanceof ApiError ? error.code : undefined) {
-    case ApiErrorCode.WrongCode:
-      return SIGN_UP_STRINGS.confirm.codeWrong;
-    case ApiErrorCode.CodeExpired:
-      return SIGN_UP_STRINGS.confirm.codeExpired;
-    default:
-      return undefined;
-  }
-};
+import { apiRequest, startSession } from "@shared/api";
+import { codeProblem } from "@shared/lib/code-problem";
 
 /** Confirming the code, which also signs in, and sending a new one. */
 export const useCodeRequests = (

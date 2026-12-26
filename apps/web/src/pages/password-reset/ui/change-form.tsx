@@ -1,0 +1,186 @@
+import { type SubmitEvent, useEffect, useRef, useState } from "react";
+
+import { SHARED_STRINGS } from "@shared/config";
+import { CODE_LENGTH } from "@shared/lib/code-digits";
+import { codeProblem } from "@shared/lib/code-problem";
+import {
+  findPasswordProblem,
+  passwordLength,
+  type PasswordProblem,
+  readPasswordProblem,
+} from "@shared/lib/new-password";
+import { Button } from "@shared/ui/button";
+import { CodeField } from "@shared/ui/code-field";
+import { FailureAlert } from "@shared/ui/failure-alert";
+import { NewCodeButton, NoEmailHelp } from "@shared/ui/new-code";
+import { NewPasswordField } from "@shared/ui/new-password-field";
+
+import { PASSWORD_RESET_STRINGS } from "../config/strings";
+import { changeFailed, sendingFailed } from "../model/failure-texts";
+import type { PendingReset } from "../model/pending-reset";
+import { useChangePassword, useSendCode } from "../model/requests";
+
+const STRINGS = PASSWORD_RESET_STRINGS.change;
+const CODE_STRINGS = SHARED_STRINGS.emailCode;
+
+export const ChangeForm = ({
+  reset: { id, email },
+  onNewCode,
+  onChangeEmail,
+}: {
+  reset: PendingReset;
+  onNewCode: (reset: PendingReset) => void;
+  onChangeEmail: () => void;
+}) => {
+  const codeInput = useRef<HTMLInputElement>(null);
+  const passwordInput = useRef<HTMLInputElement>(null);
+  const [code, setCode] = useState("");
+  const [length, setLength] = useState(0);
+  const [isIncomplete, setIsIncomplete] = useState(false);
+  const [passwordProblem, setPasswordProblem] = useState<PasswordProblem>();
+  const change = useChangePassword(id);
+  const renew = useSendCode();
+  const isBusy = change.isPending || renew.isPending;
+
+  useEffect(() => {
+    codeInput.current?.focus();
+  }, []);
+
+  /** Removes what the last request said. */
+  const clearMessages = () => {
+    change.reset();
+    renew.reset();
+    setIsIncomplete(false);
+    setPasswordProblem(undefined);
+  };
+
+  const changeCode = (value: string) => {
+    setCode(value);
+
+    if (!isBusy) {
+      change.reset();
+      renew.reset();
+      setIsIncomplete(false);
+    }
+  };
+
+  const showRefusal = (error: Error) => {
+    const refusedPassword = readPasswordProblem(error);
+    setPasswordProblem(refusedPassword);
+
+    if (codeProblem(error) !== undefined) {
+      codeInput.current?.focus();
+      codeInput.current?.select();
+    } else if (refusedPassword !== undefined) {
+      passwordInput.current?.focus();
+    }
+  };
+
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    if (isBusy) {
+      return;
+    }
+    clearMessages();
+
+    // Read from the field, because a password manager can fill it without an event for React.
+    const password = passwordInput.current?.value ?? "";
+    const isCodeIncomplete = code.length < CODE_LENGTH;
+    const foundProblem = findPasswordProblem(password);
+    setLength(passwordLength(password));
+    setIsIncomplete(isCodeIncomplete);
+    setPasswordProblem(foundProblem);
+
+    if (isCodeIncomplete) {
+      codeInput.current?.focus();
+    } else if (foundProblem !== undefined) {
+      passwordInput.current?.focus();
+    } else {
+      change.mutate({ code, password }, { onError: showRefusal });
+    }
+  };
+
+  const sendNewCode = () => {
+    if (isBusy) {
+      return;
+    }
+    clearMessages();
+    renew.mutate(email, {
+      onSuccess: (renewed) => {
+        setCode("");
+        codeInput.current?.focus();
+        onNewCode({ id: renewed.id, email });
+      },
+    });
+  };
+
+  const problem = isIncomplete
+    ? CODE_STRINGS.incomplete
+    : codeProblem(change.error);
+  const isShownAtField =
+    problem !== undefined || readPasswordProblem(change.error) !== undefined;
+
+  return (
+    <>
+      <p className="m-0 text-(--color-zinc-600)">
+        {STRINGS.sentTo.before}{" "}
+        <b className="font-semibold break-words text-foreground">{email}</b>{" "}
+        {STRINGS.sentTo.after}
+      </p>
+      {renew.error !== null && (
+        <FailureAlert texts={sendingFailed(renew.error)} />
+      )}
+      {change.error !== null && !isShownAtField && (
+        <FailureAlert texts={changeFailed(change.error)} />
+      )}
+      <form
+        method="post"
+        noValidate
+        onSubmit={submit}
+        className="flex flex-col gap-3"
+      >
+        {/* Tells password managers whose password it is. */}
+        <input
+          type="email"
+          name="email"
+          autoComplete="username"
+          value={email}
+          readOnly
+          hidden
+        />
+        <CodeField
+          ref={codeInput}
+          value={code}
+          problem={problem}
+          onChange={changeCode}
+        />
+        <NewPasswordField
+          ref={passwordInput}
+          label={STRINGS.password}
+          problem={passwordProblem}
+          length={length}
+          onLengthChange={setLength}
+        />
+        <p className="m-0 text-xs text-(--color-zinc-600)">
+          {STRINGS.signsOut}
+        </p>
+        <Button
+          type="submit"
+          size="lg"
+          aria-disabled={isBusy}
+          className="aria-disabled:opacity-50"
+        >
+          {change.isPending ? STRINGS.submitting : STRINGS.submit}
+        </Button>
+        <NewCodeButton
+          isBusy={isBusy}
+          isSending={renew.isPending}
+          sentText={renew.isSuccess ? STRINGS.newCodeSent : undefined}
+          onSend={sendNewCode}
+        />
+      </form>
+      <NoEmailHelp onChangeEmail={onChangeEmail} />
+    </>
+  );
+};

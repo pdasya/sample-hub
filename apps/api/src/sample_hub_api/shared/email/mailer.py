@@ -59,7 +59,7 @@ class Mailer:
         """Returns at once, so that the time of an answer does not show whether an email was sent.
 
         A failure is only logged, and a restart of the API can lose the email. Use it only for an
-        email that the person can request again.
+        email that the person can request again, or a notice that nothing depends on.
         """
         task = asyncio.create_task(self._send_or_log(email))
         self._tasks.add(task)  # The event loop itself keeps only a weak reference.

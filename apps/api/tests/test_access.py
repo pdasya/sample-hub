@@ -18,6 +18,8 @@ PUBLIC = {
     ("GET", "/api/openapi.json"),
     ("GET", "/api/ready"),
     ("POST", "/api/session"),
+    ("POST", "/api/password-resets"),
+    ("POST", "/api/password-resets/{reset_id}/password"),
     ("DELETE", "/api/session"),
     ("POST", "/api/sign-ups"),
     ("POST", "/api/sign-ups/{sign_up_id}/code"),

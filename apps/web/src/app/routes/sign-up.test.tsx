@@ -29,6 +29,8 @@ vi.hoisted(() => {
 
 const CONFIRM = SIGN_UP_STRINGS.confirm;
 const FAILED = SIGN_UP_STRINGS.failed;
+const CODE_STRINGS = SHARED_STRINGS.emailCode;
+const PASSWORD_STRINGS = SHARED_STRINGS.newPassword;
 const VALUES: Schema<"SignUpRequest"> = {
   name: "Invented Person",
   email: "person@example.com",
@@ -119,7 +121,7 @@ const show = () =>
 
 const field = (label: string) =>
   screen.findByLabelText<HTMLInputElement>(label);
-const codeField = () => field(CONFIRM.code);
+const codeField = () => field(CODE_STRINGS.label);
 const click = (name: string) => {
   fireEvent.click(screen.getByRole("button", { name }));
 };
@@ -237,11 +239,11 @@ describe("the form", () => {
       password.getAttribute("aria-describedby") ?? "",
     );
 
-    expect(rules?.textContent).toContain(SIGN_UP_STRINGS.passwordLength);
-    expect(rules?.textContent).toContain(SIGN_UP_STRINGS.passwordNotEmail);
+    expect(rules?.textContent).toContain(PASSWORD_STRINGS.length);
+    expect(rules?.textContent).toContain(PASSWORD_STRINGS.notEmail);
 
     type(password, VALUES.password);
-    expect(rules?.textContent).toContain(SIGN_UP_STRINGS.passwordLongEnough);
+    expect(rules?.textContent).toContain(PASSWORD_STRINGS.longEnough);
   });
 
   test("password managers recognise the fields", async () => {
@@ -270,7 +272,7 @@ describe("the form", () => {
 
     expect(screen.getByText(SIGN_UP_STRINGS.nameMissing)).toBeTruthy();
     expect(screen.getByText(SHARED_STRINGS.emailInvalid)).toBeTruthy();
-    expect(screen.getByText(SIGN_UP_STRINGS.passwordTooShort(5))).toBeTruthy();
+    expect(screen.getByText(PASSWORD_STRINGS.tooShort(5))).toBeTruthy();
     expect(document.activeElement).toBe(await field(SIGN_UP_STRINGS.name));
     expect(server.received).toEqual([]);
   });
@@ -285,9 +287,7 @@ describe("the form", () => {
     await openForm();
     await sendForm();
 
-    expect(
-      await screen.findByText(SIGN_UP_STRINGS.passwordTooEasy),
-    ).toBeTruthy();
+    expect(await screen.findByText(PASSWORD_STRINGS.tooEasy)).toBeTruthy();
     expect(screen.getByText(SHARED_STRINGS.emailInvalid)).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
     const email = await field(SIGN_UP_STRINGS.email);
@@ -300,7 +300,7 @@ describe("the form", () => {
   });
 
   test.each([
-    [ApiErrorCode.TooManyAttempts, 429, FAILED.tooManyEmails],
+    [ApiErrorCode.TooManyAttempts, 429, SHARED_STRINGS.tooManyEmails],
     [ApiErrorCode.InternalError, 500, FAILED.other],
   ])("explains %s", async (code, status, { title }) => {
     server.refusals.set(SIGN_UP_PATH, () => refusal(status, code));
@@ -388,13 +388,13 @@ describe("the code", () => {
     await openCode();
     await sendCode("4829");
 
-    await findAlert(CONFIRM.codeIncomplete);
+    await findAlert(CODE_STRINGS.incomplete);
     expect(server.received).toHaveLength(1);
   });
 
   test.each([
-    [ApiErrorCode.WrongCode, 400, CONFIRM.codeWrong],
-    [ApiErrorCode.CodeExpired, 410, CONFIRM.codeExpired],
+    [ApiErrorCode.WrongCode, 400, CODE_STRINGS.wrong],
+    [ApiErrorCode.CodeExpired, 410, CODE_STRINGS.expired],
   ])("is explained and selected after %s", async (reason, status, text) => {
     server.refusals.set(CONFIRMATION_PATH, () => refusal(status, reason));
     const code = await openCode();
@@ -415,26 +415,26 @@ describe("the code", () => {
     );
     const code = await openCode();
     await sendCode();
-    await findAlert(CONFIRM.codeExpired);
+    await findAlert(CODE_STRINGS.expired);
 
-    click(CONFIRM.sendNewCode);
+    click(CODE_STRINGS.sendNew);
 
     expect(await screen.findByText(CONFIRM.newCodeSent)).toBeTruthy();
-    expect(screen.queryByText(CONFIRM.codeExpired)).toBeNull();
+    expect(screen.queryByText(CODE_STRINGS.expired)).toBeNull();
     expect(code.value).toBe("");
     expect(document.activeElement).toBe(code);
     expect(server.received.at(-1)?.path).toBe(NEW_CODE_PATH);
   });
 
   test.each([
-    [ApiErrorCode.TooManyAttempts, 429, FAILED.tooManyEmails],
+    [ApiErrorCode.TooManyAttempts, 429, SHARED_STRINGS.tooManyEmails],
     [ApiErrorCode.NotFound, 404, FAILED.signUpGone],
   ])(
     "is not sent again after %s, and it says why",
     async (reason, status, { title }) => {
       server.refusals.set(NEW_CODE_PATH, () => refusal(status, reason));
       await openCode();
-      click(CONFIRM.sendNewCode);
+      click(CODE_STRINGS.sendNew);
 
       await findAlert(title);
     },
@@ -442,7 +442,7 @@ describe("the code", () => {
 
   test("can go to another address, without filling in the rest again", async () => {
     await openCode();
-    click(CONFIRM.changeEmail);
+    click(CODE_STRINGS.changeEmail);
 
     const email = await field(SIGN_UP_STRINGS.email);
     expect([

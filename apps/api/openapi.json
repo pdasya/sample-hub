@@ -275,6 +275,102 @@
         }
       }
     },
+    "/api/password-resets": {
+      "post": {
+        "tags": [
+          "password-reset"
+        ],
+        "summary": "Start Password Reset",
+        "description": "Sends an email with a code of 6 digits, if the address has an account with a password.\n\nThe answer is the same if it has none; then no email is sent. A new code is one more request\nhere. After 5 emails to one address within an hour, the ones of signing up included: 429 with\n`too_many_attempts`.",
+        "operationId": "start_password_reset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordResetStarted"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/password-resets/{reset_id}/password": {
+      "post": {
+        "tags": [
+          "password-reset"
+        ],
+        "summary": "Finish Password Reset",
+        "description": "Sets the new password, ends all sessions of the account and signs in to it.\n\nA code works for 15 minutes. A wrong one: 400 with `wrong_code`. After 5 wrong ones, and for a\ncode that is too old or used: 410 with `code_expired`. After 10 wrong ones for one address\nwithin a day: 429 with `too_many_attempts`, also for the right code. A password against the\nrules does not count as an attempt: 422, and `details` has the code `weak_password`.",
+        "operationId": "finish_password_reset",
+        "parameters": [
+          {
+            "name": "reset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Reset Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPassword"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentAccount"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/workspaces": {
       "get": {
         "tags": [
@@ -724,6 +820,62 @@
         ],
         "title": "ErrorResponse",
         "description": "The web app chooses its text by `code`. `message` is English text for developers.\n\n- `not_signed_in`: the request needs a session, and there is none or it has ended.\n- `wrong_credentials`: the address or the password is wrong. It is not said which.\n- `too_many_attempts`: refused for now. The header `Retry-After` says for how many seconds.\n- `wrong_code`: the code from the email is wrong and can be entered again.\n- `code_expired`: no code works any more: it is too old, was used, or was entered wrongly too\n  often. A new one can be requested.\n- `forbidden`: the record is visible, but this person may not change it.\n- `not_found`: the record does not exist, or this person may not see it.\n- `edit_conflict`: someone else changed the record after it was loaded.\n- `last_owner`: the workspace would be left without an owner. Someone else has to become one\n  first.\n- `validation_error`: `details` lists what is wrong in the request."
+      },
+      "NewPassword": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "title": "Code"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "format": "password",
+            "title": "Password",
+            "writeOnly": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "password"
+        ],
+        "title": "NewPassword",
+        "description": "The rules for the password are the ones of `SignUpRequest`."
+      },
+      "PasswordResetRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "pattern": "^[A-Za-z0-9!#$%&'*+/=^_`{|}~-]+(\\.[A-Za-z0-9!#$%&'*+/=^_`{|}~-]+)*@[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$",
+            "title": "Email"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "PasswordResetRequest"
+      },
+      "PasswordResetStarted": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "PasswordResetStarted",
+        "description": "`id` names this reset in the next request. An address without an account gets one too."
       },
       "Readiness": {
         "properties": {

@@ -8,9 +8,8 @@ import {
   useState,
 } from "react";
 
-import { cn } from "@shared/lib/utils";
-
-import { CODE_LENGTH, readDigits, readTypedCode } from "../model/code-digits";
+import { CODE_LENGTH, readDigits, readTypedCode } from "../lib/code-digits";
+import { cn } from "../lib/utils";
 
 const BOXES = Array.from({ length: CODE_LENGTH }, (_, index) => index);
 

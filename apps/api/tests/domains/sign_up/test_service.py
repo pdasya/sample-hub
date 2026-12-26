@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from sample_hub_api.domains.sign_up import service
+from sample_hub_api.shared.auth.codes import MAX_CODE_ATTEMPTS, CodeExpiredError, WrongCodeError
 from sample_hub_api.shared.db.accounts import EmailAttempts, SignUp
 
 
@@ -32,13 +33,11 @@ async def test_simultaneous_guesses_do_not_pass_the_limit(
                     await service.confirm_sign_up(
                         session, sign_up_id, "000000", previous_token=None
                     )
-                except (service.WrongCodeError, service.CodeExpiredError) as error:
+                except (WrongCodeError, CodeExpiredError) as error:
                     return type(error).__name__
             return "signed up"
 
-        results = Counter(
-            await asyncio.gather(*(guess() for _ in range(service.MAX_CODE_ATTEMPTS + 5)))
-        )
+        results = Counter(await asyncio.gather(*(guess() for _ in range(MAX_CODE_ATTEMPTS + 5))))
     finally:
         async with AsyncSession(engine) as session:
             await session.execute(delete(SignUp))
@@ -46,7 +45,7 @@ async def test_simultaneous_guesses_do_not_pass_the_limit(
             await session.commit()
         await engine.dispose()
 
-    assert results == {"WrongCodeError": service.MAX_CODE_ATTEMPTS, "CodeExpiredError": 5}
+    assert results == {"WrongCodeError": MAX_CODE_ATTEMPTS, "CodeExpiredError": 5}
 
 
 async def test_code_that_was_replaced_during_the_check_is_refused(
@@ -62,7 +61,7 @@ async def test_code_that_was_replaced_during_the_check_is_refused(
 
     monkeypatch.setattr(service, "check_password", accept_late)
 
-    with pytest.raises(service.CodeExpiredError):
+    with pytest.raises(CodeExpiredError):
         await service.confirm_sign_up(session, sign_up_id, "000000", previous_token=None)
     assert await session.scalar(select(func.count()).select_from(SignUp)) == 1
 

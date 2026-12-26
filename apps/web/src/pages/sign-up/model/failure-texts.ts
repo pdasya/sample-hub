@@ -8,7 +8,7 @@ const FAILED = SIGN_UP_STRINGS.failed;
 export const failureTexts = (error: Error) => {
   switch (error instanceof ApiError ? error.code : undefined) {
     case ApiErrorCode.TooManyAttempts:
-      return FAILED.tooManyEmails;
+      return SHARED_STRINGS.tooManyEmails;
     case ApiErrorCode.NotFound:
       return FAILED.signUpGone;
     case ApiErrorCode.NetworkError:

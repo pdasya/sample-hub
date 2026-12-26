@@ -1,34 +1,23 @@
 import { expect, test } from "vitest";
 
-import { findProblems, passwordLength, Problem } from "./sign-up-problems";
+import { PasswordProblem } from "@shared/lib/new-password";
 
-const VALUES = {
-  name: "Invented Person",
-  email: "person@example.com",
-  password: "invented phrase",
-};
+import { findProblems, NameProblem } from "./sign-up-problems";
 
-test.each([
-  ["a password of 15 characters", {}, {}],
-  [
-    "a password of 14 characters",
-    { password: "invented words" },
-    { password: Problem.TooShort },
-  ],
-  [
-    "nothing filled in",
-    { name: "", email: "", password: "" },
-    {
-      name: Problem.Missing,
-      email: Problem.Invalid,
-      password: Problem.TooShort,
-    },
-  ],
-])("finds what is wrong with %s", (_, values, problems) => {
-  expect(findProblems({ ...VALUES, ...values })).toEqual(problems);
+test("nothing is wrong with a form that is filled in", () => {
+  expect(
+    findProblems({
+      name: "Invented Person",
+      email: "person@example.com",
+      password: "invented phrase",
+    }),
+  ).toEqual({});
 });
 
-test("a password has as many characters as the API counts", () => {
-  // "é" from two characters, and an emoji that JavaScript counts as two.
-  expect(passwordLength("e\u0301🔬")).toBe(2);
+test("every empty field is a problem", () => {
+  expect(findProblems({ name: "", email: "", password: "" })).toEqual({
+    name: NameProblem.Missing,
+    email: true,
+    password: PasswordProblem.TooShort,
+  });
 });
