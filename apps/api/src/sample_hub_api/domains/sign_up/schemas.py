@@ -1,11 +1,9 @@
 """Requests and responses of signing up."""
 
-import unicodedata
 from typing import Annotated
 from uuid import UUID
 
 from pydantic import (
-    AfterValidator,
     BaseModel,
     ConfigDict,
     SecretStr,
@@ -16,8 +14,8 @@ from pydantic import (
 from pydantic_core import PydanticCustomError
 
 from sample_hub_api.shared.auth.passwords import normalize_password
-from sample_hub_api.shared.db.accounts import EMAIL_MAX_LENGTH, NAME_MAX_LENGTH
-from sample_hub_api.shared.schemas import PasswordText, ResponseModel
+from sample_hub_api.shared.db.accounts import EMAIL_MAX_LENGTH
+from sample_hub_api.shared.schemas import NameText, PasswordText, ResponseModel
 
 PASSWORD_MIN_LENGTH = 15
 _SEQUENCES = ("1234567890" * 3, "abcdefghijklmnopqrstuvwxyz", "qwertyuiopasdfghjklzxcvbnm")
@@ -39,13 +37,6 @@ def _is_predictable(password: str) -> bool:
     return is_repeated or any(text in row or text[::-1] in row for row in _SEQUENCES)
 
 
-def _check_name(name: str) -> str:
-    # Control characters, halves of surrogate pairs, separators of lines and of paragraphs.
-    if any(unicodedata.category(character) in {"Cc", "Cs", "Zl", "Zp"} for character in name):
-        raise ValueError("Control characters are not allowed")
-    return name
-
-
 class SignUpRequest(BaseModel):
     """The password has at least 15 characters of any kind. It is not the email address, one part
     repeated, such as `passwordpassword`, or a sequence, such as `123456789012345`. Otherwise
@@ -54,11 +45,7 @@ class SignUpRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    name: Annotated[
-        str,
-        StringConstraints(strip_whitespace=True, min_length=1, max_length=NAME_MAX_LENGTH),
-        AfterValidator(_check_name),
-    ]
+    name: NameText
     email: Annotated[
         str,
         StringConstraints(

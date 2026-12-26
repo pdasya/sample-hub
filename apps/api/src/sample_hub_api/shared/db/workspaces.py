@@ -5,19 +5,26 @@ from uuid import UUID
 from sqlalchemy import CheckConstraint, ForeignKey, Index, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
-from sample_hub_api.shared.db.base import Base, TimestampMixin
+from sample_hub_api.shared.db.base import NAME_CHECK, Base, TimestampMixin
 
 
 class Workspace(TimestampMixin, Base):
     """The API has no right to delete one, or to give a personal one to someone else."""
 
     __tablename__ = "workspaces"
-    __table_args__ = (UniqueConstraint("personal_account_id"),)
+    __table_args__ = (
+        UniqueConstraint("personal_account_id"),
+        CheckConstraint(NAME_CHECK, name="name"),
+        CheckConstraint("(name IS NULL) = (personal_account_id IS NOT NULL)", name="shared_name"),
+    )
 
     # Whose personal workspace it is. Empty for a shared one. RESTRICT: it holds the person's data.
     personal_account_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("accounts.id", ondelete="RESTRICT")
     )
+
+    # Empty for a personal one, which the web app names in its language. Two can have the same name.
+    name: Mapped[str | None]
 
     @property
     def is_personal(self) -> bool:

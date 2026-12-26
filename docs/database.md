@@ -71,9 +71,10 @@ The rules behind it are in ["Workspaces"](architecture.md#workspaces).
 
 ### `workspaces`
 
-One row is one workspace, personal or shared. The API can read and add rows, but not change or delete them. So far only personal ones are created, together with the account.
+One row is one workspace, personal or shared. The API can read and add rows and change the name, but not whose a workspace is, and it cannot delete one.
 
 - `personal_account_id` is the account whose personal workspace it is, at most one for each account. Empty means a shared workspace. An account with a personal workspace cannot be deleted.
+- `name` is set exactly for shared workspaces. Two can have the same name.
 
 ### `workspace_members`
 
@@ -92,7 +93,8 @@ erDiagram
 The rules behind it are in ["Event log"](architecture.md#event-log). So far there are these:
 
 - `account.created`, with the account, its password and its personal workspace
-- `workspace.created`, for the accounts that were older than workspaces
+- `workspace.created`, for a shared workspace with its owner as the first member. The migration also wrote one, for the personal workspaces of accounts that were older than workspaces
+- `workspace.renamed`
 - `workspace_member.role_changed` and `workspace_member.removed`, both with the workspace, the account and the role
 
 ### `events`

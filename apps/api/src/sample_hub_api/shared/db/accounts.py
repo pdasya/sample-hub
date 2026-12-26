@@ -20,16 +20,11 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.types import TypeDecorator
 
-from sample_hub_api.shared.db.base import Base, TimestampMixin
+from sample_hub_api.shared.db.base import NAME_CHECK, Base, TimestampMixin
 
 EMAIL_MAX_LENGTH = 254
 EMAIL_PATTERN = "^[!-?A-~]+@[!-?A-~]+$"
-NAME_MAX_LENGTH = 200
 
-_NAME_CHECK = (
-    f"char_length(name) BETWEEN 1 AND {NAME_MAX_LENGTH}"
-    " AND name !~ '^[[:space:]]|[[:space:]]$|[[:cntrl:]]'"
-)
 # Visible ASCII only: with an invisible or lookalike character, two addresses that look the same
 # could each have an account. 254 is the longest address that mail can be sent to.
 _EMAIL_CHECK = f"char_length(email) <= {EMAIL_MAX_LENGTH} AND email ~ '{EMAIL_PATTERN}'"
@@ -38,7 +33,7 @@ _EMAIL_CHECK = f"char_length(email) <= {EMAIL_MAX_LENGTH} AND email ~ '{EMAIL_PA
 class Account(TimestampMixin, Base):
     __tablename__ = "accounts"
     __table_args__ = (
-        CheckConstraint(_NAME_CHECK, name="name"),
+        CheckConstraint(NAME_CHECK, name="name"),
         CheckConstraint(_EMAIL_CHECK, name="email"),
     )
 
@@ -108,7 +103,7 @@ class SignUp(Base):
 
     __tablename__ = "sign_ups"
     __table_args__ = (
-        CheckConstraint(_NAME_CHECK, name="name"),
+        CheckConstraint(NAME_CHECK, name="name"),
         CheckConstraint(_EMAIL_CHECK, name="email"),
         CheckConstraint("starts_with(password_hash, '$argon2id$')", name="password_hash"),
         CheckConstraint("starts_with(code_hash, '$argon2id$')", name="code_hash"),
