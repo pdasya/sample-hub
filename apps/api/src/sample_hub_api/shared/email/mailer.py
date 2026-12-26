@@ -26,12 +26,9 @@ class Email:
     text: str
 
 
-def _is_wrong_address(code: int, text: bytes) -> bool:
-    """Whether the server says that the address itself is wrong, by the status 5.1 of RFC 3463.
-
-    The code alone does not tell: 550 can also mean that our own settings are wrong.
-    """
-    return 500 <= code < 600 and text.startswith(b"5.1.")
+# No such mailbox, not a valid address, moved, takes no email (RFC 3463 and 7505). The three digits
+# before them do not tell: 550 can also mean that our own settings are wrong.
+_WRONG_ADDRESS_STATUSES = (b"5.1.1 ", b"5.1.3 ", b"5.1.6 ", b"5.1.10 ")
 
 
 class EmailNotSentError(Exception):
@@ -45,7 +42,9 @@ class EmailNotSentError(Exception):
         self.is_permanent = isinstance(error, _NotPlainAddressError)
         if isinstance(error, smtplib.SMTPRecipientsRefused):
             refusals = error.recipients.values()
-            self.is_permanent = all(_is_wrong_address(code, text) for code, text in refusals)
+            self.is_permanent = all(
+                text.startswith(_WRONG_ADDRESS_STATUSES) for _, text in refusals
+            )
             status = [code for code, _ in refusals]
         super().__init__(f"{type(error).__name__}, SMTP status {status}")
 
