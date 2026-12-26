@@ -586,6 +586,27 @@ export interface paths {
         patch: operations["change_series"];
         trace?: never;
     };
+    "/api/workspaces/{workspace_id}/series/{series_id}/matrix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Series Matrix
+         * @description The whole series at once, for the matrix, the grid and the export: every sample with its
+         *     status at every step, and the percentages of the samples, the steps and the series.
+         */
+        get: operations["get_series_matrix"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workspaces/{workspace_id}/series/{series_id}/parameters": {
         parameters: {
             query?: never;
@@ -827,6 +848,24 @@ export interface components {
          * @enum {string}
          */
         Answer: "accept" | "decline";
+        /**
+         * CellStatus
+         * @enum {string}
+         */
+        CellStatus: "to_do" | "in_progress" | "done" | "redo" | "skipped";
+        /**
+         * CompletionSummary
+         * @description `done` of `total` steps, counted for each sample. Skipped steps and dropped samples do not
+         *     count. `percent` is rounded, but 100 only when everything is done, and null if nothing counts.
+         */
+        CompletionSummary: {
+            /** Done */
+            done: number;
+            /** Total */
+            total: number;
+            /** Percent */
+            percent: number | null;
+        };
         /**
          * CreatedSampleSummary
          * @description `label` is the sample ID that people write on the container.
@@ -1087,6 +1126,55 @@ export interface components {
             email: string;
             /** Has Password */
             has_password: boolean;
+        };
+        /**
+         * MatrixCellSummary
+         * @description `waits_for` has the steps that have to be done before this one can be. An empty list means
+         *     that it can be done now, begun or not. Null means that nothing is left to do: the step is done
+         *     or skipped, or the sample is dropped.
+         */
+        MatrixCellSummary: {
+            status: components["schemas"]["CellStatus"];
+            /** Waits For */
+            waits_for: string[] | null;
+        };
+        /**
+         * MatrixSampleSummary
+         * @description `label` is the sample ID that people write on the container, and `composition` the nominal
+         *     one. A parameter that is missing in `values` is not known for this sample. A dropped sample has
+         *     a `drop_reason` and its `completion` is null; for any other `drop_reason` is null. `cells` has
+         *     one cell for each of `steps` of the matrix, in the same order.
+         */
+        MatrixSampleSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** Composition */
+            composition: string | null;
+            /** Drop Reason */
+            drop_reason: string | null;
+            /** Values */
+            values: components["schemas"]["SampleValue"][];
+            completion: components["schemas"]["CompletionSummary"] | null;
+            /** Cells */
+            cells: components["schemas"]["MatrixCellSummary"][];
+        };
+        /**
+         * MatrixStepSummary
+         * @description `id` is one of `steps` of the series. An optional step has a number here, but does not count
+         *     in the one of the series or of a sample.
+         */
+        MatrixStepSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            completion: components["schemas"]["CompletionSummary"];
         };
         /** NewInvitation */
         NewInvitation: {
@@ -1392,6 +1480,19 @@ export interface components {
             formula: string | null;
             /** Version */
             version: number;
+        };
+        /**
+         * SeriesMatrix
+         * @description `steps` are the columns, without the hidden steps that `series` also has. `samples` are in
+         *     the order in which they were created, with the dropped ones.
+         */
+        SeriesMatrix: {
+            series: components["schemas"]["SeriesSummary"];
+            completion: components["schemas"]["CompletionSummary"];
+            /** Steps */
+            steps: components["schemas"]["MatrixStepSummary"][];
+            /** Samples */
+            samples: components["schemas"]["MatrixSampleSummary"][];
         };
         /**
          * SeriesMemberSummary
@@ -2768,6 +2869,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SeriesSummary"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_series_matrix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                series_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeriesMatrix"];
                 };
             };
             /** @description Any error */

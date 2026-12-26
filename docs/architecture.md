@@ -147,6 +147,24 @@ Google is the only one, with OpenID Connect. ORCID is not offered, because it do
 - **Shared fields can be copied from a sample of any series that the person sees:** the storage place, the tags and the person in charge, if that person sees the new series. The composition is not copied, because it depends on the parameters, nor the synthesis or the reason for dropping.
 - **At most 1000 combinations at a time,** those that are left out included. All of them are written in one transaction, with one event.
 
+### Matrix
+
+- **One request returns the whole series** (`GET .../series/{series_id}/matrix`): the series with its parameters and steps, every sample with its values and its status at every step, and the percentages of the series, of each step and of each sample. The matrix, the parameter grid and the export read the same answer, so they cannot differ.
+- **Nothing is calculated for it.** The statuses, the percentages and what a step waits for come from `find_progress()` (`shared/progress/series.py`).
+- **`waits_for` of a cell says what holds it up.** An empty list means that the step can be done now, and null that nothing is left to do.
+- **Hidden steps are left out,** and dropped samples stay in, with their reason and without a percentage.
+- **The cells of a sample have no step ID.** They are in the order of the steps of the matrix, which keeps the answer small.
+- **There are no pages and no filters.** The number of queries does not depend on the number of samples, and the web app filters and sorts what it has.
+- **Measured on 2026-12-26** with invented samples that have 3 parameter values and 2 crystals each. This is the median of 12 requests in the test client, without a network, on a cloud machine with 4 processor cores and PostgreSQL 18.7 in a container:
+
+  | Samples × steps | Attempts | Time   | Size   | Compressed with gzip |
+  | --------------- | -------- | ------ | ------ | -------------------- |
+  | 100 × 9         | 800      | 0.04 s | 89 kB  | 4 kB                 |
+  | 500 × 20        | 10,000   | 0.24 s | 726 kB | 21 kB                |
+  | 500 × 20        | 20,000   | 0.32 s | 573 kB | 20 kB                |
+
+- **Known limits.** The API does not compress its answers; that belongs to the proxy of the server, see [#119](https://github.com/pdasya/sample-hub/issues/119). The answer is put together from several queries, so a change that is saved in between can be in one part of it and not yet in another until it is loaded again.
+
 ### Access to a series
 
 - **Every member of the workspace sees a new series, and only its owner changes it.** The owner can give members a role in it, open it for everyone to edit, or close it.
