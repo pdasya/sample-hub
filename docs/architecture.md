@@ -90,7 +90,8 @@ Decided on 2026-12-25: the API uses SQLAlchemy asynchronously (`AsyncSession`), 
 - **Two owners who change the same role, or rename the workspace, do not overwrite each other.** The second one gets 409 with `edit_conflict` and sees the current value first.
 - **A workspace always keeps an owner.** The last one can neither be removed nor get a lower role, also when two owners remove each other at the same moment.
 - **A removed member loses access with the next request.** Their account and what they added stay.
-- **Not built yet:** the screens for this ([#196](https://github.com/pdasya/sample-hub/issues/196)) and inviting people ([#30](https://github.com/pdasya/sample-hub/issues/30)).
+- **The open workspace is in the address of every screen,** as in `/workspaces/<id>/series`, so a link opens the same one for a colleague. `/` leads to the personal workspace.
+- **Not built yet:** the screen for the members ([#32](https://github.com/pdasya/sample-hub/issues/32)) and inviting people ([#30](https://github.com/pdasya/sample-hub/issues/30)).
 
 ### Email
 

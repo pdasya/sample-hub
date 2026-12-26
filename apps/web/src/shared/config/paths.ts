@@ -1,11 +1,24 @@
 /** The addresses of the screens, so that a page can link to another one without importing it. */
 export const PATHS = {
+  /** Leads on to the personal workspace. */
   home: "/",
   signIn: "/sign-in",
   signUp: "/sign-up",
-  series: "/series",
-  members: "/members",
-  samples: "/samples",
-  compare: "/compare",
-  modules: "/modules",
 } as const;
+
+/**
+ * The addresses inside one workspace, so that a link opens the same workspace for a colleague. With
+ * `:workspaceId` they are the patterns of the routes.
+ */
+export const workspacePaths = <Id extends string>(workspaceId: Id) => {
+  const home = `/workspaces/${workspaceId}` as const;
+
+  return {
+    home,
+    series: `${home}/series`,
+    members: `${home}/members`,
+    samples: `${home}/samples`,
+    compare: `${home}/compare`,
+    modules: `${home}/modules`,
+  } as const;
+};

@@ -1,12 +1,13 @@
 import { type ReactNode, useId } from "react";
 import { NavLink } from "react-router";
 
-import { PATHS } from "@shared/config";
+import { workspacePaths } from "@shared/config";
 import { cn } from "@shared/lib/utils";
 import { Badge } from "@shared/ui/badge";
 
 import { APP_STRINGS } from "../config/strings";
 import { MODULE_LINKS, SCREEN_LINKS } from "./navigation";
+import { useOpenWorkspace } from "./open-workspace";
 
 const LinkGroup = ({
   title,
@@ -32,15 +33,17 @@ const LinkGroup = ({
 
 const NavigationLink = ({
   to,
+  end = false,
   children,
 }: {
   to: string;
+  end?: boolean;
   children: ReactNode;
 }) => (
   <li>
     <NavLink
       to={to}
-      end={to === PATHS.home}
+      end={end}
       className={({ isActive }) =>
         cn(
           "flex h-11 items-center gap-2.5 rounded-md px-2 font-medium lg:h-8.5",
@@ -55,49 +58,58 @@ const NavigationLink = ({
   </li>
 );
 
-export const NavigationLinks = () => (
-  <>
-    <LinkGroup title={APP_STRINGS.workspace}>
-      {SCREEN_LINKS.map(({ id, path, icon: Icon }) => (
-        <NavigationLink key={id} to={path}>
-          <Icon aria-hidden="true" className="size-4 flex-none" />
-          {APP_STRINGS.screens[id]}
-        </NavigationLink>
-      ))}
-    </LinkGroup>
-    <LinkGroup title={APP_STRINGS.modules}>
-      {MODULE_LINKS.map(({ id, path, icon, colorClass }) => (
-        <NavigationLink key={id} to={path}>
-          <span
-            className={cn(
-              "flex size-6 flex-none items-center justify-center rounded-md bg-[color-mix(in_srgb,currentColor_7%,var(--background))]",
-              colorClass,
-            )}
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-              className="size-3.5"
+export const NavigationLinks = () => {
+  const openWorkspace = useOpenWorkspace();
+
+  if (openWorkspace === undefined) {
+    return null;
+  }
+  const paths = workspacePaths(openWorkspace.id);
+
+  return (
+    <>
+      <LinkGroup title={APP_STRINGS.workspace}>
+        {SCREEN_LINKS.map(({ id, icon: Icon }) => (
+          <NavigationLink key={id} to={paths[id]} end={id === "home"}>
+            <Icon aria-hidden="true" className="size-4 flex-none" />
+            {APP_STRINGS.screens[id]}
+          </NavigationLink>
+        ))}
+      </LinkGroup>
+      <LinkGroup title={APP_STRINGS.modules}>
+        {MODULE_LINKS.map(({ id, icon, colorClass }) => (
+          <NavigationLink key={id} to={`${paths.modules}/${id}`}>
+            <span
+              className={cn(
+                "flex size-6 flex-none items-center justify-center rounded-md bg-[color-mix(in_srgb,currentColor_7%,var(--background))]",
+                colorClass,
+              )}
             >
-              <path d={icon} />
-            </svg>
-          </span>
-          <span className="min-w-0 flex-1 truncate">
-            {APP_STRINGS.moduleNames[id]}
-          </span>
-          <Badge
-            variant="secondary"
-            className="border-border py-0 text-[11px] text-(--color-zinc-700)"
-          >
-            {APP_STRINGS.planned}
-          </Badge>
-        </NavigationLink>
-      ))}
-    </LinkGroup>
-  </>
-);
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+                className="size-3.5"
+              >
+                <path d={icon} />
+              </svg>
+            </span>
+            <span className="min-w-0 flex-1 truncate">
+              {APP_STRINGS.moduleNames[id]}
+            </span>
+            <Badge
+              variant="secondary"
+              className="border-border py-0 text-[11px] text-(--color-zinc-700)"
+            >
+              {APP_STRINGS.planned}
+            </Badge>
+          </NavigationLink>
+        ))}
+      </LinkGroup>
+    </>
+  );
+};

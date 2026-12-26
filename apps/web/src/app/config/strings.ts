@@ -6,6 +6,23 @@ export const APP_STRINGS = localized({
     menu: "Menu",
     closeMenu: "Close menu",
     workspace: "Workspace",
+    space: "Space",
+    chooseSpace: "Choose a space",
+    personalSpace: { name: "Personal", access: "Only you" },
+    roles: { owner: "Owner", editor: "Editor", viewer: "Viewer" },
+    newSpace: {
+      title: "New space",
+      explanation:
+        "A shared space for your group or a project. You will be its owner.",
+      name: "Name",
+      namePlaceholder: "Crystal growth group",
+      nameMissing: "Enter a name",
+      nameInvalid: "Use one line with up to 200 characters",
+      submit: "Create space",
+      submitting: "Creating…",
+      cancel: "Cancel",
+      close: "Close",
+    },
     screens: {
       home: "Home",
       series: "Series",

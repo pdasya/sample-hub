@@ -15,6 +15,7 @@ import { APP_STRINGS } from "../config/strings";
 import { HomeLink } from "./home-link";
 import { NavigationLinks } from "./navigation-links";
 import { SignedInPerson } from "./signed-in-person";
+import { WorkspaceSwitcher } from "./workspace-switcher";
 
 /** The width at which the `lg:` classes show the sidebar. */
 const WIDE_LAYOUT = "(min-width: 64rem)";
@@ -52,8 +53,9 @@ export const MobileHeader = ({ focusPage }: { focusPage: () => void }) => {
   };
 
   return (
-    <header className="sticky top-0 z-40 flex items-center justify-between border-b bg-background px-4 py-2 lg:hidden print:hidden">
+    <header className="sticky top-0 z-40 flex items-center justify-between gap-2 border-b bg-background px-4 py-2 lg:hidden print:hidden">
       <HomeLink />
+      <WorkspaceSwitcher focusPage={focusPage} />
       <Sheet open={isOpen} onOpenChange={changeOpen}>
         <SheetTrigger asChild>
           <Button variant="outline">

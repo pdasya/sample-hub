@@ -11,6 +11,8 @@ import { BarePage } from "@shared/ui/layout";
 import { APP_STRINGS } from "../config/strings";
 import { AppLayout } from "../layout/app-layout";
 import { MODULE_LINKS } from "../layout/navigation";
+import { WORKSPACE_PATTERNS } from "../layout/open-workspace";
+import { InsideWorkspace, ToPersonalWorkspace } from "./inside-workspace";
 import { SignedInOnly } from "./signed-in-only";
 
 const { screens, moduleNames } = APP_STRINGS;
@@ -36,27 +38,36 @@ export const router = createBrowserRouter([
         // Below the layout, so that the navigation stays when a screen fails.
         errorElement: <UnexpectedErrorPage />,
         children: [
-          { path: PATHS.home, element: <NotBuiltPage title={screens.home} /> },
+          { path: PATHS.home, element: <ToPersonalWorkspace /> },
           {
-            path: PATHS.series,
-            element: <NotBuiltPage title={screens.series} />,
+            element: <InsideWorkspace />,
+            children: [
+              {
+                path: WORKSPACE_PATTERNS.home,
+                element: <NotBuiltPage title={screens.home} />,
+              },
+              {
+                path: WORKSPACE_PATTERNS.series,
+                element: <NotBuiltPage title={screens.series} />,
+              },
+              {
+                path: WORKSPACE_PATTERNS.members,
+                element: <NotBuiltPage title={screens.members} />,
+              },
+              {
+                path: WORKSPACE_PATTERNS.samples,
+                element: <NotBuiltPage title={screens.samples} />,
+              },
+              {
+                path: WORKSPACE_PATTERNS.compare,
+                element: <NotBuiltPage title={screens.compare} />,
+              },
+              ...MODULE_LINKS.map(({ id }) => ({
+                path: `${WORKSPACE_PATTERNS.modules}/${id}`,
+                element: <NotBuiltPage title={moduleNames[id]} />,
+              })),
+            ],
           },
-          {
-            path: PATHS.members,
-            element: <NotBuiltPage title={screens.members} />,
-          },
-          {
-            path: PATHS.samples,
-            element: <NotBuiltPage title={screens.samples} />,
-          },
-          {
-            path: PATHS.compare,
-            element: <NotBuiltPage title={screens.compare} />,
-          },
-          ...MODULE_LINKS.map(({ id, path }) => ({
-            path,
-            element: <NotBuiltPage title={moduleNames[id]} />,
-          })),
           { path: "*", element: <NotFoundPage /> },
         ],
       },
