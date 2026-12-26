@@ -184,22 +184,24 @@ erDiagram
     samples ||--o{ sample_tags : "is marked with"
 ```
 
-No route uses these tables yet. The API cannot delete a series, a synthesis, a sample or a piece; that comes with the trash, see [#87](https://github.com/pdasya/sample-hub/issues/87).
+The rules for changing a series are in ["Series"](architecture.md#series). No route uses the tables of samples, syntheses and pieces yet. The API cannot delete a series, a synthesis, a sample or a piece; that comes with the trash, see [#87](https://github.com/pdasya/sample-hub/issues/87).
 
 Parameters, values and tags have no `version` of their own. Whoever changes one also raises the `version` of its series or sample in the same transaction, so that two people do not overwrite each other. The database does not check this.
+
+Whoever adds or changes a value locks the series of the sample first, `FOR KEY SHARE` or stronger. Adding a sample does it by itself, through the foreign key. Removing a parameter locks the series `FOR UPDATE`, so it waits for values that are being entered and cannot miss one.
 
 ### `series`
 
 One row is one series of samples in one workspace. A workspace or an account with series cannot be deleted. The API can change only the name and the formula, with the version.
 
 - `name` can repeat within a workspace.
-- `formula` is the general formula, with parameters in it, as typed. Empty means that the samples have none in common, as in a series for trials.
+- `formula` is the general formula, with variables in it, as typed. The API refuses one that it cannot read; the database checks only the length and that it is one line. Empty means that the samples have none in common, as in a series for trials.
 - `owner_id` is the person whose series it is. The database does not check that they belong to the workspace.
 - `version` goes up with every change, as in `workspace_members`.
 
 ### `series_parameters`
 
-One row is one quantity that varies in a series, such as a composition or an annealing temperature. A series can have any number of them, also none. All are equal, so nothing marks a main one. Sorting by `id` gives the order in which they were added. Deleted together with the series. A parameter that has values cannot be deleted before them.
+One row is one quantity that varies in a series, such as a composition or an annealing temperature. A series can have any number of them, also none. All are equal, so nothing marks a main one. Sorting by `id` gives the order in which they were added. Deleted together with the series. A parameter that has values cannot be deleted before them. The API removes them together if the request names their number, and the event keeps the values.
 
 - `name` is unique within the series. Upper and lower case differ.
 - `unit_id` is the unit in which the values were entered. It also says which quantity varies, because each unit belongs to one. The API cannot change it, because that would change what every value means.
@@ -272,6 +274,8 @@ The rules behind it are in ["Event log"](architecture.md#event-log). So far ther
 - `workspace.renamed`
 - `invitation.created`, `invitation.accepted`, `invitation.declined` and `invitation.revoked`. The first one also names the invitation that was replaced, and the second one the new member. They leave out the address, because an event cannot be deleted
 - `workspace_member.role_changed` and `workspace_member.removed`, both with the workspace, the account and the role, and with the invitations that were revoked for it
+- `series.created`, with its parameters, and `series.changed`
+- `series_parameter.added`, `series_parameter.renamed` and `series_parameter.removed`. The last one also names each value that was removed with it and the samples that had them
 
 ### `events`
 

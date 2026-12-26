@@ -110,12 +110,26 @@ Google is the only one, with OpenID Connect. ORCID is not offered, because it do
   | Editor | yes                          | yes                 | no                       |
   | Viewer | yes                          | no                  | no                       |
 
-- **This table is in the code once,** in `shared/access/roles.py`. Every route about a workspace names the action it needs, and a test fails for a route that does not. Who may change which series is decided on top of it with [#43](https://github.com/pdasya/sample-hub/issues/43).
+- **This table is in the code once,** in `shared/access/roles.py`. Every route about a workspace names the action it needs, and a test fails for a route that does not. Who may change which [series](#series) is decided on top of it.
 - **Two owners who change the same role, or rename the workspace, do not overwrite each other.** The second one gets 409 with `edit_conflict` and sees the current value first.
 - **A workspace always keeps an owner.** The last one can neither be removed nor get a lower role, also when two owners remove each other at the same moment.
 - **A removed member loses access with the next request.** Their account and what they added stay.
 - **The open workspace is in the address of every screen,** as in `/workspaces/<id>/series`, so a link opens the same one for a colleague. `/` leads to the personal workspace.
 - **The screen for members shows everyone the same lists,** and only owners the buttons. Whether a person is one is said by `can_manage` in the answer of the API, so that the table above stays the only place with the rule. An owner who gives up their own role or leaves is asked first, because only another owner can undo it.
+
+### Series
+
+- **Owners and Editors of the workspace create and change series.** Whoever creates one is its owner. Who may see and change which series comes with [#43](https://github.com/pdasya/sample-hub/issues/43). `can_edit` in the answer of the API tells the web app whether to show the buttons.
+- **A series has up to 50 equal parameters, also none,** and the API has no field for a main one.
+- **One version for the whole series.** Two people who change it at the same time, also two different parameters, do not overwrite each other: the second one gets 409 with `edit_conflict`.
+- **A parameter names its quantity and a unit of it,** see ["Quantities and units"](#quantities-and-units). A plain number, such as x, is the quantity `number` with the unit `1`. A unit that does not fit is refused with `unit_mismatch` next to the field.
+- **The unit of a parameter never changes,** because that would change what every value means. A parameter with a wrong unit is removed and added again.
+- **Removing a parameter also removes its values, but only as many as the person agreed to.** The request names their number. If it is another one by now, the answer is 409 with `parameter_has_values`, and nothing is removed. A value that was only changed meanwhile is not noticed. The event keeps the values, and the history of each sample shows it.
+- **A formula is kept as typed, and refused if it cannot be read** (`shared/formula.py`). The answer has a code for the reason and the place in the text. It is read by our own code, because it can have variables, as in `Bi2-xSbxTe3`. These are x, y, z and Greek letters. Any other needs an underscore before the amount, as in `Bi_{2-a}Sb_aTe3`, so that a mistyped element is not taken for a variable.
+- **A formula can name several substances:** a sum such as `(1-x)PbTe-xSrTe`, additions such as `Bi2Te3 + 1 wt% Cu`, doping such as `SnSe:Na,Ag`, and a hydrate such as `CuSO4·5H2O`. `check_formula()` returns them one by one.
+- **A minus or plus can also belong to an amount.** `Bi2Te3-xSex` is one substance with 3-x of tellurium. The sign separates two substances if there is a space before it, if an element follows it, if a percentage follows it, or if a number or the same variable stands before both substances, as in `(1-x)Bi2Te3-xSb2Te3`. `(1-x)SrTiO3-δ` is one substance. So `Bi2Te3-xSb2Te3` is read as one substance; `Bi2Te3 - xSb2Te3` is two. `(1-x)La3-xTe4` cannot be told apart and is read as two; `(1-x)La_{3-x}Te4` is one.
+- **Nothing is calculated from a formula yet.** The substances to weigh ([#66](https://github.com/pdasya/sample-hub/issues/66)) and the nominal composition ([#67](https://github.com/pdasya/sample-hub/issues/67)) will need what the notation leaves open: whether at.% and mol% count the added substance itself, what a % without a word means, and which site a dopant takes. `(Bi,Sb)2Te3` and `SnSe:Na` name no amounts at all. That has to be asked for, not guessed.
+- **What a formula cannot say:** charges, vacancies and a sum inside brackets. With a point instead of the dot, `CuSO4.5H2O` is read as 4.5 oxygen atoms. Nobody checks that a variable is also a parameter: an unknown deviation such as δ is none, and a parameter can have a longer name.
 
 ### Invitations
 
