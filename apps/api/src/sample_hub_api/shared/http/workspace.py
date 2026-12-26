@@ -37,4 +37,5 @@ class RequireWorkspace:
 # A route takes the one that matches what it does. `tests/test_access.py` fails without any, and if
 # a route that changes something only asks for the right to open.
 OpenWorkspace = Annotated[WorkspaceAccess, Depends(RequireWorkspace(Action.VIEW))]
+EditableWorkspace = Annotated[WorkspaceAccess, Depends(RequireWorkspace(Action.EDIT))]
 ManagedWorkspace = Annotated[WorkspaceAccess, Depends(RequireWorkspace(Action.MANAGE))]

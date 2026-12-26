@@ -1196,10 +1196,480 @@
           }
         }
       }
+    },
+    "/api/workspaces/{workspace_id}/series": {
+      "get": {
+        "tags": [
+          "series"
+        ],
+        "summary": "List Series",
+        "description": "All series of the workspace, the newest first.",
+        "operationId": "list_series",
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SeriesSummary"
+                  },
+                  "title": "Response List Series"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "series"
+        ],
+        "summary": "Create Series",
+        "description": "The person who creates a series is its owner. Names of series can repeat.",
+        "operationId": "create_series",
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewSeries"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeriesSummary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/workspaces/{workspace_id}/series/{series_id}": {
+      "get": {
+        "tags": [
+          "series"
+        ],
+        "summary": "Get Series",
+        "operationId": "get_series",
+        "parameters": [
+          {
+            "name": "series_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Series Id"
+            }
+          },
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeriesSummary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "series"
+        ],
+        "summary": "Change Series",
+        "description": "Replaces the name and the formula. 409 with `edit_conflict` if the series or one of its\nparameters was changed after it was loaded.",
+        "operationId": "change_series",
+        "parameters": [
+          {
+            "name": "series_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Series Id"
+            }
+          },
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeriesChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeriesSummary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/workspaces/{workspace_id}/series/{series_id}/parameters": {
+      "post": {
+        "tags": [
+          "series"
+        ],
+        "summary": "Add Series Parameter",
+        "description": "The samples that exist have no value for it yet. 409 with `name_taken` or `edit_conflict`.",
+        "operationId": "add_series_parameter",
+        "parameters": [
+          {
+            "name": "series_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Series Id"
+            }
+          },
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddedParameter"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeriesSummary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/workspaces/{workspace_id}/series/{series_id}/parameters/{parameter_id}": {
+      "patch": {
+        "tags": [
+          "series"
+        ],
+        "summary": "Rename Series Parameter",
+        "description": "Only the name can change: another unit would change what every value means. A parameter with\na wrong unit is removed and added again. 409 with `name_taken` or `edit_conflict`.",
+        "operationId": "rename_series_parameter",
+        "parameters": [
+          {
+            "name": "series_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Series Id"
+            }
+          },
+          {
+            "name": "parameter_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Parameter Id"
+            }
+          },
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParameterRenaming"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeriesSummary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "series"
+        ],
+        "summary": "Remove Series Parameter",
+        "description": "`version` is the one of the series. If samples have values for the parameter, nothing is\nremoved and the answer is 409 with `parameter_has_values`, unless `with_values` is true. The\nevent log keeps removed values. 409 with `edit_conflict` as above.",
+        "operationId": "remove_series_parameter",
+        "parameters": [
+          {
+            "name": "series_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Series Id"
+            }
+          },
+          {
+            "name": "parameter_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Parameter Id"
+            }
+          },
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workspace Id"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Version"
+            }
+          },
+          {
+            "name": "with_values",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "With Values"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeriesSummary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AddedParameter": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "unit",
+          "version"
+        ],
+        "title": "AddedParameter",
+        "description": "`version` is the one of the series."
+      },
       "Answer": {
         "type": "string",
         "enum": [
@@ -1302,16 +1772,28 @@
           "message": {
             "type": "string",
             "title": "Message"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
           }
         },
         "type": "object",
         "required": [
           "location",
           "code",
-          "message"
+          "message",
+          "position"
         ],
         "title": "ErrorDetail",
-        "description": "One problem in a request. `location` is the path to it, such as `[\"body\", \"label\"]`."
+        "description": "One problem in a request. `location` is the path to it, such as `[\"body\", \"label\"]`.\n\n`position` says where in a text the problem starts, for a problem that has such a place. It\ncounts the characters from 0, without the spaces around the text."
       },
       "ErrorResponse": {
         "properties": {
@@ -1327,6 +1809,8 @@
               "forbidden",
               "not_found",
               "edit_conflict",
+              "name_taken",
+              "parameter_has_values",
               "last_owner",
               "already_member",
               "wrong_account",
@@ -1359,7 +1843,7 @@
           "details"
         ],
         "title": "ErrorResponse",
-        "description": "The web app chooses its text by `code`. `message` is English text for developers.\n\n- `not_signed_in`: the request needs a session, and there is none or it has ended.\n- `wrong_credentials`: the address or the password is wrong. It is not said which.\n- `too_many_attempts`: refused for now. The header `Retry-After` says for how many seconds.\n- `too_many_codes`: too many wrong codes were entered for this address, so none works for now.\n  `Retry-After` as above.\n- `wrong_code`: the code from the email is wrong and can be entered again.\n- `code_expired`: no code works any more: it is too old, was used, or was entered wrongly too\n  often. A new one can be requested.\n- `forbidden`: the record is visible, but this person may not change it.\n- `not_found`: the record does not exist, or this person may not see it.\n- `edit_conflict`: someone else changed the record after it was loaded.\n- `last_owner`: the workspace would be left without an owner. Someone else has to become one\n  first.\n- `already_member`: the invited address belongs to a member of the workspace.\n- `wrong_account`: the invitation is for another address than the one of this account.\n- `invitation_ended`: it was answered, revoked, replaced by a newer one, or has expired.\n- `too_many_invitations`: this person has invited too many people for now. `Retry-After` as\n  above.\n- `external_sign_in_ended`: signing in with another service cannot go on: it was finished, is\n  too old, or belongs to another browser. The person starts again.\n- `provider_failed`: the other service, such as Google, did not confirm who the person is, or\n  did not answer.\n- `validation_error`: `details` lists what is wrong in the request."
+        "description": "The web app chooses its text by `code`. `message` is English text for developers.\n\n- `not_signed_in`: the request needs a session, and there is none or it has ended.\n- `wrong_credentials`: the address or the password is wrong. It is not said which.\n- `too_many_attempts`: refused for now. The header `Retry-After` says for how many seconds.\n- `too_many_codes`: too many wrong codes were entered for this address, so none works for now.\n  `Retry-After` as above.\n- `wrong_code`: the code from the email is wrong and can be entered again.\n- `code_expired`: no code works any more: it is too old, was used, or was entered wrongly too\n  often. A new one can be requested.\n- `forbidden`: the record is visible, but this person may not change it.\n- `not_found`: the record does not exist, or this person may not see it.\n- `edit_conflict`: someone else changed the record after it was loaded.\n- `name_taken`: another parameter of the series has this name.\n- `parameter_has_values`: samples have values for the parameter. They are only removed with it\n  if the request says so.\n- `last_owner`: the workspace would be left without an owner. Someone else has to become one\n  first.\n- `already_member`: the invited address belongs to a member of the workspace.\n- `wrong_account`: the invitation is for another address than the one of this account.\n- `invitation_ended`: it was answered, revoked, replaced by a newer one, or has expired.\n- `too_many_invitations`: this person has invited too many people for now. `Retry-After` as\n  above.\n- `external_sign_in_ended`: signing in with another service cannot go on: it was finished, is\n  too old, or belongs to another browser. The person starts again.\n- `provider_failed`: the other service, such as Google, did not confirm who the person is, or\n  did not answer.\n- `validation_error`: `details` lists what is wrong in the request."
       },
       "ExternalAccountLink": {
         "properties": {
@@ -1609,6 +2093,37 @@
         ],
         "title": "NewInvitation"
       },
+      "NewParameter": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "unit"
+        ],
+        "title": "NewParameter",
+        "description": "`unit` is null for a number without one, and cannot be changed later."
+      },
       "NewPassword": {
         "properties": {
           "code": {
@@ -1633,6 +2148,46 @@
         ],
         "title": "NewPassword",
         "description": "The rules for the password are the ones of `SignUpRequest`."
+      },
+      "NewSeries": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "formula": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formula"
+          },
+          "parameters": {
+            "items": {
+              "$ref": "#/components/schemas/NewParameter"
+            },
+            "type": "array",
+            "title": "Parameters",
+            "description": "Any number, also none. All are equal."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "formula",
+          "parameters"
+        ],
+        "title": "NewSeries",
+        "description": "Two parameters with the same name are refused with the code `repeated_name`."
       },
       "OpenInvitation": {
         "properties": {
@@ -1692,6 +2247,28 @@
         ],
         "title": "OpenInvitation",
         "description": "`email_sent_at` is null until the mail server has taken the email.\n\nOne that has expired stays in the list for 30 days, or until it is revoked or replaced."
+      },
+      "ParameterRenaming": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "version"
+        ],
+        "title": "ParameterRenaming",
+        "description": "`version` is the one of the series."
       },
       "PasswordResetRequest": {
         "properties": {
@@ -1807,6 +2384,152 @@
         ],
         "title": "RoleChange",
         "description": "`version` is the one of the member that the new role was chosen for."
+      },
+      "SeriesChange": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "formula": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formula"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "formula",
+          "version"
+        ],
+        "title": "SeriesChange",
+        "description": "`version` is the one of the series that the change was made for."
+      },
+      "SeriesOwner": {
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Account Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account_id",
+          "name"
+        ],
+        "title": "SeriesOwner"
+      },
+      "SeriesParameterSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "value_count": {
+            "type": "integer",
+            "title": "Value Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "unit",
+          "value_count"
+        ],
+        "title": "SeriesParameterSummary",
+        "description": "`unit` is null for a number without one. `value_count` says how many samples have a value."
+      },
+      "SeriesSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "formula": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formula"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/SeriesOwner"
+          },
+          "parameters": {
+            "items": {
+              "$ref": "#/components/schemas/SeriesParameterSummary"
+            },
+            "type": "array",
+            "title": "Parameters"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "can_edit": {
+            "type": "boolean",
+            "title": "Can Edit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "formula",
+          "owner",
+          "parameters",
+          "version",
+          "can_edit"
+        ],
+        "title": "SeriesSummary",
+        "description": "`parameters` are in the order in which they were added, and none is the main one.\n\n`can_edit` says whether this person may change the series, so that the web app shows the\nbuttons for it. `version` goes up with every change, also of a parameter."
       },
       "SignInProviders": {
         "properties": {

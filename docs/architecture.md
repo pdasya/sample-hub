@@ -110,12 +110,22 @@ Google is the only one, with OpenID Connect. ORCID is not offered, because it do
   | Editor | yes                          | yes                 | no                       |
   | Viewer | yes                          | no                  | no                       |
 
-- **This table is in the code once,** in `shared/access/roles.py`. Every route about a workspace names the action it needs, and a test fails for a route that does not. Who may change which series is decided on top of it with [#43](https://github.com/pdasya/sample-hub/issues/43).
+- **This table is in the code once,** in `shared/access/roles.py`. Every route about a workspace names the action it needs, and a test fails for a route that does not. Who may change which [series](#series) is decided on top of it.
 - **Two owners who change the same role, or rename the workspace, do not overwrite each other.** The second one gets 409 with `edit_conflict` and sees the current value first.
 - **A workspace always keeps an owner.** The last one can neither be removed nor get a lower role, also when two owners remove each other at the same moment.
 - **A removed member loses access with the next request.** Their account and what they added stay.
 - **The open workspace is in the address of every screen,** as in `/workspaces/<id>/series`, so a link opens the same one for a colleague. `/` leads to the personal workspace.
 - **The screen for members shows everyone the same lists,** and only owners the buttons. Whether a person is one is said by `can_manage` in the answer of the API, so that the table above stays the only place with the rule. An owner who gives up their own role or leaves is asked first, because only another owner can undo it.
+
+### Series
+
+- **Owners and Editors of the workspace create and change series.** Whoever creates one is its owner. Who may see and change which series comes with [#43](https://github.com/pdasya/sample-hub/issues/43). `can_edit` in the answer of the API tells the web app whether to show the buttons.
+- **A series has any number of equal parameters,** and the API has no field for a main one.
+- **One version for the whole series.** Two people who change it at the same time, also two different parameters, do not overwrite each other: the second one gets 409 with `edit_conflict`.
+- **The unit of a parameter never changes,** because that would change what every value means. A parameter with a wrong unit is removed and added again.
+- **Removing a parameter also removes its values, but only if the request says so.** Otherwise the answer is 409 with `parameter_has_values`. The event keeps the values, and the history of each sample shows it.
+- **A formula is kept as typed, and refused if it cannot be read** (`shared/formula.py`). The answer has a code for the reason and the place in the text. It is read by our own code, because it can have variables, as in `Bi2-xSbxTe3`. These are x, y, z and Greek letters. Any other needs an underscore, as in `Sb_a`, so that a mistyped element is not taken for a variable.
+- **What a formula cannot say:** additions in percent, such as `Bi2Te3 + 1 wt% Cu`, a sum of compounds, such as `(1-x)PbTe-xSrTe`, and charges. Such a series has no formula, and its name can say it. Nobody checks that a variable is also a parameter: an unknown deviation such as δ is none, and a parameter can have a longer name.
 
 ### Invitations
 

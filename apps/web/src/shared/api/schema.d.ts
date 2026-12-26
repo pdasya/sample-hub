@@ -515,10 +515,115 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workspaces/{workspace_id}/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Series
+         * @description All series of the workspace, the newest first.
+         */
+        get: operations["list_series"];
+        put?: never;
+        /**
+         * Create Series
+         * @description The person who creates a series is its owner. Names of series can repeat.
+         */
+        post: operations["create_series"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspace_id}/series/{series_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Series */
+        get: operations["get_series"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change Series
+         * @description Replaces the name and the formula. 409 with `edit_conflict` if the series or one of its
+         *     parameters was changed after it was loaded.
+         */
+        patch: operations["change_series"];
+        trace?: never;
+    };
+    "/api/workspaces/{workspace_id}/series/{series_id}/parameters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Series Parameter
+         * @description The samples that exist have no value for it yet. 409 with `name_taken` or `edit_conflict`.
+         */
+        post: operations["add_series_parameter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspace_id}/series/{series_id}/parameters/{parameter_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Series Parameter
+         * @description `version` is the one of the series. If samples have values for the parameter, nothing is
+         *     removed and the answer is 409 with `parameter_has_values`, unless `with_values` is true. The
+         *     event log keeps removed values. 409 with `edit_conflict` as above.
+         */
+        delete: operations["remove_series_parameter"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename Series Parameter
+         * @description Only the name can change: another unit would change what every value means. A parameter with
+         *     a wrong unit is removed and added again. 409 with `name_taken` or `edit_conflict`.
+         */
+        patch: operations["rename_series_parameter"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AddedParameter
+         * @description `version` is the one of the series.
+         */
+        AddedParameter: {
+            /** Name */
+            name: string;
+            /** Unit */
+            unit: string | null;
+            /** Version */
+            version: number;
+        };
         /**
          * Answer
          * @enum {string}
@@ -565,6 +670,9 @@ export interface components {
         /**
          * ErrorDetail
          * @description One problem in a request. `location` is the path to it, such as `["body", "label"]`.
+         *
+         *     `position` says where in a text the problem starts, for a problem that has such a place. It
+         *     counts the characters from 0, without the spaces around the text.
          */
         ErrorDetail: {
             /** Location */
@@ -573,6 +681,8 @@ export interface components {
             code: string;
             /** Message */
             message: string;
+            /** Position */
+            position: number | null;
         };
         /**
          * ErrorResponse
@@ -589,6 +699,9 @@ export interface components {
          *     - `forbidden`: the record is visible, but this person may not change it.
          *     - `not_found`: the record does not exist, or this person may not see it.
          *     - `edit_conflict`: someone else changed the record after it was loaded.
+         *     - `name_taken`: another parameter of the series has this name.
+         *     - `parameter_has_values`: samples have values for the parameter. They are only removed with it
+         *       if the request says so.
          *     - `last_owner`: the workspace would be left without an owner. Someone else has to become one
          *       first.
          *     - `already_member`: the invited address belongs to a member of the workspace.
@@ -607,7 +720,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "not_signed_in" | "wrong_credentials" | "too_many_attempts" | "too_many_codes" | "wrong_code" | "code_expired" | "forbidden" | "not_found" | "edit_conflict" | "last_owner" | "already_member" | "wrong_account" | "invitation_ended" | "too_many_invitations" | "external_sign_in_ended" | "provider_failed" | "validation_error" | "http_error" | "internal_error";
+            code: "not_signed_in" | "wrong_credentials" | "too_many_attempts" | "too_many_codes" | "wrong_code" | "code_expired" | "forbidden" | "not_found" | "edit_conflict" | "name_taken" | "parameter_has_values" | "last_owner" | "already_member" | "wrong_account" | "invitation_ended" | "too_many_invitations" | "external_sign_in_ended" | "provider_failed" | "validation_error" | "http_error" | "internal_error";
             /** Message */
             message: string;
             /** Details */
@@ -724,6 +837,16 @@ export interface components {
             role: components["schemas"]["Role"];
         };
         /**
+         * NewParameter
+         * @description `unit` is null for a number without one, and cannot be changed later.
+         */
+        NewParameter: {
+            /** Name */
+            name: string;
+            /** Unit */
+            unit: string | null;
+        };
+        /**
          * NewPassword
          * @description The rules for the password are the ones of `SignUpRequest`.
          */
@@ -735,6 +858,21 @@ export interface components {
              * Format: password
              */
             password: string;
+        };
+        /**
+         * NewSeries
+         * @description Two parameters with the same name are refused with the code `repeated_name`.
+         */
+        NewSeries: {
+            /** Name */
+            name: string;
+            /** Formula */
+            formula: string | null;
+            /**
+             * Parameters
+             * @description Any number, also none. All are equal.
+             */
+            parameters: components["schemas"]["NewParameter"][];
         };
         /**
          * OpenInvitation
@@ -767,6 +905,16 @@ export interface components {
             has_expired: boolean;
             /** Email Sent At */
             email_sent_at: string | null;
+        };
+        /**
+         * ParameterRenaming
+         * @description `version` is the one of the series.
+         */
+        ParameterRenaming: {
+            /** Name */
+            name: string;
+            /** Version */
+            version: number;
         };
         /** PasswordResetRequest */
         PasswordResetRequest: {
@@ -826,6 +974,70 @@ export interface components {
             role: components["schemas"]["Role"];
             /** Version */
             version: number;
+        };
+        /**
+         * SeriesChange
+         * @description `version` is the one of the series that the change was made for.
+         */
+        SeriesChange: {
+            /** Name */
+            name: string;
+            /** Formula */
+            formula: string | null;
+            /** Version */
+            version: number;
+        };
+        /** SeriesOwner */
+        SeriesOwner: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * SeriesParameterSummary
+         * @description `unit` is null for a number without one. `value_count` says how many samples have a value.
+         */
+        SeriesParameterSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Unit */
+            unit: string | null;
+            /** Value Count */
+            value_count: number;
+        };
+        /**
+         * SeriesSummary
+         * @description `parameters` are in the order in which they were added, and none is the main one.
+         *
+         *     `can_edit` says whether this person may change the series, so that the web app shows the
+         *     buttons for it. `version` goes up with every change, also of a parameter.
+         */
+        SeriesSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Formula */
+            formula: string | null;
+            owner: components["schemas"]["SeriesOwner"];
+            /** Parameters */
+            parameters: components["schemas"]["SeriesParameterSummary"][];
+            /** Version */
+            version: number;
+            /** Can Edit */
+            can_edit: boolean;
         };
         /**
          * SignInProviders
@@ -1799,6 +2011,249 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvitationAnswered"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_series: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeriesSummary"][];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_series: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewSeries"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeriesSummary"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_series: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                series_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeriesSummary"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    change_series: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                series_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeriesChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeriesSummary"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    add_series_parameter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                series_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddedParameter"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeriesSummary"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    remove_series_parameter: {
+        parameters: {
+            query: {
+                version: number;
+                with_values?: boolean;
+            };
+            header?: never;
+            path: {
+                series_id: string;
+                parameter_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeriesSummary"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    rename_series_parameter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                series_id: string;
+                parameter_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParameterRenaming"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeriesSummary"];
                 };
             };
             /** @description Any error */

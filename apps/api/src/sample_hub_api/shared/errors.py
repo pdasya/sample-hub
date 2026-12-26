@@ -21,6 +21,8 @@ ErrorCode = Literal[
     "forbidden",
     "not_found",
     "edit_conflict",
+    "name_taken",
+    "parameter_has_values",
     "last_owner",
     "already_member",
     "wrong_account",
@@ -35,11 +37,16 @@ ErrorCode = Literal[
 
 
 class ErrorDetail(ResponseModel):
-    """One problem in a request. `location` is the path to it, such as `["body", "label"]`."""
+    """One problem in a request. `location` is the path to it, such as `["body", "label"]`.
+
+    `position` says where in a text the problem starts, for a problem that has such a place. It
+    counts the characters from 0, without the spaces around the text.
+    """
 
     location: list[str | int]
     code: str
     message: str
+    position: int | None = None
 
 
 class ErrorResponse(ResponseModel):
@@ -56,6 +63,9 @@ class ErrorResponse(ResponseModel):
     - `forbidden`: the record is visible, but this person may not change it.
     - `not_found`: the record does not exist, or this person may not see it.
     - `edit_conflict`: someone else changed the record after it was loaded.
+    - `name_taken`: another parameter of the series has this name.
+    - `parameter_has_values`: samples have values for the parameter. They are only removed with it
+      if the request says so.
     - `last_owner`: the workspace would be left without an owner. Someone else has to become one
       first.
     - `already_member`: the invited address belongs to a member of the workspace.
@@ -140,7 +150,12 @@ def _handle_validation_error(_: Request, error: Exception) -> JSONResponse:
     # Pydantic's `input` and `ctx` repeat submitted values, a password for example. `msg` and `loc`
     # can still quote a part, such as an unknown field name, but only to the person who sent it.
     details = [
-        ErrorDetail(location=list(item["loc"]), code=item["type"], message=item["msg"])
+        ErrorDetail(
+            location=list(item["loc"]),
+            code=item["type"],
+            message=item["msg"],
+            position=item.get("ctx", {}).get("position"),
+        )
         for item in error.errors()
     ]
     return _error_response(

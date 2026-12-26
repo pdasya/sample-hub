@@ -13,6 +13,8 @@ export enum ApiErrorCode {
   Forbidden = "forbidden",
   NotFound = "not_found",
   EditConflict = "edit_conflict",
+  NameTaken = "name_taken",
+  ParameterHasValues = "parameter_has_values",
   LastOwner = "last_owner",
   AlreadyMember = "already_member",
   WrongAccount = "wrong_account",

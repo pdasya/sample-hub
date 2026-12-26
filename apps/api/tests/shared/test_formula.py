@@ -1,0 +1,67 @@
+import pytest
+
+from sample_hub_api.shared.formula import FormulaError, FormulaProblem, check_formula
+
+
+@pytest.mark.parametrize(
+    "formula",
+    [
+        "Bi2Te3",
+        "Bi2-xSbxTe3",
+        "Ga_xCoSb₃₋ₓTe_x",
+        "Ga_xCoSb3−xTe_x",
+        "Bi_{2-x}Sb_xTe_3",
+        "Bi(2-x)Sb(x)Te3",
+        "(Bi1-xSbx)2(Te1-ySey)3",
+        "Bi2(1-x)Sb2xTe3",
+        "Mg3.2Bi1.5Sb0.5",
+        "[Co4]Sb12",
+        "Bi2Te3-δ",
+        "Pb1-x-yNaxSryTe",
+        "Bi2-x/2Te3",
+        "Bi_{2-a}Sb_aTe3",
+        "K_{2(1-a)}Se",
+        "Dy2O3",
+        "Coy",
+    ],
+)
+def test_reads(formula: str) -> None:
+    check_formula(formula)
+
+
+@pytest.mark.parametrize(
+    ("formula", "problem", "position"),
+    [
+        ("BiXx", FormulaProblem.UNKNOWN_ELEMENT, 2),
+        # Not boron with a variable t.
+        ("Bt2", FormulaProblem.UNKNOWN_ELEMENT, 0),
+        ("Bi2Тe3", FormulaProblem.CYRILLIC_LETTER, 3),
+        ("Bi2-хSbxTe3", FormulaProblem.CYRILLIC_LETTER, 4),
+        ("(Bi2Te3", FormulaProblem.BRACKET, 0),
+        ("Bi2)Te3", FormulaProblem.BRACKET, 3),
+        ("(Bi2]Te3", FormulaProblem.BRACKET, 4),
+        ("Bi()2", FormulaProblem.BRACKET, 3),
+        ("Bi2-", FormulaProblem.AMOUNT, 3),
+        ("Bi2-Te3", FormulaProblem.AMOUNT, 3),
+        ("Bi_Te3", FormulaProblem.AMOUNT, 2),
+        ("Bi1.Te3", FormulaProblem.AMOUNT, 3),
+        ("Bi0,5Sb1,5Te3", FormulaProblem.DECIMAL_COMMA, 3),
+        ("(Bi,Sb)2Te3", FormulaProblem.CHARACTER, 3),
+        ("Bi2 Te3", FormulaProblem.CHARACTER, 3),
+        ("bi2te3", FormulaProblem.CHARACTER, 0),
+        ("2Bi", FormulaProblem.CHARACTER, 0),
+    ],
+)
+def test_says_why_and_where_it_cannot_be_read(
+    formula: str, problem: FormulaProblem, position: int
+) -> None:
+    with pytest.raises(FormulaError) as error:
+        check_formula(formula)
+
+    assert (error.value.problem, error.value.position) == (problem, position)
+
+
+@pytest.mark.parametrize("formula", ["(" * 200, "Bi(" + "1" * 196, "Bi" + "2(1-x)+" * 28])
+def test_a_long_wrong_formula_is_refused_at_once(formula: str) -> None:
+    with pytest.raises(FormulaError):
+        check_formula(formula)
