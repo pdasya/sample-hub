@@ -9,6 +9,7 @@ import {
 
 import { APP_STRINGS } from "../config/strings";
 import { HomeLink } from "./home-link";
+import { LeaveGuard } from "./leave-guard";
 import { MobileHeader } from "./mobile-header";
 import { NavigationLinks } from "./navigation-links";
 import { SignedInPerson } from "./signed-in-person";
@@ -70,6 +71,7 @@ export const AppLayout = () => {
       >
         <Outlet />
       </main>
+      <LeaveGuard />
       <ScrollRestoration />
     </div>
   );

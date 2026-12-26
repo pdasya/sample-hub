@@ -39,6 +39,19 @@ export const APP_STRINGS = localized({
     planned: "Planned",
     signOut: "Sign out",
     signingOut: "Signing out…",
+    unsaved: {
+      leave: {
+        title: "Leave without saving?",
+        explanation: "What you typed is not saved and will be lost.",
+        confirm: "Leave",
+      },
+      signOut: {
+        title: "Sign out without saving?",
+        explanation: "What you typed is not saved and will be lost.",
+        confirm: "Sign out",
+      },
+      stay: "Stay here",
+    },
     signedOut: {
       title: "You are signed out",
       explanation:

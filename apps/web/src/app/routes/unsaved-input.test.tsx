@@ -6,6 +6,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { RouterProvider } from "react-router/dom";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -33,7 +34,7 @@ vi.hoisted(() => {
   });
 });
 
-const { newSpace, signedOut } = APP_STRINGS;
+const { newSpace, signedOut, unsaved } = APP_STRINGS;
 const PERSON: Schema<"CurrentAccount"> = {
   id: "00000000-0000-0000-0000-000000000001",
   name: "Invented Person",
@@ -50,6 +51,7 @@ const PERSONAL: Schema<"WorkspaceSummary"> = {
   name: null,
   version: 1,
   role: "owner",
+  can_edit: true,
   can_manage: false,
 };
 const GROUP: Schema<"WorkspaceSummary"> = {
@@ -57,6 +59,7 @@ const GROUP: Schema<"WorkspaceSummary"> = {
   id: "00000000-0000-0000-0000-0000000000a2",
   is_personal: false,
   name: "Invented Group",
+  can_edit: true,
   can_manage: true,
 };
 const TYPED_NAME = "Invented Lab";
@@ -297,12 +300,19 @@ test("a refused new space keeps its message and the name", async () => {
   expect(field.value).toBe(TYPED_NAME);
 });
 
-test("signing out here gives up the input", async () => {
+test("signing out here asks, and then gives up the input", async () => {
   const { queryClient } = await open(workspacePaths(PERSONAL.id).series);
   await typeName();
 
   fireEvent.click(
     screen.getByRole("button", { name: APP_STRINGS.signOut, hidden: true }),
+  );
+  const question = await screen.findByRole("alertdialog", {
+    name: unsaved.signOut.title,
+  });
+  expect(server.account).toBe(PERSON);
+  fireEvent.click(
+    within(question).getByRole("button", { name: unsaved.signOut.confirm }),
   );
 
   expect(await findSignInScreen()).toBeTruthy();

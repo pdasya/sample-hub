@@ -117,6 +117,7 @@ def _summary(access: WorkspaceAccess) -> WorkspaceSummary:
         name=access.workspace.name,
         version=access.workspace.version,
         role=access.role,
+        can_edit=may(access.role, Action.EDIT),
         can_manage=not access.workspace.is_personal and may(access.role, Action.MANAGE),
     )
 
