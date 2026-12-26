@@ -62,7 +62,7 @@ async def test_only_one_of_two_simultaneous_changes_is_saved(engine: AsyncEngine
         person, series = await make_person_with_series(session)
         await session.commit()
 
-    async def add(unit: str) -> str:
+    async def add(name: str) -> str:
         async with AsyncSession(engine, expire_on_commit=False) as session:
             try:
                 await service.add_parameter(
@@ -70,15 +70,14 @@ async def test_only_one_of_two_simultaneous_changes_is_saved(engine: AsyncEngine
                     person.id,
                     series.workspace_id,
                     series.id,
-                    name="T",
-                    unit=unit,
+                    service.NewParameter(name, "number", "1"),
                     version=1,
                 )
             except service.EditConflictError:
                 return "conflict"
         return "added"
 
-    results = await asyncio.gather(add("K"), add("°C"))
+    results = await asyncio.gather(add("x"), add("y"))
 
     assert sorted(results) == ["added", "conflict"]
 

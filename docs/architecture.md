@@ -122,6 +122,7 @@ Google is the only one, with OpenID Connect. ORCID is not offered, because it do
 - **Owners and Editors of the workspace create and change series.** Whoever creates one is its owner. Who may see and change which series comes with [#43](https://github.com/pdasya/sample-hub/issues/43). `can_edit` in the answer of the API tells the web app whether to show the buttons.
 - **A series has up to 50 equal parameters, also none,** and the API has no field for a main one.
 - **One version for the whole series.** Two people who change it at the same time, also two different parameters, do not overwrite each other: the second one gets 409 with `edit_conflict`.
+- **A parameter names its quantity and a unit of it,** see ["Quantities and units"](#quantities-and-units). A plain number, such as x, is the quantity `number` with the unit `1`. A unit that does not fit is refused with `unit_mismatch` next to the field.
 - **The unit of a parameter never changes,** because that would change what every value means. A parameter with a wrong unit is removed and added again.
 - **Removing a parameter also removes its values, but only as many as the person agreed to.** The request names their number. If it is another one by now, the answer is 409 with `parameter_has_values`, and nothing is removed. A value that was only changed meanwhile is not noticed. The event keeps the values, and the history of each sample shows it.
 - **A formula is kept as typed, and refused if it cannot be read** (`shared/formula.py`). The answer has a code for the reason and the place in the text. It is read by our own code, because it can have variables, as in `Bi2-xSbxTe3`. These are x, y, z and Greek letters. Any other needs an underscore before the amount, as in `Bi_{2-a}Sb_aTe3`, so that a mistyped element is not taken for a variable.
@@ -168,6 +169,15 @@ Google is the only one, with OpenID Connect. ORCID is not offered, because it do
 - **Each installation needs its own PostgreSQL server.** Roles belong to the whole server, so two installations on one server would share `sample_hub_api` and its password.
 - **Rights are granted per table**, in the migration that creates it. A forgotten grant shows up at once, because the tests use the rights of the API.
 - **An account with events cannot be deleted**, so that it stays known who did what.
+
+### Quantities and units
+
+- **Quantities and units are rows in the database,** see [`quantities` and `units`](database.md#quantities-and-units). `GET /api/quantities` lists them for forms.
+- **A value that a person typed is kept twice:** as typed, in the unit it was typed in, and converted to SI. The typed one is the original and is what a person sees again. The one in SI is for comparing, plotting and calculating, so nothing that calculates has to ask for the unit.
+- **For parameter values the database converts,** in a trigger. The service only writes the typed value, so no code can forget the conversion or change one value without the other. Everywhere else `to_si()` and `from_si()` in `shared/quantities.py` do it, with the same factors. A test compares both for every unit.
+- **A unit is accepted only together with its quantity.** `find_unit()` refuses µΩ·m for a Seebeck coefficient. It cannot notice a unit that fits but is the wrong one, such as V/K typed instead of µV/K.
+- **The API converts for display, not the web app.** No route returns a measured value yet. A decimal number in an answer has its unit in the name of the field, or next to it in `unit`, or in `<name>_unit` if there are several. A test checks this for the fields of every `ResponseModel`. It skips whole numbers, which are mostly counts and versions, so their unit is checked in review.
+- **Known limit.** A person cannot add a quantity or a unit; a migration does it.
 
 ### File store
 

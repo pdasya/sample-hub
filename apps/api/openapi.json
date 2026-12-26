@@ -1197,6 +1197,42 @@
         }
       }
     },
+    "/api/quantities": {
+      "get": {
+        "tags": [
+          "quantities"
+        ],
+        "summary": "List Quantities",
+        "description": "All quantities with their units. They are the same in every workspace.",
+        "operationId": "list_quantities",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/QuantitySummary"
+                  },
+                  "type": "array",
+                  "title": "Response List Quantities"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/workspaces/{workspace_id}/series": {
       "get": {
         "tags": [
@@ -1642,19 +1678,19 @@
             "minLength": 1,
             "title": "Name"
           },
+          "quantity": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Quantity",
+            "description": "A code from `/api/quantities`, `number` for a plain number. It cannot be changed later."
+          },
           "unit": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 40,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
             "title": "Unit",
-            "description": "Null for a number without a unit. It cannot be changed later."
+            "description": "The symbol of a unit of this quantity, `1` for a plain number. Any other is refused, and the detail of the error has the code `unit_mismatch`. It cannot be changed later."
           },
           "version": {
             "type": "integer",
@@ -1665,6 +1701,7 @@
         "type": "object",
         "required": [
           "name",
+          "quantity",
           "unit",
           "version"
         ],
@@ -2103,25 +2140,26 @@
             "minLength": 1,
             "title": "Name"
           },
+          "quantity": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Quantity",
+            "description": "A code from `/api/quantities`, `number` for a plain number. It cannot be changed later."
+          },
           "unit": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 40,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
             "title": "Unit",
-            "description": "Null for a number without a unit. It cannot be changed later."
+            "description": "The symbol of a unit of this quantity, `1` for a plain number. Any other is refused, and the detail of the error has the code `unit_mismatch`. It cannot be changed later."
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "name",
+          "quantity",
           "unit"
         ],
         "title": "NewParameter"
@@ -2313,6 +2351,38 @@
         "title": "Provider",
         "description": "A service that people can sign in with instead of a password."
       },
+      "QuantitySummary": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "units": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Units"
+          },
+          "default_unit": {
+            "type": "string",
+            "title": "Default Unit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "units",
+          "default_unit"
+        ],
+        "title": "QuantitySummary",
+        "description": "`code` names the quantity in requests, `name` is its English name for people.\n\n`units` are the symbols that the API accepts for it, and `default_unit` is the one to show\nunless a person chose another. A plain number, such as a composition x, has the code `number`\nand the unit `1`, which is not shown."
+      },
       "Readiness": {
         "properties": {
           "status": {
@@ -2456,15 +2526,12 @@
             "type": "string",
             "title": "Name"
           },
+          "quantity": {
+            "type": "string",
+            "title": "Quantity"
+          },
           "unit": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
             "title": "Unit"
           },
           "value_count": {
@@ -2476,11 +2543,12 @@
         "required": [
           "id",
           "name",
+          "quantity",
           "unit",
           "value_count"
         ],
         "title": "SeriesParameterSummary",
-        "description": "`unit` is null for a number without one. `value_count` says how many samples have a value."
+        "description": "`quantity` is a code and `unit` a symbol from `/api/quantities`. `value_count` says how many\nsamples have a value."
       },
       "SeriesSummary": {
         "properties": {

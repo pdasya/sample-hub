@@ -7,7 +7,8 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstra
 from pydantic_core import PydanticCustomError
 
 from sample_hub_api.domains.series.service import MAX_PARAMETERS
-from sample_hub_api.shared.db.samples import FORMULA_MAX_LENGTH, UNIT_MAX_LENGTH
+from sample_hub_api.shared.db.quantities import UNIT_SYMBOL_MAX_LENGTH
+from sample_hub_api.shared.db.samples import FORMULA_MAX_LENGTH
 from sample_hub_api.shared.formula import FormulaError, FormulaProblem, check_formula
 from sample_hub_api.shared.schemas import NameText, ResponseModel, check_one_line
 
@@ -28,10 +29,9 @@ FormulaText = Annotated[
     AfterValidator(_check_formula),
 ]
 
-# Any text for now. #37 brings the units that exist.
 UnitText = Annotated[
     str,
-    StringConstraints(strip_whitespace=True, min_length=1, max_length=UNIT_MAX_LENGTH),
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=UNIT_SYMBOL_MAX_LENGTH),
     AfterValidator(check_one_line),
 ]
 
@@ -42,11 +42,14 @@ class SeriesOwner(ResponseModel):
 
 
 class SeriesParameterSummary(ResponseModel):
-    """`unit` is null for a number without one. `value_count` says how many samples have a value."""
+    """`quantity` is a code and `unit` a symbol from `/api/quantities`. `value_count` says how many
+    samples have a value.
+    """
 
     id: UUID
     name: str
-    unit: str | None
+    quantity: str
+    unit: str
     value_count: int
 
 
@@ -70,9 +73,20 @@ class NewParameter(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: NameText
+    quantity: Annotated[
+        NameText,
+        Field(
+            description="A code from `/api/quantities`, `number` for a plain number. It cannot be "
+            "changed later."
+        ),
+    ]
     unit: Annotated[
-        UnitText | None,
-        Field(description="Null for a number without a unit. It cannot be changed later."),
+        UnitText,
+        Field(
+            description="The symbol of a unit of this quantity, `1` for a plain number. Any other "
+            "is refused, and the detail of the error has the code `unit_mismatch`. It cannot be "
+            "changed later."
+        ),
     ]
 
 

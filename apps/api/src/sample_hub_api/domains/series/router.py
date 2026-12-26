@@ -6,10 +6,12 @@ from http import HTTPStatus
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException
+from fastapi.exceptions import RequestValidationError
 
 from sample_hub_api.domains.series import service
 from sample_hub_api.domains.series.schemas import (
     AddedParameter,
+    NewParameter,
     NewSeries,
     ParameterRenaming,
     SeriesChange,
@@ -23,6 +25,7 @@ from sample_hub_api.shared.errors import ApiError
 from sample_hub_api.shared.http.session import DatabaseSession
 from sample_hub_api.shared.http.sign_in import SignedInAccount
 from sample_hub_api.shared.http.workspace import EditableWorkspace, OpenWorkspace
+from sample_hub_api.shared.quantities import UnitMismatchError
 
 router = APIRouter(prefix="/workspaces/{workspace_id}/series", tags=["series"])
 
@@ -41,15 +44,16 @@ async def create_series(
     body: NewSeries, access: EditableWorkspace, actor: SignedInAccount, session: DatabaseSession
 ) -> SeriesSummary:
     """The person who creates a series is its owner. Names of series can repeat."""
-    series_id = await service.create_series(
-        session,
-        actor.id,
-        access.workspace.id,
-        name=body.name,
-        formula=body.formula,
-        parameters=[(parameter.name, parameter.unit) for parameter in body.parameters],
-    )
-    return await _load(session, access, series_id)
+    with _refusals():
+        series_id = await service.create_series(
+            session,
+            actor.id,
+            access.workspace.id,
+            name=body.name,
+            formula=body.formula,
+            parameters=[_new_parameter(parameter) for parameter in body.parameters],
+        )
+        return await _load(session, access, series_id)
 
 
 @router.get("/{series_id}")
@@ -101,8 +105,7 @@ async def add_series_parameter(
             actor.id,
             access.workspace.id,
             series_id,
-            name=body.name,
-            unit=body.unit,
+            _new_parameter(body),
             version=body.version,
         )
         return await _load(session, access, series_id)
@@ -176,12 +179,34 @@ def _summary(details: service.SeriesDetails, access: WorkspaceAccess) -> SeriesS
         owner=SeriesOwner(account_id=series.owner_id, name=details.owner_name),
         parameters=[
             SeriesParameterSummary(
-                id=parameter.id, name=parameter.name, unit=parameter.unit, value_count=value_count
+                id=item.parameter.id,
+                name=item.parameter.name,
+                quantity=item.quantity,
+                unit=item.unit,
+                value_count=item.value_count,
             )
-            for parameter, value_count in details.parameters
+            for item in details.parameters
         ],
         version=series.version,
         can_edit=may(access.role, Action.EDIT),
+    )
+
+
+def _new_parameter(body: NewParameter) -> service.NewParameter:
+    return service.NewParameter(name=body.name, quantity=body.quantity, unit=body.unit)
+
+
+def _unit_mismatch(*parents: tuple[str | int, ...]) -> RequestValidationError:
+    """Points at the unit of each wrong parameter, like any other wrong field of the request."""
+    return RequestValidationError(
+        [
+            {
+                "type": "unit_mismatch",
+                "loc": ("body", *parent, "unit"),
+                "msg": "There is no such quantity, or it is not measured in this unit",
+            }
+            for parent in parents
+        ]
     )
 
 
@@ -201,6 +226,10 @@ def _refusals() -> Iterator[None]:
         raise ApiError(
             HTTPStatus.CONFLICT, "name_taken", "Another parameter has this name"
         ) from error
+    except service.ParameterUnitsError as error:
+        raise _unit_mismatch(*(("parameters", index) for index in error.indexes)) from error
+    except UnitMismatchError as error:
+        raise _unit_mismatch(()) from error
     except service.TooManyParametersError as error:
         raise ApiError(
             HTTPStatus.CONFLICT, "too_many_parameters", "The series has too many parameters"

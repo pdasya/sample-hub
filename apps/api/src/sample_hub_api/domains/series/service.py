@@ -5,10 +5,11 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import ColumnElement, and_, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sample_hub_api.shared.db.accounts import Account
+from sample_hub_api.shared.db.quantities import Quantity, Unit
 from sample_hub_api.shared.db.samples import (
     Sample,
     SampleParameterValue,
@@ -16,6 +17,7 @@ from sample_hub_api.shared.db.samples import (
     SeriesParameter,
 )
 from sample_hub_api.shared.events import Change, record_event
+from sample_hub_api.shared.quantities import UnitMismatchError, find_unit
 
 # Far above real use. Every list of series holds all of them.
 MAX_PARAMETERS = 50
@@ -37,6 +39,14 @@ class NameTakenError(Exception):
     """The series has another parameter with this name."""
 
 
+class ParameterUnitsError(Exception):
+    """`indexes` says which of the new parameters have a unit that does not fit the quantity."""
+
+    def __init__(self, indexes: Sequence[int]) -> None:
+        super().__init__(indexes)
+        self.indexes = indexes
+
+
 class TooManyParametersError(Exception):
     pass
 
@@ -46,11 +56,37 @@ class ParameterHasValuesError(Exception):
 
 
 @dataclass(frozen=True, slots=True)
+class NewParameter:
+    name: str
+    quantity: str
+    unit: str
+
+
+@dataclass(frozen=True, slots=True)
+class ParameterDetails:
+    """A parameter with the code of its quantity and the symbol of its unit."""
+
+    parameter: SeriesParameter
+    quantity: str
+    unit: str
+    # The number of samples that have a value.
+    value_count: int
+
+    def state(self) -> dict[str, object]:
+        # A removed parameter has no row any more, so the event itself says whose it was.
+        return {
+            "series_id": self.parameter.series_id,
+            "name": self.parameter.name,
+            "quantity": self.quantity,
+            "unit": self.unit,
+        }
+
+
+@dataclass(frozen=True, slots=True)
 class SeriesDetails:
     series: Series
     owner_name: str
-    # With the number of samples that have a value.
-    parameters: Sequence[tuple[SeriesParameter, int]]
+    parameters: Sequence[ParameterDetails]
 
 
 async def list_series(
@@ -67,18 +103,11 @@ async def list_series(
         query = query.where(Series.id == series_id)
     rows = (await session.execute(query)).all()
 
-    value_count = (
-        select(func.count())
-        .where(SampleParameterValue.parameter_id == SeriesParameter.id)
-        .scalar_subquery()
-    )
     parameters = defaultdict(list)
-    for parameter, count in await session.execute(
-        select(SeriesParameter, value_count)
-        .where(SeriesParameter.series_id.in_([series.id for series, _ in rows]))
-        .order_by(SeriesParameter.id)
+    for details in await _load_parameters(
+        session, SeriesParameter.series_id.in_([series.id for series, _ in rows])
     ):
-        parameters[parameter.series_id].append((parameter, count))
+        parameters[details.parameter.series_id].append(details)
     return [SeriesDetails(series, owner_name, parameters[series.id]) for series, owner_name in rows]
 
 
@@ -96,9 +125,9 @@ async def create_series(
     *,
     name: str,
     formula: str | None,
-    parameters: Sequence[tuple[str, str | None]],
+    parameters: Sequence[NewParameter],
 ) -> UUID:
-    """The person who creates a series is its owner. `parameters` are names with units."""
+    """The person who creates a series is its owner."""
     series = Series(workspace_id=workspace_id, name=name, formula=formula, owner_id=actor_id)
     session.add(series)
     await session.flush()
@@ -115,16 +144,14 @@ async def create_series(
             },
         )
     ]
-    for parameter_name, unit in parameters:
-        parameter = SeriesParameter(series_id=series.id, name=parameter_name, unit=unit)
-        session.add(parameter)
-        # One by one: the order of the ids is the order of the parameters.
-        await session.flush()
-        changes.append(
-            Change(
-                kind="series_parameter", id=parameter.id, old=None, new=_parameter_state(parameter)
-            )
-        )
+    mismatches = []
+    for index, parameter in enumerate(parameters):
+        try:
+            changes.append(await _insert_parameter(session, series.id, parameter))
+        except UnitMismatchError:
+            mismatches.append(index)
+    if mismatches:
+        raise ParameterUnitsError(mismatches)  # without a commit nothing is saved
     record_event(session, actor_id=actor_id, action="series.created", changes=changes)
     await session.commit()
     return series.id
@@ -163,23 +190,17 @@ async def add_parameter(
     actor_id: UUID,
     workspace_id: UUID,
     series_id: UUID,
+    new: NewParameter,
     *,
-    name: str,
-    unit: str | None,
     version: int,
 ) -> None:
     series = await _lock_series(session, workspace_id, series_id, version)
-    await _check_name_is_free(session, series_id, name)
+    await _check_name_is_free(session, series_id, new.name)
     count = await session.scalar(select(func.count()).where(SeriesParameter.series_id == series_id))
     if (count or 0) >= MAX_PARAMETERS:
         raise TooManyParametersError
-    parameter = SeriesParameter(series_id=series_id, name=name, unit=unit)
-    session.add(parameter)
+    change = await _insert_parameter(session, series_id, new)
     _raise_version(series)
-    await session.flush()
-    change = Change(
-        kind="series_parameter", id=parameter.id, old=None, new=_parameter_state(parameter)
-    )
     record_event(session, actor_id=actor_id, action="series_parameter.added", changes=[change])
     await session.commit()
 
@@ -195,16 +216,14 @@ async def rename_parameter(
     version: int,
 ) -> None:
     series = await _lock_series(session, workspace_id, series_id, version)
-    parameter = await _find_parameter(session, series_id, parameter_id)
-    if parameter.name == name:
+    details = await _find_parameter(session, series_id, parameter_id)
+    if details.parameter.name == name:
         return
     await _check_name_is_free(session, series_id, name)
-    old = _parameter_state(parameter)
-    parameter.name = name
+    old = details.state()
+    details.parameter.name = name
     _raise_version(series)
-    change = Change(
-        kind="series_parameter", id=parameter.id, old=old, new=_parameter_state(parameter)
-    )
+    change = Change(kind="series_parameter", id=parameter_id, old=old, new=details.state())
     record_event(session, actor_id=actor_id, action="series_parameter.renamed", changes=[change])
     await session.commit()
 
@@ -225,7 +244,7 @@ async def remove_parameter(
     # The stronger lock also waits for everyone who is adding or changing a value, see
     # "Series and samples" in docs/database.md.
     series = await _lock_series(session, workspace_id, series_id, version, against_samples=True)
-    parameter = await _find_parameter(session, series_id, parameter_id)
+    details = await _find_parameter(session, series_id, parameter_id)
     # The rows that are really deleted, so that the event cannot miss a change made meanwhile.
     values = sorted(
         await session.execute(
@@ -240,7 +259,7 @@ async def remove_parameter(
         raise ParameterHasValuesError  # without a commit nothing is removed
     sample_ids = [value.sample_id for value in values]
     changes = [
-        Change(kind="series_parameter", id=parameter.id, old=_parameter_state(parameter), new=None),
+        Change(kind="series_parameter", id=parameter_id, old=details.state(), new=None),
         *(
             Change(
                 kind="sample_parameter_value",
@@ -259,7 +278,7 @@ async def remove_parameter(
         await session.execute(
             update(Sample).where(Sample.id.in_(sample_ids)).values(version=Sample.version + 1)
         )
-    await session.delete(parameter)
+    await session.delete(details.parameter)
     _raise_version(series)
     record_event(
         session,
@@ -295,17 +314,45 @@ async def _lock_series(
     return series
 
 
+async def _load_parameters(
+    session: AsyncSession, condition: ColumnElement[bool]
+) -> list[ParameterDetails]:
+    value_count = (
+        select(func.count())
+        .where(SampleParameterValue.parameter_id == SeriesParameter.id)
+        .scalar_subquery()
+    )
+    query = (
+        select(SeriesParameter, Quantity.code, Unit.symbol, value_count)
+        .join(Unit, Unit.id == SeriesParameter.unit_id)
+        .join(Quantity, Quantity.id == Unit.quantity_id)
+        .where(condition)
+        .order_by(SeriesParameter.id)
+    )
+    return [ParameterDetails(*row) for row in await session.execute(query)]
+
+
 async def _find_parameter(
     session: AsyncSession, series_id: UUID, parameter_id: UUID
-) -> SeriesParameter:
-    parameter = await session.scalar(
-        select(SeriesParameter).where(
-            SeriesParameter.id == parameter_id, SeriesParameter.series_id == series_id
-        )
+) -> ParameterDetails:
+    found = await _load_parameters(
+        session,
+        and_(SeriesParameter.id == parameter_id, SeriesParameter.series_id == series_id),
     )
-    if parameter is None:
+    if not found:
         raise ParameterNotFoundError
-    return parameter
+    return found[0]
+
+
+async def _insert_parameter(session: AsyncSession, series_id: UUID, new: NewParameter) -> Change:
+    unit = await find_unit(session, new.quantity, new.unit)
+    parameter = SeriesParameter(series_id=series_id, name=new.name, unit_id=unit.id)
+    session.add(parameter)
+    # At once: the order of the ids is the order of the parameters.
+    await session.flush()
+    # The symbol of the row, not the typed one, which can have a Greek letter instead of a sign.
+    details = ParameterDetails(parameter, new.quantity, unit.symbol, 0)
+    return Change(kind="series_parameter", id=parameter.id, old=None, new=details.state())
 
 
 async def _check_name_is_free(session: AsyncSession, series_id: UUID, name: str) -> None:
@@ -322,8 +369,3 @@ async def _check_name_is_free(session: AsyncSession, series_id: UUID, name: str)
 def _raise_version(series: Series) -> None:
     # Parameters have no version of their own. Any change of the row raises it.
     series.updated_at = func.now()
-
-
-def _parameter_state(parameter: SeriesParameter) -> dict[str, object]:
-    # A removed parameter has no row any more, so the event itself says whose it was.
-    return {"series_id": parameter.series_id, "name": parameter.name, "unit": parameter.unit}

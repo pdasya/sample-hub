@@ -29,11 +29,17 @@ from tests.factories import (
 )
 
 # Invented, like all values here.
-NEW_SERIES = {
+NEW_SERIES: dict[str, Any] = {
     "name": "Invented Series",
     "formula": "Bi2-xSbxTe3",
-    "parameters": [{"name": "x", "unit": None}, {"name": "T_ann", "unit": "°C"}],
+    "parameters": [
+        {"name": "x", "quantity": "number", "unit": "1"},
+        {"name": "T_ann", "quantity": "temperature", "unit": "°C"},
+    ],
 }
+
+NUMBER = {"quantity": "number", "unit": "1"}
+KELVIN = {"quantity": "temperature", "unit": "K"}
 
 
 async def sign_in(client: AsyncClient, account: Account) -> None:
@@ -72,8 +78,8 @@ async def test_an_editor_creates_a_series(client: AsyncClient, session: AsyncSes
         "formula": "Bi2-xSbxTe3",
         "owner": {"account_id": str(editor.id), "name": editor.name},
         "parameters": [
-            {"id": first["id"], "name": "x", "unit": None, "value_count": 0},
-            {"id": second["id"], "name": "T_ann", "unit": "°C", "value_count": 0},
+            {"id": first["id"], **NEW_SERIES["parameters"][0], "value_count": 0},
+            {"id": second["id"], **NEW_SERIES["parameters"][1], "value_count": 0},
         ],
         "version": 1,
         "can_edit": True,
@@ -103,6 +109,7 @@ async def test_an_editor_creates_a_series(client: AsyncClient, session: AsyncSes
                 "new": {
                     "series_id": series["id"],
                     "name": parameter["name"],
+                    "quantity": parameter["quantity"],
                     "unit": parameter["unit"],
                 },
             }
@@ -136,7 +143,7 @@ async def test_parameters_keep_the_order_in_which_they_were_given(
 
     created = await client.post(
         f"/api/workspaces/{workspace.id}/series",
-        json={**NEW_SERIES, "parameters": [{"name": name, "unit": "h"} for name in names]},
+        json={**NEW_SERIES, "parameters": [{"name": name, **NUMBER} for name in names]},
     )
 
     assert [parameter["name"] for parameter in created.json()["parameters"]] == names
@@ -174,9 +181,9 @@ async def test_a_parameter_is_added_and_renamed(client: AsyncClient, session: As
     await sign_in(client, editor)
     path = f"/api/workspaces/{workspace.id}/series/{series.id}/parameters"
 
-    taken = await client.post(path, json={"name": "x", "unit": None, "version": 1})
-    added = await client.post(path, json={"name": "T", "unit": "K", "version": 1})
-    outdated = await client.post(path, json={"name": "t", "unit": "h", "version": 1})
+    taken = await client.post(path, json={"name": "x", **NUMBER, "version": 1})
+    added = await client.post(path, json={"name": "T", **KELVIN, "version": 1})
+    outdated = await client.post(path, json={"name": "t", **KELVIN, "version": 1})
     parameter = added.json()["parameters"][1]
     path = f"{path}/{parameter['id']}"
     taken_later = await client.patch(path, json={"name": "x", "version": 2})
@@ -186,7 +193,7 @@ async def test_a_parameter_is_added_and_renamed(client: AsyncClient, session: As
     assert code(taken) == code(taken_later) == (409, "name_taken")
     assert code(outdated) == (409, "edit_conflict")
     assert (added.status_code, added.json()["version"]) == (201, 2)
-    assert (parameter["name"], parameter["unit"]) == ("T", "K")
+    assert parameter == {"id": parameter["id"], "name": "T", **KELVIN, "value_count": 0}
     assert renamed.json()["version"] == 3
     assert renamed.json()["parameters"][1] == {**parameter, "name": "T_ann"}
     assert unchanged.json() == renamed.json()
@@ -195,7 +202,7 @@ async def test_a_parameter_is_added_and_renamed(client: AsyncClient, session: As
         "series_parameter.added",
         "series_parameter.renamed",
     ]
-    old = {"series_id": str(series.id), "name": "T", "unit": "K"}
+    old = {"series_id": str(series.id), "name": "T", **KELVIN}
     assert [event.changes for event in events] == [
         [{"kind": "series_parameter", "id": parameter["id"], "old": None, "new": old}],
         [
@@ -215,7 +222,7 @@ async def test_a_parameter_with_values_is_removed_only_on_purpose(
     editor, workspace = await make_workspace_of(session, Role.EDITOR)
     series = await make_series(session, workspace, editor)
     x = await make_parameter(session, series, name="x")
-    other = await make_parameter(session, series, name="T", unit="K")
+    other = await make_parameter(session, series, name="T")
     first = await make_sample(session, series, {x: Decimal("0.10"), other: Decimal(300)})
     second = await make_sample(session, series, {x: Decimal("0.2")})
     without = await make_sample(session, series)
@@ -259,7 +266,7 @@ async def test_a_parameter_with_values_is_removed_only_on_purpose(
         {
             "kind": "series_parameter",
             "id": str(x.id),
-            "old": {"series_id": str(series.id), "name": "x", "unit": None},
+            "old": {"series_id": str(series.id), "name": "x", **NUMBER},
             "new": None,
         },
         *(
@@ -297,7 +304,7 @@ async def test_the_number_of_parameters_is_limited(
     owner, workspace = await make_workspace_of(session, Role.OWNER)
     await sign_in(client, owner)
     path = f"/api/workspaces/{workspace.id}/series"
-    parameters = [{"name": f"p{number}", "unit": None} for number in range(51)]
+    parameters = [{"name": f"p{number}", **NUMBER} for number in range(51)]
 
     too_many = await client.post(path, json={**NEW_SERIES, "parameters": parameters})
     most = await client.post(path, json={**NEW_SERIES, "parameters": parameters[:50]})
@@ -323,7 +330,7 @@ async def send_all(
         await client.patch(
             f"{path}/{series_id}", json={"name": "New", "formula": None, "version": 1}
         ),
-        await client.post(parameters, json={"name": "New", "unit": None, "version": 1}),
+        await client.post(parameters, json={"name": "New", **NUMBER, "version": 1}),
         await client.patch(f"{parameters}/{parameter_id}", json={"name": "New", "version": 1}),
         await client.delete(f"{parameters}/{parameter_id}", params={"version": 1}),
     ]
@@ -395,14 +402,25 @@ async def test_a_series_is_found_only_in_its_own_workspace(
         ({"name": " "}, ["name"], "string_too_short", None),
         ({"owner_id": str(uuid4())}, ["owner_id"], "extra_forbidden", None),
         (
-            {"parameters": [{"name": "x", "unit": None}, {"name": " x", "unit": "K"}]},
+            {"parameters": [{"name": "x", **NUMBER}, {"name": " x", **KELVIN}]},
             ["parameters"],
             "repeated_name",
             None,
         ),
-        ({"parameters": [{"name": "x"}]}, ["parameters", 0, "unit"], "missing", None),
         (
-            {"parameters": [{"name": "x", "unit": "a\nb"}]},
+            {"parameters": [{"name": "x", "quantity": "number"}]},
+            ["parameters", 0, "unit"],
+            "missing",
+            None,
+        ),
+        (
+            {"parameters": [{"name": "x", **NUMBER}, {"name": "T", **KELVIN, "unit": "mV"}]},
+            ["parameters", 1, "unit"],
+            "unit_mismatch",
+            None,
+        ),
+        (
+            {"parameters": [{"name": "x", "quantity": "number", "unit": "a\nb"}]},
             ["parameters", 0, "unit"],
             "value_error",
             None,
@@ -445,6 +463,10 @@ async def test_a_change_is_checked_like_a_new_series(
         await client.patch(path, json={"name": "New", "version": 1}),
         await client.patch(path, json={"name": "New", "formula": None}),
         await client.post(f"{path}/parameters", json={"name": "T", "version": 1}),
+        await client.post(
+            f"{path}/parameters",
+            json={"name": "T", "quantity": "number", "unit": "K", "version": 1},
+        ),
         # The unit cannot change.
         await client.patch(
             f"{path}/parameters/{parameter.id}", json={"name": "T", "unit": "K", "version": 1}
