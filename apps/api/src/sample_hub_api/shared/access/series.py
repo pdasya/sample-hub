@@ -36,16 +36,22 @@ def series_roles() -> Subquery:
         others.c.workspace_id == Series.workspace_id, others.c.account_id == Series.owner_id
     )
     group_role = case(
-        # Otherwise nobody could open a closed series any more after its owner has left.
-        (and_(_role_may(people.c.role, Action.MANAGE), ~has_owner), Role.OWNER.value),
+        # First, so that nothing below opens a closed series. Whoever may remove its owner from the
+        # workspace must not get into it that way.
+        (Series.group_access == GroupAccess.NONE, None),
         (
-            and_(
-                _role_may(people.c.role, Action.EDIT),
-                Series.group_access == GroupAccess.EDIT,
+            or_(
+                and_(
+                    _role_may(people.c.role, Action.EDIT),
+                    Series.group_access == GroupAccess.EDIT,
+                ),
+                # Not the role of an owner: what they give to themselves would stay after the owner
+                # of the series has come back and closed it.
+                and_(_role_may(people.c.role, Action.MANAGE), ~has_owner),
             ),
             Role.EDITOR.value,
         ),
-        (Series.group_access != GroupAccess.NONE, Role.VIEWER.value),
+        else_=Role.VIEWER.value,
     )
     # The highest role comes first in `Role`.
     role = case(*((or_(direct_role == role, group_role == role), role.value) for role in Role))

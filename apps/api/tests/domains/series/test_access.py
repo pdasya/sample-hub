@@ -140,38 +140,38 @@ async def test_the_higher_role_applies(
     assert (listed["role"], listed["direct_role"]) == (expected, direct_role)
 
 
-async def test_owners_of_the_workspace_manage_a_series_whose_owner_has_left(
-    client: AsyncClient, session: AsyncSession
+@pytest.mark.parametrize("group_access", GroupAccess)
+async def test_removing_the_owner_of_a_series_opens_nothing_that_was_closed(
+    client: AsyncClient, session: AsyncSession, group_access: GroupAccess
 ) -> None:
-    owner = await make_account_with_password(session)
-    editor = await make_account_with_password(session)
-    workspace = await make_shared_workspace(session, {owner: Role.OWNER, editor: Role.EDITOR})
-    gone = await make_account(session)
-    series = await make_series(session, workspace, gone, group_access=GroupAccess.NONE)
-
-    await sign_in(client, editor)
-    for_editor = await client.get(path_of(series))
-    await sign_in(client, owner)
-    for_owner = await client.get(path_of(series))
-    members = await client.get(f"{path_of(series)}/members")
-    given = await client.put(
-        f"{path_of(series)}/members/{editor.id}", json={"role": "editor", "previous_role": None}
+    """Owners of the workspace only edit in their place what they could see before."""
+    owner, series_owner, workspace, series = await make_group(
+        session, Role.OWNER, group_access=group_access
     )
-    await make_member(session, workspace, gone, Role.VIEWER)
-    after_return = await client.get(path_of(series))
-    await sign_in(client, editor)
-    with_the_role = await client.get(path_of(series))
+    helper = await make_account_with_password(session)
+    await make_member(session, workspace, helper, Role.VIEWER)
+    await make_series_member(session, series, helper, Role.EDITOR)
+    await sign_in(client, owner)
 
-    assert for_editor.status_code == 404
-    assert (for_owner.json()["can_edit"], for_owner.json()["can_manage"]) == (True, True)
-    assert [
-        (member["direct_role"], member["group_role"])
-        for member in members.json()
-        if member["account_id"] == str(owner.id)
-    ] == [(None, "owner")]
-    assert given.status_code == 204
-    assert after_return.status_code == 404
-    assert with_the_role.status_code == 200
+    before = await client.get(path_of(series))
+    removed = await client.delete(f"/api/workspaces/{workspace.id}/members/{series_owner.id}")
+    seen, changed = await client.get(path_of(series)), await rename(client, series)
+    _, *managing = await send_access(client, series, owner.id)
+    await sign_in(client, helper)
+    for_helper = await rename(client, series)
+    await make_member(session, workspace, series_owner, Role.VIEWER)
+    await sign_in(client, series_owner)
+    for_returned = await client.get(path_of(series))
+
+    is_closed = group_access == GroupAccess.NONE
+    assert removed.status_code == 204
+    assert before.status_code == seen.status_code == (404 if is_closed else 200)
+    assert changed.status_code == (404 if is_closed else 200)
+    assert {answer.status_code for answer in managing} == {404 if is_closed else 403}
+    assert for_helper.status_code == 200
+    assert for_returned.json()["can_manage"] is True
+    members = await session.scalars(select(SeriesMember.account_id))
+    assert members.all() == [helper.id]
 
 
 async def test_the_owner_opens_and_closes_a_series(

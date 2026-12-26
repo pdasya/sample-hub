@@ -1738,7 +1738,7 @@
           "series"
         ],
         "summary": "List Series Members",
-        "description": "Every member of the workspace by name, with their access to the series and where it comes\nfrom. Closing the series takes it from those without a `direct_role`, except a `group_role` of\n`owner`.",
+        "description": "Every member of the workspace by name, with their access to the series and where it comes\nfrom. Closing the series takes it from those without a `direct_role`.",
         "operationId": "list_series_members",
         "parameters": [
           {
@@ -2821,7 +2821,7 @@
           "group_role"
         ],
         "title": "SeriesMemberSummary",
-        "description": "A member of the workspace and their access to the series.\n\n`role` is the one that applies: the higher one of `direct_role` and `group_role`. Null means\nthat the series is closed to this person. `direct_role` was given in the series itself and stays\nwhen the series is closed. `group_role` comes from the workspace. It is `owner` for the owners\nof the workspace if the owner of the series has left it, and that stays too."
+        "description": "A member of the workspace and their access to the series.\n\n`role` is the one that applies: the higher one of `direct_role` and `group_role`. Null means\nthat the series is closed to this person. `direct_role` was given in the series itself and stays\nwhen the series is closed. `group_role` comes from the workspace and ends when it is\nclosed."
       },
       "SeriesOwner": {
         "properties": {

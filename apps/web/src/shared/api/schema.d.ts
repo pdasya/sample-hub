@@ -666,8 +666,7 @@ export interface paths {
         /**
          * List Series Members
          * @description Every member of the workspace by name, with their access to the series and where it comes
-         *     from. Closing the series takes it from those without a `direct_role`, except a `group_role` of
-         *     `owner`.
+         *     from. Closing the series takes it from those without a `direct_role`.
          */
         get: operations["list_series_members"];
         put?: never;
@@ -1145,8 +1144,8 @@ export interface components {
          *
          *     `role` is the one that applies: the higher one of `direct_role` and `group_role`. Null means
          *     that the series is closed to this person. `direct_role` was given in the series itself and stays
-         *     when the series is closed. `group_role` comes from the workspace. It is `owner` for the owners
-         *     of the workspace if the owner of the series has left it, and that stays too.
+         *     when the series is closed. `group_role` comes from the workspace and ends when it is
+         *     closed.
          */
         SeriesMemberSummary: {
             /**

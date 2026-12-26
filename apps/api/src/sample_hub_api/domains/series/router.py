@@ -198,8 +198,7 @@ async def list_series_members(
     access: OpenSeries, session: DatabaseSession
 ) -> list[SeriesMemberSummary]:
     """Every member of the workspace by name, with their access to the series and where it comes
-    from. Closing the series takes it from those without a `direct_role`, except a `group_role` of
-    `owner`.
+    from. Closing the series takes it from those without a `direct_role`.
     """
     return [
         SeriesMemberSummary(
