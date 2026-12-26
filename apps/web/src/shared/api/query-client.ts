@@ -18,8 +18,8 @@ const canRetry = (failures: number, error: unknown): boolean =>
 export const createQueryClient = (): QueryClient => {
   const queryClient = new QueryClient({
     queryCache: new QueryCache({
-      // Asks again who is signed in, which leads to the sign-in screen. A refused change does
-      // not do this, so that the person can still see what they typed.
+      // Asks again who is signed in, which leads to the sign-in screen or covers a screen with
+      // unsaved input. A refused change does not do this, so that its message can be read.
       onError: (error, { queryKey }) => {
         if (
           error instanceof ApiError &&

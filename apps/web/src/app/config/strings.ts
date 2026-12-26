@@ -39,6 +39,13 @@ export const APP_STRINGS = localized({
     planned: "Planned",
     signOut: "Sign out",
     signingOut: "Signing out…",
+    signedOut: {
+      title: "You are signed out",
+      explanation:
+        "What you typed is still here, but not saved. Sign in in a new tab with the same account, then come back to this one.",
+      signIn: "Sign in in a new tab",
+      discard: "Discard it and sign in here",
+    },
     signOutFailed: "You may still be signed in. Try again.",
   },
 });
