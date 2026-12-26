@@ -33,9 +33,11 @@ from sample_hub_api.shared.http.codes import refused_code
 from sample_hub_api.shared.http.mailer import RequestMailer
 from sample_hub_api.shared.http.session import DatabaseSession
 from sample_hub_api.shared.http.sign_in import (
+    Browser,
     CurrentAccount,
     SessionCookie,
-    SessionToken,
+    SetSignInCookies,
+    SignInCookies,
     TokenCookie,
     get_session_cookie,
     too_many_attempts,
@@ -86,10 +88,10 @@ FlowToken = Annotated[str, Depends(get_flow_token)]
 def _finish(
     response: Response,
     signed_in: service.SignedIn,
-    session_cookie: SessionCookie,
+    cookies: SignInCookies,
     flow_cookie: ExternalSignInCookie,
 ) -> SignedInStep:
-    session_cookie.set(response, signed_in.token)
+    cookies.set(response, signed_in.tokens)
     flow_cookie.clear(response)
     return SignedInStep(account=CurrentAccount.model_validate(signed_in.account))
 
@@ -129,8 +131,8 @@ async def answer_external_sign_in(
     mailer: RequestMailer,
     token: FlowToken,
     flow_cookie: FlowCookie,
-    session_cookie: Annotated[SessionCookie, Depends(get_session_cookie)],
-    previous_token: SessionToken,
+    cookies: SetSignInCookies,
+    browser: Browser,
 ) -> ExternalSignInStep:
     """Takes what the service sent back. `step` says what comes next.
 
@@ -147,7 +149,7 @@ async def answer_external_sign_in(
             provider=body.provider,
             code=body.code,
             state=body.state,
-            previous_token=previous_token,
+            browser=browser,
         )
     except service.ExternalSignInEndedError as error:
         raise _ended() from error
@@ -160,7 +162,7 @@ async def answer_external_sign_in(
         return EnterCodeStep(email=result.email.to)
     if isinstance(result, service.AddressTaken):
         return LinkAccountStep(email=result.email, has_password=result.has_password)
-    return _finish(response, result, session_cookie, flow_cookie)
+    return _finish(response, result, cookies, flow_cookie)
 
 
 @router.post("/code", status_code=HTTPStatus.NO_CONTENT)
@@ -188,8 +190,8 @@ async def confirm_external_sign_in(
     session: DatabaseSession,
     token: FlowToken,
     flow_cookie: FlowCookie,
-    session_cookie: Annotated[SessionCookie, Depends(get_session_cookie)],
-    previous_token: SessionToken,
+    cookies: SetSignInCookies,
+    browser: Browser,
 ) -> ConfirmedAddressStep:
     """Confirms the address, and creates the account and signs in to it if the address has none.
 
@@ -198,16 +200,14 @@ async def confirm_external_sign_in(
     sign-in that no longer waits for a code: 410 with `external_sign_in_ended`.
     """
     try:
-        result = await service.confirm_address(
-            session, token, body.code, previous_token=previous_token
-        )
+        result = await service.confirm_address(session, token, body.code, browser=browser)
     except service.ExternalSignInEndedError as error:
         raise _ended() from error
     except (WrongCodeError, CodeExpiredError) as error:
         raise refused_code(error) from error
     if isinstance(result, service.AddressTaken):
         return LinkAccountStep(email=result.email, has_password=result.has_password)
-    return _finish(response, result, session_cookie, flow_cookie)
+    return _finish(response, result, cookies, flow_cookie)
 
 
 @router.post("/link")
@@ -217,8 +217,8 @@ async def link_external_account(
     session: DatabaseSession,
     token: FlowToken,
     flow_cookie: FlowCookie,
-    session_cookie: Annotated[SessionCookie, Depends(get_session_cookie)],
-    previous_token: SessionToken,
+    cookies: SetSignInCookies,
+    browser: Browser,
 ) -> SignedInStep:
     """Links the other service to the account that has the address, and signs in to it.
 
@@ -232,7 +232,7 @@ async def link_external_account(
             token,
             body.email,
             body.password.get_secret_value(),
-            previous_token=previous_token,
+            browser=browser,
         )
     except service.ExternalSignInEndedError as error:
         raise _ended() from error
@@ -240,4 +240,4 @@ async def link_external_account(
         raise wrong_credentials() from error
     except TooManyAttemptsError as error:
         raise too_many_attempts(error) from error
-    return _finish(response, signed_in, session_cookie, flow_cookie)
+    return _finish(response, signed_in, cookies, flow_cookie)

@@ -33,13 +33,19 @@ from sample_hub_api.shared.auth.codes import (
     WrongCodeError,
     new_code,
 )
+from sample_hub_api.shared.auth.known_browsers import forget_all_browsers
 from sample_hub_api.shared.auth.passwords import (
     PasswordWeakness,
     check_password,
     find_password_weakness,
     hash_in_thread,
 )
-from sample_hub_api.shared.auth.sessions import end_all_sessions, end_session, start_session
+from sample_hub_api.shared.auth.sessions import (
+    delete_expired_sessions,
+    end_all_sessions,
+    replace_session,
+)
+from sample_hub_api.shared.auth.tokens import BrowserTokens, SignedInTokens
 from sample_hub_api.shared.db.accounts import (
     Account,
     AccountPassword,
@@ -88,12 +94,12 @@ async def start_password_reset(session: AsyncSession, email: str) -> tuple[UUID,
 
 
 async def finish_password_reset(
-    session: AsyncSession, reset_id: UUID, code: str, password: str, *, previous_token: str | None
-) -> tuple[Account, str]:
+    session: AsyncSession, reset_id: UUID, code: str, password: str, browser: BrowserTokens
+) -> tuple[Account, SignedInTokens]:
     """Changes the password, disconnects other services such as Google, ends all sessions of the
-    account and signs in to it.
+    account, forgets its known browsers and signs in to it.
 
-    Returns the account and the token of the new session. A job tells the owner by email.
+    Returns the account and the new tokens of this browser. A job tells the owner by email.
     """
     email, code_hash = await _count_code(session, reset_id, password)
     if not await check_password(code, code_hash):
@@ -133,16 +139,17 @@ async def finish_password_reset(
             *await _disconnect_services(session, account.id),
         ],
     )
-    # In the order of signing in: both also delete rows of others, and could block each other.
+    # In the order of signing in, sessions before browsers: both also delete rows of others, and
+    # could block each other.
     await delete_attempts(session, SIGN_IN_LIMIT, email)
+    await delete_expired_sessions(session)
     await end_all_sessions(session, account.id)
-    if previous_token:
-        await end_session(session, previous_token)
+    await forget_all_browsers(session, account.id)
+    tokens = await replace_session(session, account.id, browser)
     await delete_attempts(session, CODES_LIMIT, email)
-    token = await start_session(session, account.id)
     await queue_job(session, send_changed_notice, account_id=account.id)
     await session.commit()
-    return account, token
+    return account, tokens
 
 
 async def _disconnect_services(session: AsyncSession, account_id: UUID) -> list[Change]:

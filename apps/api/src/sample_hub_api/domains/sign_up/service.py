@@ -25,7 +25,8 @@ from sample_hub_api.shared.auth.codes import (
     new_code,
 )
 from sample_hub_api.shared.auth.passwords import check_password, hash_in_thread
-from sample_hub_api.shared.auth.sessions import end_session, start_session
+from sample_hub_api.shared.auth.sessions import replace_session
+from sample_hub_api.shared.auth.tokens import BrowserTokens, SignedInTokens
 from sample_hub_api.shared.db.accounts import Account, AccountPassword, SignUp
 from sample_hub_api.shared.email.content import Email
 
@@ -97,8 +98,8 @@ async def renew_code(session: AsyncSession, sign_up_id: UUID) -> Email:
 
 
 async def confirm_sign_up(
-    session: AsyncSession, sign_up_id: UUID, code: str, *, previous_token: str | None
-) -> tuple[Account, str]:
+    session: AsyncSession, sign_up_id: UUID, code: str, browser: BrowserTokens
+) -> tuple[Account, SignedInTokens]:
     """Creates the account and signs in to it. The new session replaces the previous one."""
     # Counted before the code is checked, so simultaneous attempts cannot pass the limit.
     code_hash = await session.scalar(
@@ -135,11 +136,9 @@ async def confirm_sign_up(
         # The address has an account: the code was guessed, or sent before the account existed. Not
         # committed, so the sign-up stays and the answers go on as for any wrong code.
         raise WrongCodeError
-    if previous_token:
-        await end_session(session, previous_token)
-    token = await start_session(session, account.id)
+    tokens = await replace_session(session, account.id, browser)
     await session.commit()
-    return account, token
+    return account, tokens
 
 
 async def _choose_email(session: AsyncSession, email: str, code: str) -> Email:

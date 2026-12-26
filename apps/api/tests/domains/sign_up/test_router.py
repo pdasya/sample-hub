@@ -13,7 +13,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sample_hub_api.domains.sign_up.service import SIGN_UP_LIFETIME
 from sample_hub_api.shared.auth.attempts import EMAIL_LIMIT
 from sample_hub_api.shared.auth.codes import CODE_LIFETIME, MAX_CODE_ATTEMPTS
-from sample_hub_api.shared.db.accounts import Account, AccountSession, EmailAttempts, SignUp
+from sample_hub_api.shared.db.accounts import (
+    Account,
+    AccountSession,
+    EmailAttempts,
+    KnownBrowser,
+    SignUp,
+)
 from sample_hub_api.shared.db.events import Event
 from sample_hub_api.shared.http.sign_in import SessionCookie
 from tests.conftest import Outbox
@@ -67,6 +73,17 @@ async def test_code_from_the_email_creates_the_account_and_signs_in(
     client.cookies.clear()
     signed_in = await client.post("/api/session", json={"email": EMAIL, "password": PASSWORD})
     assert signed_in.status_code == 200
+
+
+async def test_browser_that_signed_up_is_known(
+    client: AsyncClient, session: AsyncSession, outbox: Outbox, start: StartSignUp
+) -> None:
+    await enter(client, await start(), outbox.last_code())
+
+    # Counted for the browser and not for the address.
+    await client.post("/api/session", json={"email": EMAIL, "password": "another-password"})
+
+    assert await session.scalar(select(KnownBrowser.attempts)) == 1
 
 
 async def test_nobody_signs_in_before_the_code_is_entered(

@@ -1,10 +1,9 @@
 """Routes for resetting a forgotten password. They work without a session."""
 
 from http import HTTPStatus
-from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Response
 from fastapi.exceptions import RequestValidationError
 
 from sample_hub_api.domains.password_reset import service
@@ -20,10 +19,9 @@ from sample_hub_api.shared.http.codes import refused_code
 from sample_hub_api.shared.http.mailer import RequestMailer
 from sample_hub_api.shared.http.session import DatabaseSession
 from sample_hub_api.shared.http.sign_in import (
+    Browser,
     CurrentAccount,
-    SessionCookie,
-    SessionToken,
-    get_session_cookie,
+    SetSignInCookies,
     too_many_attempts,
 )
 
@@ -59,12 +57,13 @@ async def finish_password_reset(
     body: NewPassword,
     response: Response,
     session: DatabaseSession,
-    cookie: Annotated[SessionCookie, Depends(get_session_cookie)],
-    previous_token: SessionToken,
+    cookies: SetSignInCookies,
+    browser: Browser,
 ) -> CurrentAccount:
     """Sets the new password, ends all sessions of the account and signs in to it.
 
-    Other services such as Google are disconnected, and can be connected again afterwards.
+    Other services such as Google are disconnected, and can be connected again afterwards. Other
+    browsers are no longer known, so attempts of strangers can block them again.
 
     A code works for 15 minutes. A wrong one: 400 with `wrong_code`. After 5 wrong ones, and for a
     code that is too old or used: 410 with `code_expired`. From the 10th wrong one for one
@@ -73,12 +72,12 @@ async def finish_password_reset(
     `known_password` if it is on the list of common and leaked passwords.
     """
     try:
-        account, token = await service.finish_password_reset(
+        account, tokens = await service.finish_password_reset(
             session,
             reset_id,
             body.code,
             body.password.get_secret_value(),
-            previous_token=previous_token,
+            browser,
         )
     except service.WeakPasswordError as error:
         raise RequestValidationError(
@@ -94,7 +93,7 @@ async def finish_password_reset(
         raise refused_code(error) from error
     except TooManyAttemptsError as error:
         raise _too_many(error) from error
-    cookie.set(response, token)
+    cookies.set(response, tokens)
     return CurrentAccount.model_validate(account)
 
 

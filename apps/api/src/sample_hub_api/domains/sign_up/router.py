@@ -1,10 +1,9 @@
 """Routes for signing up. They work without a session."""
 
 from http import HTTPStatus
-from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Response
 
 from sample_hub_api.domains.sign_up import service
 from sample_hub_api.domains.sign_up.schemas import SignUpCode, SignUpRequest, SignUpStarted
@@ -14,10 +13,9 @@ from sample_hub_api.shared.http.codes import refused_code
 from sample_hub_api.shared.http.mailer import RequestMailer
 from sample_hub_api.shared.http.session import DatabaseSession
 from sample_hub_api.shared.http.sign_in import (
+    Browser,
     CurrentAccount,
-    SessionCookie,
-    SessionToken,
-    get_session_cookie,
+    SetSignInCookies,
     too_many_attempts,
 )
 
@@ -71,8 +69,8 @@ async def confirm_sign_up(
     body: SignUpCode,
     response: Response,
     session: DatabaseSession,
-    cookie: Annotated[SessionCookie, Depends(get_session_cookie)],
-    previous_token: SessionToken,
+    cookies: SetSignInCookies,
+    browser: Browser,
 ) -> CurrentAccount:
     """Creates the account and signs in to it.
 
@@ -80,10 +78,8 @@ async def confirm_sign_up(
     code that is too old or used: 410 with `code_expired`.
     """
     try:
-        account, token = await service.confirm_sign_up(
-            session, sign_up_id, body.code, previous_token=previous_token
-        )
+        account, tokens = await service.confirm_sign_up(session, sign_up_id, body.code, browser)
     except (WrongCodeError, CodeExpiredError) as error:
         raise refused_code(error) from error
-    cookie.set(response, token)
+    cookies.set(response, tokens)
     return CurrentAccount.model_validate(account)
