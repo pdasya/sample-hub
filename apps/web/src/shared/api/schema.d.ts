@@ -166,7 +166,8 @@ export interface paths {
          *     A code works for 15 minutes. A wrong one: 400 with `wrong_code`. After 5 wrong ones, and for a
          *     code that is too old or used: 410 with `code_expired`. From the 10th wrong one for one
          *     address within a day: 429 with `too_many_codes`, also for the right code. A password against the
-         *     rules does not count as an attempt: 422, and `details` has the code `weak_password`.
+         *     rules does not count as an attempt: 422, and `details` has the code `weak_password`, or
+         *     `known_password` if it is on the list of common and leaked passwords.
          */
         post: operations["finish_password_reset"];
         delete?: never;
@@ -609,7 +610,8 @@ export interface components {
          * SignUpRequest
          * @description The password has at least 15 characters of any kind. It is not the email address, one part
          *     repeated, such as `passwordpassword`, or a sequence, such as `123456789012345`. Otherwise
-         *     `details` has the code `weak_password`.
+         *     `details` has the code `weak_password`. One that is on the list of common and leaked passwords
+         *     has the code `known_password`.
          */
         SignUpRequest: {
             /** Name */

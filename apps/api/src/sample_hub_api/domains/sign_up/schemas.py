@@ -11,7 +11,7 @@ from pydantic import (
 )
 from pydantic_core import PydanticCustomError
 
-from sample_hub_api.shared.auth.passwords import is_weak_password
+from sample_hub_api.shared.auth.passwords import find_password_weakness
 from sample_hub_api.shared.schemas import (
     CodeText,
     EmailAddress,
@@ -24,7 +24,8 @@ from sample_hub_api.shared.schemas import (
 class SignUpRequest(BaseModel):
     """The password has at least 15 characters of any kind. It is not the email address, one part
     repeated, such as `passwordpassword`, or a sequence, such as `123456789012345`. Otherwise
-    `details` has the code `weak_password`.
+    `details` has the code `weak_password`. One that is on the list of common and leaked passwords
+    has the code `known_password`.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -36,8 +37,9 @@ class SignUpRequest(BaseModel):
     @field_validator("password")
     @classmethod
     def _is_strong(cls, password: SecretStr, info: ValidationInfo) -> SecretStr:
-        if is_weak_password(password.get_secret_value(), email=info.data.get("email")):
-            raise PydanticCustomError("weak_password", "The password does not follow the rules")
+        weakness = find_password_weakness(password.get_secret_value(), email=info.data.get("email"))
+        if weakness is not None:
+            raise PydanticCustomError(weakness.value, "The password does not follow the rules")
         return password
 
 

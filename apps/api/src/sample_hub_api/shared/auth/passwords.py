@@ -1,11 +1,13 @@
-"""Hashing of passwords."""
+"""Hashing of passwords, and the rules for a new one."""
 
 import asyncio
 import unicodedata
+from enum import StrEnum
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 from argon2.profiles import RFC_9106_LOW_MEMORY
+from bad_passwords import is_bad_password
 
 _MIN_LENGTH = 15
 _SEQUENCES = ("1234567890" * 3, "abcdefghijklmnopqrstuvwxyz", "qwertyuiopasdfghjklzxcvbnm")
@@ -15,6 +17,13 @@ _hasher = PasswordHasher.from_parameters(RFC_9106_LOW_MEMORY)
 
 # Each hash takes 64 MiB, so a flood of requests could otherwise use up the memory of the server.
 _free_hashers = asyncio.Semaphore(4)
+
+
+class PasswordWeakness(StrEnum):
+    """Why a new password is refused. The values are codes in the `details` of an error."""
+
+    AGAINST_THE_RULES = "weak_password"
+    WELL_KNOWN = "known_password"
 
 
 def hash_password(password: str) -> str:
@@ -55,8 +64,20 @@ def _is_predictable(password: str) -> bool:
     return is_repeated or any(text in row or text[::-1] in row for row in _SEQUENCES)
 
 
-def is_weak_password(password: str, *, email: str | None) -> bool:
-    """The rules for a new password."""
+def _is_well_known(password: str) -> bool:
+    """Is on the list of common and leaked passwords, also in small letters or without spaces.
+
+    The list is a part of the installed package, so nothing about the password leaves the server.
+    """
+    lower = password.lower()
+    spellings = {password, lower, "".join(lower.split())}
+    return any(is_bad_password(text) for text in spellings if len(text) >= _MIN_LENGTH)
+
+
+def find_password_weakness(password: str, *, email: str | None) -> PasswordWeakness | None:
+    """The rules for a new password. None if it follows them."""
     text = normalize_password(password)
     is_email = email is not None and text.lower() == email.lower()
-    return len(text) < _MIN_LENGTH or is_email or _is_predictable(text)
+    if len(text) < _MIN_LENGTH or is_email or _is_predictable(text):
+        return PasswordWeakness.AGAINST_THE_RULES
+    return PasswordWeakness.WELL_KNOWN if _is_well_known(text) else None

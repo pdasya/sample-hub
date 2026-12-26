@@ -323,7 +323,7 @@
           "password-reset"
         ],
         "summary": "Finish Password Reset",
-        "description": "Sets the new password, ends all sessions of the account and signs in to it.\n\nA code works for 15 minutes. A wrong one: 400 with `wrong_code`. After 5 wrong ones, and for a\ncode that is too old or used: 410 with `code_expired`. From the 10th wrong one for one\naddress within a day: 429 with `too_many_codes`, also for the right code. A password against the\nrules does not count as an attempt: 422, and `details` has the code `weak_password`.",
+        "description": "Sets the new password, ends all sessions of the account and signs in to it.\n\nA code works for 15 minutes. A wrong one: 400 with `wrong_code`. After 5 wrong ones, and for a\ncode that is too old or used: 410 with `code_expired`. From the 10th wrong one for one\naddress within a day: 429 with `too_many_codes`, also for the right code. A password against the\nrules does not count as an attempt: 422, and `details` has the code `weak_password`, or\n`known_password` if it is on the list of common and leaked passwords.",
         "operationId": "finish_password_reset",
         "parameters": [
           {
@@ -1443,7 +1443,7 @@
           "password"
         ],
         "title": "SignUpRequest",
-        "description": "The password has at least 15 characters of any kind. It is not the email address, one part\nrepeated, such as `passwordpassword`, or a sequence, such as `123456789012345`. Otherwise\n`details` has the code `weak_password`."
+        "description": "The password has at least 15 characters of any kind. It is not the email address, one part\nrepeated, such as `passwordpassword`, or a sequence, such as `123456789012345`. Otherwise\n`details` has the code `weak_password`. One that is on the list of common and leaked passwords\nhas the code `known_password`."
       },
       "SignUpStarted": {
         "properties": {

@@ -297,13 +297,22 @@ async def test_emails_share_the_limit_with_signing_up(
     assert len(outbox.emails) == EMAIL_LIMIT.max_attempts
 
 
-@pytest.mark.parametrize("password", ["fourteen chars", "passwordpassword", EMAIL.lower()])
+@pytest.mark.parametrize(
+    ("password", "problem"),
+    [
+        ("fourteen chars", "weak_password"),
+        ("passwordpassword", "weak_password"),
+        (EMAIL.lower(), "weak_password"),
+        ("correct horse battery staple", "known_password"),
+    ],
+)
 async def test_weak_password_is_named_and_does_not_count_as_an_attempt(
     client: AsyncClient,
     session: AsyncSession,
     outbox: Outbox,
     start: StartReset,
     password: str,
+    problem: str,
 ) -> None:
     await make_account_with_password(session, email=EMAIL)
     started = await start()
@@ -313,7 +322,7 @@ async def test_weak_password_is_named_and_does_not_count_as_an_attempt(
 
     assert (refused.status_code, refused.json()["code"]) == (422, "validation_error")
     (detail,) = refused.json()["details"]
-    assert (detail["location"], detail["code"]) == (["body", "password"], "weak_password")
+    assert (detail["location"], detail["code"]) == (["body", "password"], problem)
     assert password not in refused.text
     assert await session.scalar(select(PasswordReset.code_attempts)) == 0
     assert (await finish(client, started, code)).status_code == 200

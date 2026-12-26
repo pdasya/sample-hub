@@ -66,7 +66,8 @@ async def finish_password_reset(
     A code works for 15 minutes. A wrong one: 400 with `wrong_code`. After 5 wrong ones, and for a
     code that is too old or used: 410 with `code_expired`. From the 10th wrong one for one
     address within a day: 429 with `too_many_codes`, also for the right code. A password against the
-    rules does not count as an attempt: 422, and `details` has the code `weak_password`.
+    rules does not count as an attempt: 422, and `details` has the code `weak_password`, or
+    `known_password` if it is on the list of common and leaked passwords.
     """
     try:
         account, token = await service.finish_password_reset(
@@ -80,7 +81,7 @@ async def finish_password_reset(
         raise RequestValidationError(
             [
                 {
-                    "type": "weak_password",
+                    "type": error.weakness.value,
                     "loc": ("body", "password"),
                     "msg": "The password does not follow the rules",
                 }
