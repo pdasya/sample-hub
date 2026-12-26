@@ -89,12 +89,11 @@ erDiagram
     accounts |o--o{ events : "did"
 ```
 
-The rules behind it are in ["Event log"](architecture.md#event-log). So far there are four:
+The rules behind it are in ["Event log"](architecture.md#event-log). So far there are these:
 
 - `account.created`, with the account, its password and its personal workspace
 - `workspace.created`, for the accounts that were older than workspaces
-- `workspace_member.role_changed`
-- `workspace_member.removed`, with the workspace, the account and the last role
+- `workspace_member.role_changed` and `workspace_member.removed`, both with the workspace, the account and the role
 
 ### `events`
 

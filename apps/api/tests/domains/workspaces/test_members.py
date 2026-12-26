@@ -143,12 +143,13 @@ async def test_owner_changes_a_role(client: AsyncClient, session: AsyncSession) 
     assert await stored_roles(session, workspace) == {owner.id: "owner", person.id: "editor"}
     (event,) = await stored_events(session)  # none for the role they already had
     assert (event.actor_id, event.action) == (owner.id, "workspace_member.role_changed")
+    who = {"workspace_id": str(workspace.id), "account_id": str(person.id)}
     assert event.changes == [
         {
             "kind": "workspace_member",
             "id": str(member.id),
-            "old": {"role": "viewer"},
-            "new": {"role": "editor"},
+            "old": {**who, "role": "viewer"},
+            "new": {**who, "role": "editor"},
         }
     ]
 

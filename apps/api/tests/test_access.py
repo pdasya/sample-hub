@@ -63,6 +63,16 @@ def changing_with_the_right_to_view(app: FastAPI) -> set[tuple[str, str | None]]
     }
 
 
+def with_a_workspace_from_elsewhere(app: FastAPI) -> set[tuple[str, str | None]]:
+    """The caller could name a workspace of their own there, and the record of someone else."""
+    return {
+        (method, path)
+        for (method, path), calls in routes_with_checks(app).items()
+        if any(isinstance(call, RequireWorkspace) for call in calls)
+        and "{workspace_id}" not in (path or "")
+    }
+
+
 def test_only_listed_routes_lack_the_check_of_a_workspace() -> None:
     assert without_workspace_check(create_app()) == PUBLIC | OWN
 
@@ -77,6 +87,10 @@ def test_no_route_changes_something_with_the_right_to_view() -> None:
     assert changing_with_the_right_to_view(create_app()) == set()
 
 
+def test_every_checked_workspace_is_named_in_the_path() -> None:
+    assert with_a_workspace_from_elsewhere(create_app()) == set()
+
+
 def test_finds_a_route_without_the_right_check() -> None:
     app = create_app()
 
@@ -86,5 +100,9 @@ def test_finds_a_route_without_the_right_check() -> None:
     @app.delete("/invented/{workspace_id}")
     async def delete_invented(access: OpenWorkspace) -> None: ...
 
+    @app.get("/invented/samples/{sample_id}")
+    async def get_invented(sample_id: str, access: OpenWorkspace) -> None: ...
+
+    assert with_a_workspace_from_elsewhere(app) == {("GET", "/invented/samples/{sample_id}")}
     assert without_workspace_check(app) - PUBLIC - OWN == {("GET", "/invented")}
     assert changing_with_the_right_to_view(app) == {("DELETE", "/invented/{workspace_id}")}

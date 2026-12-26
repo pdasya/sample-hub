@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
-from sqlalchemy import CTE, Select, literal, select, union_all
+from sqlalchemy import Select, Subquery, literal, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sample_hub_api.shared.access.roles import Role
@@ -23,7 +23,7 @@ class WorkspaceAccess:
     role: Role
 
 
-def _roles(account_id: UUID) -> CTE:
+def _roles(account_id: UUID) -> Subquery:
     """One row for each workspace that this person may open."""
     personal = select(Workspace.id.label("workspace_id"), literal(Role.OWNER.value).label("role"))
     shared = select(WorkspaceMember.workspace_id, WorkspaceMember.role).join(
@@ -35,11 +35,13 @@ def _roles(account_id: UUID) -> CTE:
         shared.where(
             WorkspaceMember.account_id == account_id, Workspace.personal_account_id.is_(None)
         ),
-    ).cte("roles")
+    ).subquery()
 
 
 def open_workspace_ids(account_id: UUID) -> Select[UUID]:
     """For every query that is not about one workspace: `workspace_id.in_(open_workspace_ids(…))`.
+
+    Only for reading: it also returns workspaces where the person is a Viewer.
 
     A subquery and not a condition, because a condition on `workspaces` in a query for another
     table would silently let every row through if the join was forgotten.

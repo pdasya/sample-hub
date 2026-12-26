@@ -42,15 +42,15 @@ async def change_role(
     member = await _lock_member(session, actor_id, workspace_id, account_id, new_role=role)
     if member.role == role:
         return
-    old = member.role
+    # A removed member has no row any more, so the event itself says who it was and where.
+    who = {"workspace_id": workspace_id, "account_id": account_id}
+    old = {**who, "role": member.role}
     member.role = role
     record_event(
         session,
         actor_id=actor_id,
         action="workspace_member.role_changed",
-        changes=[
-            Change(kind="workspace_member", id=member.id, old={"role": old}, new={"role": role})
-        ],
+        changes=[Change(kind="workspace_member", id=member.id, old=old, new={**who, "role": role})],
     )
     await session.commit()
 
