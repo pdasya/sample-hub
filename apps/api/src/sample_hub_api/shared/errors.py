@@ -20,6 +20,7 @@ ErrorCode = Literal[
     "forbidden",
     "not_found",
     "edit_conflict",
+    "last_owner",
     "validation_error",
     "http_error",
     "internal_error",
@@ -46,6 +47,8 @@ class ErrorResponse(ResponseModel):
     - `forbidden`: the record is visible, but this person may not change it.
     - `not_found`: the record does not exist, or this person may not see it.
     - `edit_conflict`: someone else changed the record after it was loaded.
+    - `last_owner`: the workspace would be left without an owner. Someone else has to become one
+      first.
     - `validation_error`: `details` lists what is wrong in the request.
     """
 

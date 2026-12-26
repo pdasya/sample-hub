@@ -1,20 +1,119 @@
-"""Reading workspaces."""
+"""The members of a workspace and their roles."""
 
 from collections.abc import Sequence
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import Row, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from sample_hub_api.shared.access.workspaces import open_workspace_ids
-from sample_hub_api.shared.db.workspaces import Workspace
+from sample_hub_api.shared.access.roles import Action, Role, may
+from sample_hub_api.shared.db.accounts import Account
+from sample_hub_api.shared.db.workspaces import WorkspaceMember
+from sample_hub_api.shared.events import Change, record_event
 
 
-async def list_workspaces(session: AsyncSession, account_id: UUID) -> Sequence[Workspace]:
-    return (
-        await session.scalars(
-            select(Workspace)
-            .where(Workspace.id.in_(open_workspace_ids(account_id)))
-            .order_by(Workspace.id)
+class MemberNotFoundError(Exception):
+    pass
+
+
+class NotAllowedError(Exception):
+    """The right to manage the members was lost after the request was checked."""
+
+
+class EditConflictError(Exception):
+    """Someone else changed it after it was loaded."""
+
+
+class LastOwnerError(Exception):
+    """The workspace would be left without an owner."""
+
+
+async def list_members(
+    session: AsyncSession, workspace_id: UUID
+) -> Sequence[Row[UUID, str, str, str, int]]:
+    query = (
+        select(
+            WorkspaceMember.account_id,
+            Account.name,
+            Account.email,
+            WorkspaceMember.role,
+            WorkspaceMember.version,
         )
-    ).all()
+        .join(Account, Account.id == WorkspaceMember.account_id)
+        .where(WorkspaceMember.workspace_id == workspace_id)
+        .order_by(WorkspaceMember.id)
+    )
+    return (await session.execute(query)).all()
+
+
+async def change_role(
+    session: AsyncSession,
+    actor_id: UUID,
+    workspace_id: UUID,
+    account_id: UUID,
+    role: Role,
+    version: int,
+) -> None:
+    member = await _lock_member(session, actor_id, workspace_id, account_id, new_role=role)
+    if member.version != version:
+        raise EditConflictError
+    if member.role == role:
+        return
+    # A removed member has no row any more, so the event itself says who it was and where.
+    who = {"workspace_id": workspace_id, "account_id": account_id}
+    old = {**who, "role": member.role}
+    member.role = role
+    record_event(
+        session,
+        actor_id=actor_id,
+        action="workspace_member.role_changed",
+        changes=[Change(kind="workspace_member", id=member.id, old=old, new={**who, "role": role})],
+    )
+    await session.commit()
+
+
+async def remove_member(
+    session: AsyncSession, actor_id: UUID, workspace_id: UUID, account_id: UUID
+) -> None:
+    member = await _lock_member(session, actor_id, workspace_id, account_id, new_role=None)
+    old = {"workspace_id": workspace_id, "account_id": account_id, "role": member.role}
+    await session.delete(member)
+    record_event(
+        session,
+        actor_id=actor_id,
+        action="workspace_member.removed",
+        changes=[Change(kind="workspace_member", id=member.id, old=old, new=None)],
+    )
+    await session.commit()
+
+
+async def _lock_member(
+    session: AsyncSession,
+    actor_id: UUID,
+    workspace_id: UUID,
+    account_id: UUID,
+    *,
+    new_role: Role | None,
+) -> WorkspaceMember:
+    """Returns the member if they may get the new role, or be removed if it is None.
+
+    Locks all members, so that two owners who remove each other at the same time wait for one
+    another, and the second one is checked against what the first one left.
+    """
+    query = (
+        select(WorkspaceMember)
+        .where(WorkspaceMember.workspace_id == workspace_id)
+        .order_by(WorkspaceMember.id)
+        .with_for_update()
+    )
+    members = {member.account_id: member for member in await session.scalars(query)}
+    member = members.get(account_id)
+    if member is None:
+        raise MemberNotFoundError
+    actor = members.get(actor_id)
+    if actor is None or not may(Role(actor.role), Action.MANAGE):
+        raise NotAllowedError
+    owners = [other for other in members.values() if other.role == Role.OWNER]
+    if owners == [member] and new_role != Role.OWNER:
+        raise LastOwnerError
+    return member

@@ -354,6 +354,156 @@
           }
         }
       }
+    },
+    "/api/workspaces/{workspace_id}/members": {
+      "get": {
+        "tags": [
+          "workspaces"
+        ],
+        "summary": "List Workspace Members",
+        "description": "Everyone in a shared workspace. The list of a personal one is empty: it has no members.",
+        "operationId": "list_workspace_members",
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkspaceMemberSummary"
+                  },
+                  "title": "Response List Workspace Members"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/workspaces/{workspace_id}/members/{account_id}": {
+      "patch": {
+        "tags": [
+          "workspaces"
+        ],
+        "summary": "Change Member Role",
+        "description": "Only for owners. 409 with `last_owner` if nobody else is an owner, and with `edit_conflict`\nif the role was changed after the list was loaded.",
+        "operationId": "change_member_role",
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Account Id"
+            }
+          },
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "workspaces"
+        ],
+        "summary": "Remove Workspace Member",
+        "description": "Closes the workspace to this person at once. Their account and what they added stay.\n\nOnly for owners. 409 with `last_owner` if nobody else is an owner.",
+        "operationId": "remove_workspace_member",
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Account Id"
+            }
+          },
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -455,6 +605,7 @@
               "forbidden",
               "not_found",
               "edit_conflict",
+              "last_owner",
               "validation_error",
               "http_error",
               "internal_error"
@@ -480,7 +631,7 @@
           "details"
         ],
         "title": "ErrorResponse",
-        "description": "The web app chooses its text by `code`. `message` is English text for developers.\n\n- `not_signed_in`: the request needs a session, and there is none or it has ended.\n- `wrong_credentials`: the address or the password is wrong. It is not said which.\n- `too_many_attempts`: refused for now. The header `Retry-After` says for how many seconds.\n- `wrong_code`: the code from the email is wrong and can be entered again.\n- `code_expired`: no code works any more: it is too old, was used, or was entered wrongly too\n  often. A new one can be requested.\n- `forbidden`: the record is visible, but this person may not change it.\n- `not_found`: the record does not exist, or this person may not see it.\n- `edit_conflict`: someone else changed the record after it was loaded.\n- `validation_error`: `details` lists what is wrong in the request."
+        "description": "The web app chooses its text by `code`. `message` is English text for developers.\n\n- `not_signed_in`: the request needs a session, and there is none or it has ended.\n- `wrong_credentials`: the address or the password is wrong. It is not said which.\n- `too_many_attempts`: refused for now. The header `Retry-After` says for how many seconds.\n- `wrong_code`: the code from the email is wrong and can be entered again.\n- `code_expired`: no code works any more: it is too old, was used, or was entered wrongly too\n  often. A new one can be requested.\n- `forbidden`: the record is visible, but this person may not change it.\n- `not_found`: the record does not exist, or this person may not see it.\n- `edit_conflict`: someone else changed the record after it was loaded.\n- `last_owner`: the workspace would be left without an owner. Someone else has to become one\n  first.\n- `validation_error`: `details` lists what is wrong in the request."
       },
       "Readiness": {
         "properties": {
@@ -528,6 +679,35 @@
           "file_store"
         ],
         "title": "ReadinessChecks"
+      },
+      "Role": {
+        "type": "string",
+        "enum": [
+          "owner",
+          "editor",
+          "viewer"
+        ],
+        "title": "Role",
+        "description": "The role of a person in one workspace. It says nothing about any other workspace."
+      },
+      "RoleChange": {
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "role",
+          "version"
+        ],
+        "title": "RoleChange",
+        "description": "`version` is the one of the member that the new role was chosen for."
       },
       "SignUpCode": {
         "properties": {
@@ -592,6 +772,39 @@
         "title": "SignUpStarted",
         "description": "`id` names this sign-up in the next requests. An address with an account gets one too."
       },
+      "WorkspaceMemberSummary": {
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Account Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account_id",
+          "name",
+          "email",
+          "role",
+          "version"
+        ],
+        "title": "WorkspaceMemberSummary"
+      },
       "WorkspaceSummary": {
         "properties": {
           "id": {
@@ -602,15 +815,19 @@
           "is_personal": {
             "type": "boolean",
             "title": "Is Personal"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
           }
         },
         "type": "object",
         "required": [
           "id",
-          "is_personal"
+          "is_personal",
+          "role"
         ],
         "title": "WorkspaceSummary",
-        "description": "A personal workspace has no name of its own: the web app names it in its language."
+        "description": "`role` is the one of the person who asks. In their personal workspace they are the owner.\n\nA personal workspace has no name of its own: the web app names it in its language."
       }
     }
   }

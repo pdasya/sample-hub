@@ -134,48 +134,7 @@ A match on the name of the constraint proves that the right one refused the row,
 
 ## Every route checks access
 
-The name of the dependency comes with [issue #29](https://github.com/pdasya/sample-hub/issues/29).
-
-```python
-# tests/test_access.py
-from collections.abc import Iterator
-
-from fastapi import FastAPI
-from fastapi.dependencies.models import Dependant
-from fastapi.routing import iter_route_contexts
-
-from app.main import create_app
-from shared.access import require_access
-
-PUBLIC = {
-    ("GET", "/api/docs"),
-    ("GET", "/docs/oauth2-redirect"),
-    ("GET", "/api/openapi.json"),
-    ("POST", "/api/session"),
-    ("DELETE", "/api/session"),
-}
-
-
-def _calls(dependant: Dependant | None) -> Iterator[object]:
-    if dependant is None:
-        return
-    yield dependant.call
-    for child in dependant.dependencies:
-        yield from _calls(child)
-
-
-def unprotected_routes(app: FastAPI) -> set[tuple[str, str | None]]:
-    return {
-        (method, route.path)
-        for route in iter_route_contexts(app.routes)
-        if require_access not in _calls(getattr(route, "dependant", None))
-        for method in (route.methods or {"ANY"}) - {"HEAD"}
-    }
-
-
-def test_only_public_routes_lack_an_access_check() -> None:
-    assert unprotected_routes(create_app()) == PUBLIC
-```
+`tests/test_access.py` goes through all routes and compares those without the check of a workspace (`RequireWorkspace`) with two lists: `PUBLIC`, which need no sign-in, and `OWN`, which concern only the signed-in person. A new route takes the check, or is added to a list with a reason in the pull request. A route that changes something also fails if it only asks for the right to view.
 
 - `app.routes` alone is not enough: in the installed FastAPI (0.168) it holds an included router as one entry, without its routes. A loop over `APIRoute` in it finds nothing and passes. `iter_route_contexts` goes inside.
 - Comparing with `==` also fails when a public route disappears or gets a check, so the list stays true.

@@ -12,6 +12,7 @@ export enum ApiErrorCode {
   Forbidden = "forbidden",
   NotFound = "not_found",
   EditConflict = "edit_conflict",
+  LastOwner = "last_owner",
   ValidationError = "validation_error",
   HttpError = "http_error",
   InternalError = "internal_error",

@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from sqlalchemy import ForeignKey, UniqueConstraint
+from sqlalchemy import CheckConstraint, ForeignKey, Index, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from sample_hub_api.shared.db.base import Base, TimestampMixin
@@ -22,3 +22,22 @@ class Workspace(TimestampMixin, Base):
     @property
     def is_personal(self) -> bool:
         return self.personal_account_id is not None
+
+
+class WorkspaceMember(TimestampMixin, Base):
+    """A person in a shared workspace. The owner of a personal one has no row here."""
+
+    __tablename__ = "workspace_members"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "account_id"),
+        # The same names as `Role` in `shared/access/roles.py`.
+        CheckConstraint("role IN ('owner', 'editor', 'viewer')", name="role"),
+        Index(None, "account_id"),
+    )
+
+    workspace_id: Mapped[UUID] = mapped_column(ForeignKey("workspaces.id", ondelete="RESTRICT"))
+    account_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id", ondelete="RESTRICT"))
+    role: Mapped[str]
+    version: Mapped[int] = mapped_column(server_default=text("1"))
+
+    __mapper_args__ = {**Base.__mapper_args__, "version_id_col": version}

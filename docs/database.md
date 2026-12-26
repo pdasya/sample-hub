@@ -63,6 +63,8 @@ One row counts the emails that were requested for one mailbox, whether it has an
 ```mermaid
 erDiagram
     accounts ||--o| workspaces : "has as personal"
+    accounts ||--o{ workspace_members : "belongs through"
+    workspaces ||--o{ workspace_members : "is shared with"
 ```
 
 The rules behind it are in ["Workspaces"](architecture.md#workspaces).
@@ -73,6 +75,14 @@ One row is one workspace, personal or shared. The API can read and add rows, but
 
 - `personal_account_id` is the account whose personal workspace it is, at most one for each account. Empty means a shared workspace. An account with a personal workspace cannot be deleted.
 
+### `workspace_members`
+
+One row is one person in one shared workspace. Removing the person deletes the row, and the event log keeps who it was. An account or a workspace with members cannot be deleted. The API can change only the role of a row, with its version.
+
+- `role` is `owner`, `editor` or `viewer`. What each may do is in ["Workspaces"](architecture.md#workspaces). The database does not check that an owner remains; the API does.
+- `version` goes up with every change. A change names the version it was made for, and is refused if there is a newer one.
+- A personal workspace has no rows here, not even for its owner. A row for one would open it to nobody.
+
 ## Event log
 
 ```mermaid
@@ -80,7 +90,11 @@ erDiagram
     accounts |o--o{ events : "did"
 ```
 
-The rules behind it are in ["Event log"](architecture.md#event-log). So far there are two: `account.created`, with the account, its password and its personal workspace, and `workspace.created` for the accounts that were older than workspaces.
+The rules behind it are in ["Event log"](architecture.md#event-log). So far there are these:
+
+- `account.created`, with the account, its password and its personal workspace
+- `workspace.created`, for the accounts that were older than workspaces
+- `workspace_member.role_changed` and `workspace_member.removed`, both with the workspace, the account and the role
 
 ### `events`
 
