@@ -24,6 +24,7 @@ ErrorCode = Literal[
     "name_taken",
     "parameter_has_values",
     "too_many_parameters",
+    "labels_taken",
     "last_owner",
     "already_member",
     "wrong_account",
@@ -41,13 +42,15 @@ class ErrorDetail(ResponseModel):
     """One problem in a request. `location` is the path to it, such as `["body", "label"]`.
 
     `position` says where in a text the problem starts, for a problem that has such a place. It
-    counts the characters from 0, without the spaces around the text.
+    counts the characters from 0, without the spaces around the text. `label` is the sample ID that
+    the problem is about, for a problem with one.
     """
 
     location: list[str | int]
     code: str
     message: str
     position: int | None = None
+    label: str | None = None
 
 
 class ErrorResponse(ResponseModel):
@@ -69,6 +72,8 @@ class ErrorResponse(ResponseModel):
     - `parameter_has_values`: samples have values for the parameter, and not as many as the request
       agreed to remove.
     - `too_many_parameters`: the series has as many parameters as it can have.
+    - `labels_taken`: samples of the workspace already have some of the new IDs. `details` has one
+      entry for each, with its `label`.
     - `last_owner`: the workspace would be left without an owner. Someone else has to become one
       first.
     - `already_member`: the invited address belongs to a member of the workspace.
@@ -109,12 +114,14 @@ class ApiError(Exception):
         code: ErrorCode,
         message: str,
         *,
+        details: list[ErrorDetail] | None = None,
         headers: dict[str, str] | None = None,
     ) -> None:
         super().__init__(message)
         self.status_code = status_code
         self.code: ErrorCode = code
         self.message = message
+        self.details = details
         self.headers = headers
 
 
@@ -131,7 +138,9 @@ def _error_response(
 
 def _handle_api_error(_: Request, error: Exception) -> JSONResponse:
     assert isinstance(error, ApiError)
-    return _error_response(error.status_code, error.code, error.message, headers=error.headers)
+    return _error_response(
+        error.status_code, error.code, error.message, error.details, error.headers
+    )
 
 
 def _handle_http_exception(_: Request, error: Exception) -> Response:

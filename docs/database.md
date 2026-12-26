@@ -186,7 +186,7 @@ erDiagram
     samples ||--o{ sample_tags : "is marked with"
 ```
 
-The rules for changing a series are in ["Series"](architecture.md#series), and who may do it in ["Access to a series"](architecture.md#access-to-a-series). No route uses the tables of samples, syntheses and pieces yet. The API cannot delete a series, a synthesis, a sample or a piece; that comes with the trash, see [#87](https://github.com/pdasya/sample-hub/issues/87).
+The rules for changing a series are in ["Series"](architecture.md#series), and who may do it in ["Access to a series"](architecture.md#access-to-a-series). How samples are created is in ["Creating samples"](architecture.md#creating-samples). No route uses the tables of syntheses and pieces yet. The API cannot delete a series, a synthesis, a sample or a piece; that comes with the trash, see [#87](https://github.com/pdasya/sample-hub/issues/87).
 
 Parameters, values and tags have no `version` of their own. Whoever changes one also raises the `version` of its series or sample in the same transaction, so that two people do not overwrite each other. The database does not check this.
 
@@ -229,7 +229,7 @@ One row is one batch of material. Several samples of a series can share it, for 
 One row is one sample: one combination of the parameters of its series. A repeated synthesis gives another sample with the same values, so a combination can occur more than once. A series or an account with samples cannot be deleted. The API cannot move a sample to another series.
 
 - `workspace_id` is always the one of the series. It is repeated here so that the database can keep `label` unique in the workspace.
-- `synthesis_id` is the batch that the sample comes from, always one of the same series. Empty means that it is not known yet. The database does not check that the values of the samples of one batch fit together.
+- `synthesis_id` is the batch that the sample comes from, always one of the same series. Empty means that it is not known yet, as in every new sample until [#53](https://github.com/pdasya/sample-hub/issues/53). The database does not check that the values of the samples of one batch fit together.
 - `label` is what people call the ID of the sample and write on its container. It is unique within the workspace, and two that differ only in upper and lower case count as the same. Invisible characters and the special spaces and dashes that a table or a file name can bring along are refused, because two labels could then look the same. Letters of different alphabets that look alike are not recognised. The key of the row is `id`.
 - `composition` is the nominal composition, as typed. Empty means that none was given.
 - `storage_place` says where the sample is, in the words of the group. Empty means unknown.

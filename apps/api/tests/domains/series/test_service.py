@@ -7,7 +7,7 @@ from sqlalchemy import URL, delete, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
-from sample_hub_api.domains.series import access, service
+from sample_hub_api.domains.series import access, samples, service
 from sample_hub_api.domains.workspaces import service as workspaces
 from sample_hub_api.shared.access.roles import Role
 from sample_hub_api.shared.db.accounts import Account
@@ -201,3 +201,35 @@ async def test_nobody_gets_a_role_while_leaving_the_workspace(engine: AsyncEngin
     assert {results[0], results[2]} <= {"given", "no member"}
     async with AsyncSession(engine) as session:
         assert (await session.scalars(select(SeriesMember))).all() == []
+
+
+async def test_only_one_of_two_series_gets_the_same_ids_at_once(engine: AsyncEngine) -> None:
+    async with AsyncSession(engine, expire_on_commit=False) as session:
+        person, series = await make_person_with_series(session)
+        workspace = await session.get_one(Workspace, series.workspace_id)
+        other_series = await make_series(session, workspace, person)
+        await session.commit()
+
+    async def create(target: Series) -> list[str]:
+        async with AsyncSession(engine, expire_on_commit=False) as session:
+            created = await samples.create_samples(
+                session,
+                person.id,
+                workspace.id,
+                target.id,
+                parameters=[],
+                left_out=set(),
+                label_pattern=samples.LabelPattern("INV-", 3, ""),
+                first_number=1,
+                copy_from_sample_id=None,
+                version=1,
+            )
+        return [sample.label for sample in created]
+
+    results = await asyncio.gather(create(series), create(other_series), return_exceptions=True)
+
+    (refused,) = [result for result in results if isinstance(result, samples.LabelsTakenError)]
+    assert refused.labels == ["INV-001"]
+    assert ["INV-001"] in results
+    async with AsyncSession(engine) as session:
+        assert (await session.scalars(select(Sample.label))).all() == ["INV-001"]

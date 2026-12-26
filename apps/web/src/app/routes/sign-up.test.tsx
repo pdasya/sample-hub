@@ -346,12 +346,14 @@ describe("the form", () => {
           code: "string_pattern",
           message: "",
           position: null,
+          label: null,
         },
         {
           location: ["body", "password"],
           code: "weak_password",
           message: "",
           position: null,
+          label: null,
         },
       ]),
     );

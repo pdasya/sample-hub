@@ -16,6 +16,7 @@ export enum ApiErrorCode {
   NameTaken = "name_taken",
   ParameterHasValues = "parameter_has_values",
   TooManyParameters = "too_many_parameters",
+  LabelsTaken = "labels_taken",
   LastOwner = "last_owner",
   AlreadyMember = "already_member",
   WrongAccount = "wrong_account",

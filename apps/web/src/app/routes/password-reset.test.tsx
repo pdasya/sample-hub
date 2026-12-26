@@ -232,6 +232,7 @@ describe("the request", () => {
           code: "string_pattern",
           message: "",
           position: null,
+          label: null,
         },
       ]);
     await openRequest();
@@ -317,7 +318,13 @@ describe("the new password", () => {
     await openChange();
     server.refuse = () =>
       refusal(422, ApiErrorCode.ValidationError, [
-        { location: ["body", "password"], code, message: "", position: null },
+        {
+          location: ["body", "password"],
+          code,
+          message: "",
+          position: null,
+          label: null,
+        },
       ]);
     await save();
 

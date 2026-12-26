@@ -136,6 +136,17 @@ Google is the only one, with OpenID Connect. ORCID is not offered, because it do
 - **Nothing is calculated from a formula yet.** The substances to weigh ([#66](https://github.com/pdasya/sample-hub/issues/66)) and the nominal composition ([#67](https://github.com/pdasya/sample-hub/issues/67)) will need what the notation leaves open: whether at.% and mol% count the added substance itself, what a % without a word means, and which site a dopant takes. `(Bi,Sb)2Te3` and `SnSe:Na` name no amounts at all. That has to be asked for, not guessed.
 - **What a formula cannot say:** charges, vacancies and a sum inside brackets. With a point instead of the dot, `CuSO4.5H2O` is read as 4.5 oxygen atoms. Nobody checks that a variable is also a parameter: an unknown deviation such as δ is none, and a parameter can have a longer name.
 
+### Creating samples
+
+- **One request creates a whole grid.** It has the values of each parameter, and the server creates one sample for each combination of them, except those that the request leaves out. The last parameter changes first, so 20 compositions at 5 temperatures give `ABC-001` to `ABC-005` for the first composition.
+- **The IDs come from a pattern** such as `ABC-###`, where each `#` is a digit of the number. A combination that is left out takes no number. A request can start at any number, to go on with a series.
+- **All samples are created, or none.** If some IDs are taken, the answer is 409 with `labels_taken` and names each of them. The database decides that while it saves, so two people who use the same IDs at the same moment do not get half a series each. IDs are unique in the whole workspace, so the answer can show that a series closed to this person has one.
+- **The request names the `version` of the series,** so that nobody fills a grid whose parameters were changed meanwhile. Creating samples does not raise it.
+- **Values are sent as text,** because a JSON number would turn `0.10` into `0.1`. They are in the unit of the parameter. One that double precision cannot hold is refused.
+- **A combination can occur again in a later request,** for a repeated synthesis, but not twice in one.
+- **Shared fields can be copied from a sample of any series that the person sees:** the storage place, the tags and the person in charge, if that person sees the new series. The composition is not copied, because it depends on the parameters, nor the synthesis or the reason for dropping.
+- **At most 1000 combinations at a time,** those that are left out included. All of them are written in one transaction, with one event.
+
 ### Access to a series
 
 - **Every member of the workspace sees a new series, and only its owner changes it.** The owner can give members a role in it, open it for everyone to edit, or close it.

@@ -1668,6 +1668,74 @@
         }
       }
     },
+    "/api/workspaces/{workspace_id}/series/{series_id}/samples": {
+      "post": {
+        "tags": [
+          "series"
+        ],
+        "summary": "Create Samples",
+        "description": "Creates all samples of the grid or none, and answers in the order of their numbers. The same\ncombination can be created again in another request, for a repeated synthesis. 409 with\n`labels_taken` if samples of the workspace have some of the IDs, whatever the letter case. They\ncan belong to a series that this person does not see. 409 with `edit_conflict` as above.",
+        "operationId": "create_samples",
+        "parameters": [
+          {
+            "name": "series_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Series Id"
+            }
+          },
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewSamples"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CreatedSampleSummary"
+                  },
+                  "title": "Response Create Samples"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/workspaces/{workspace_id}/series/{series_id}/access": {
       "patch": {
         "tags": [
@@ -2227,6 +2295,34 @@
         ],
         "title": "Answer"
       },
+      "CreatedSampleSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/SampleValue"
+            },
+            "type": "array",
+            "title": "Values"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "values"
+        ],
+        "title": "CreatedSampleSummary",
+        "description": "`label` is the sample ID that people write on the container."
+      },
       "Credentials": {
         "properties": {
           "email": {
@@ -2346,6 +2442,17 @@
               }
             ],
             "title": "Position"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
           }
         },
         "type": "object",
@@ -2353,10 +2460,11 @@
           "location",
           "code",
           "message",
-          "position"
+          "position",
+          "label"
         ],
         "title": "ErrorDetail",
-        "description": "One problem in a request. `location` is the path to it, such as `[\"body\", \"label\"]`.\n\n`position` says where in a text the problem starts, for a problem that has such a place. It\ncounts the characters from 0, without the spaces around the text."
+        "description": "One problem in a request. `location` is the path to it, such as `[\"body\", \"label\"]`.\n\n`position` says where in a text the problem starts, for a problem that has such a place. It\ncounts the characters from 0, without the spaces around the text. `label` is the sample ID that\nthe problem is about, for a problem with one."
       },
       "ErrorResponse": {
         "properties": {
@@ -2375,6 +2483,7 @@
               "name_taken",
               "parameter_has_values",
               "too_many_parameters",
+              "labels_taken",
               "last_owner",
               "already_member",
               "wrong_account",
@@ -2407,7 +2516,7 @@
           "details"
         ],
         "title": "ErrorResponse",
-        "description": "The web app chooses its text by `code`. `message` is English text for developers.\n\n- `not_signed_in`: the request needs a session, and there is none or it has ended.\n- `wrong_credentials`: the address or the password is wrong. It is not said which.\n- `too_many_attempts`: refused for now. The header `Retry-After` says for how many seconds.\n- `too_many_codes`: too many wrong codes were entered for this address, so none works for now.\n  `Retry-After` as above.\n- `wrong_code`: the code from the email is wrong and can be entered again.\n- `code_expired`: no code works any more: it is too old, was used, or was entered wrongly too\n  often. A new one can be requested.\n- `forbidden`: the record is visible, but this person may not change it.\n- `not_found`: the record does not exist, or this person may not see it.\n- `edit_conflict`: someone else changed the record after it was loaded.\n- `name_taken`: another parameter of the series, or another step template of the workspace, has\n  this name.\n- `parameter_has_values`: samples have values for the parameter, and not as many as the request\n  agreed to remove.\n- `too_many_parameters`: the series has as many parameters as it can have.\n- `last_owner`: the workspace would be left without an owner. Someone else has to become one\n  first.\n- `already_member`: the invited address belongs to a member of the workspace.\n- `wrong_account`: the invitation is for another address than the one of this account.\n- `invitation_ended`: it was answered, revoked, replaced by a newer one, or has expired.\n- `too_many_invitations`: this person has invited too many people for now. `Retry-After` as\n  above.\n- `external_sign_in_ended`: signing in with another service cannot go on: it was finished, is\n  too old, or belongs to another browser. The person starts again.\n- `provider_failed`: the other service, such as Google, did not confirm who the person is, or\n  did not answer.\n- `validation_error`: `details` lists what is wrong in the request."
+        "description": "The web app chooses its text by `code`. `message` is English text for developers.\n\n- `not_signed_in`: the request needs a session, and there is none or it has ended.\n- `wrong_credentials`: the address or the password is wrong. It is not said which.\n- `too_many_attempts`: refused for now. The header `Retry-After` says for how many seconds.\n- `too_many_codes`: too many wrong codes were entered for this address, so none works for now.\n  `Retry-After` as above.\n- `wrong_code`: the code from the email is wrong and can be entered again.\n- `code_expired`: no code works any more: it is too old, was used, or was entered wrongly too\n  often. A new one can be requested.\n- `forbidden`: the record is visible, but this person may not change it.\n- `not_found`: the record does not exist, or this person may not see it.\n- `edit_conflict`: someone else changed the record after it was loaded.\n- `name_taken`: another parameter of the series, or another step template of the workspace, has\n  this name.\n- `parameter_has_values`: samples have values for the parameter, and not as many as the request\n  agreed to remove.\n- `too_many_parameters`: the series has as many parameters as it can have.\n- `labels_taken`: samples of the workspace already have some of the new IDs. `details` has one\n  entry for each, with its `label`.\n- `last_owner`: the workspace would be left without an owner. Someone else has to become one\n  first.\n- `already_member`: the invited address belongs to a member of the workspace.\n- `wrong_account`: the invitation is for another address than the one of this account.\n- `invitation_ended`: it was answered, revoked, replaced by a newer one, or has expired.\n- `too_many_invitations`: this person has invited too many people for now. `Retry-After` as\n  above.\n- `external_sign_in_ended`: signing in with another service cannot go on: it was finished, is\n  too old, or belongs to another browser. The person starts again.\n- `provider_failed`: the other service, such as Google, did not confirm who the person is, or\n  did not answer.\n- `validation_error`: `details` lists what is wrong in the request."
       },
       "ExternalAccountLink": {
         "properties": {
@@ -2503,6 +2612,35 @@
         ],
         "title": "ExternalSignInStarted",
         "description": "The browser goes to `authorization_url`, a page of the other service."
+      },
+      "GridParameterValues": {
+        "properties": {
+          "parameter_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Parameter Id"
+          },
+          "values": {
+            "items": {
+              "type": "string",
+              "maxLength": 50,
+              "pattern": "^[+-]?[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]{1,3})?$"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Values",
+            "description": "In the unit of the parameter, as text with a decimal point. The decimal places are kept: `0.10` stays `0.10`."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "parameter_id",
+          "values"
+        ],
+        "title": "GridParameterValues",
+        "description": "0.1 and 0.10 are the same value. One that occurs twice is refused with `repeated_value`, and\none that is too large or too small to calculate with, with `value_out_of_range`."
       },
       "GroupAccess": {
         "type": "string",
@@ -2742,6 +2880,72 @@
         ],
         "title": "NewPassword",
         "description": "The rules for the password are the ones of `SignUpRequest`."
+      },
+      "NewSamples": {
+        "properties": {
+          "label_pattern": {
+            "type": "string",
+            "maxLength": 90,
+            "minLength": 1,
+            "title": "Label Pattern",
+            "description": "The sample IDs, with `#` for each digit of the number: `ABC-###` gives `ABC-001`. A longer number takes more digits. A pattern without exactly one place for the number is refused with `label_number`, and an invisible or special character with `label_character` and its `position`."
+          },
+          "first_number": {
+            "type": "integer",
+            "maximum": 999999.0,
+            "minimum": 0.0,
+            "title": "First Number",
+            "default": 1
+          },
+          "parameters": {
+            "items": {
+              "$ref": "#/components/schemas/GridParameterValues"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Parameters",
+            "description": "One sample is created for each combination of the values. The last parameter changes first. A parameter of the series that is missing here stays unknown in the new samples. One that the series does not have is refused with `unknown_parameter`, one that is named twice with `repeated_parameter`, and more than 1000 combinations with `too_many_samples`."
+          },
+          "left_out": {
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Left Out",
+            "description": "Combinations without a sample. Each is the index of a value for every parameter of the request, counted from 0: `[19, 3]` is the 20th value of the first and the 4th of the second. They take no number. A combination that does not exist is refused with `unknown_combination`, and leaving out all of them with `no_samples`.",
+            "default": []
+          },
+          "copy_from_sample_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copy From Sample Id",
+            "description": "A sample of any series in the workspace that this person may see. The new samples get its storage place, its tags and its person in charge, if that person may see this series. The composition is not copied, because it depends on the parameters. Any other ID is refused with `unknown_sample`."
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label_pattern",
+          "parameters",
+          "version"
+        ],
+        "title": "NewSamples",
+        "description": "`version` is the one of the series."
       },
       "NewSeries": {
         "properties": {
@@ -3123,6 +3327,26 @@
         ],
         "title": "RoleChange",
         "description": "`version` is the one of the member that the new role was chosen for."
+      },
+      "SampleValue": {
+        "properties": {
+          "parameter_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Parameter Id"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "parameter_id",
+          "value"
+        ],
+        "title": "SampleValue",
+        "description": "In the unit of the parameter, as text with the decimal places that were typed."
       },
       "SeriesChange": {
         "properties": {
