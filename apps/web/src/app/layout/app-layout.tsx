@@ -36,13 +36,16 @@ export const AppLayout = () => {
   }, [focusPage]);
 
   // The browser does this for a page load, but not when the router swaps the page. Filters, kept in
-  // the query, do not count as another page.
+  // the query, do not count as another page. A redirect belongs to the navigation before it.
   useEffect(() => {
     if (shownPath.current !== pathname) {
       shownPath.current = pathname;
-      focusPage();
+
+      if (navigationType !== NavigationType.Replace) {
+        focusPage();
+      }
     }
-  }, [pathname, focusPage]);
+  }, [pathname, navigationType, focusPage]);
 
   return (
     <div className="min-h-dvh bg-(--color-zinc-50) lg:flex">

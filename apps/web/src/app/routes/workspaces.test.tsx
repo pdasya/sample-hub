@@ -1,5 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -43,6 +44,7 @@ const GROUP: Workspace = {
   version: 1,
   role: "viewer",
 };
+const PERSONAL_TEXT = `${personalSpace.name} · ${personalSpace.access}`;
 const CREATED_ID = "00000000-0000-0000-0000-0000000000a3";
 
 /** Stands in for the API. `createAnswer` replaces its answer to a new workspace. */
@@ -140,7 +142,7 @@ const openMenu = async (name: string) => {
 };
 
 const openForm = async () => {
-  const menu = await openMenu(personalSpace.name);
+  const menu = await openMenu(PERSONAL_TEXT);
   fireEvent.click(menu.getByRole("menuitem", { name: newSpace.title }));
 
   return screen.findByLabelText<HTMLInputElement>(newSpace.name);
@@ -156,7 +158,7 @@ const create = (name: string) => {
 test("the address without a workspace leads to the personal one", async () => {
   await open(PATHS.home);
 
-  expect(await findSwitcher(personalSpace.name)).toBeTruthy();
+  expect(await findSwitcher(PERSONAL_TEXT)).toBeTruthy();
   expect(currentPath()).toBe(workspacePaths(PERSONAL.id).home);
 });
 
@@ -209,7 +211,7 @@ test("the menu lists each workspace with the role and marks the open one", async
 
 test("the keyboard opens another workspace, and the focus follows to its page", async () => {
   await open(workspacePaths(PERSONAL.id).series);
-  const menu = await openMenu(personalSpace.name);
+  const menu = await openMenu(PERSONAL_TEXT);
   const [personal, group] = menu.getAllByRole("menuitem");
   await waitFor(() => {
     expect(document.activeElement).toBe(personal);
@@ -274,7 +276,7 @@ test.each([
   expect(currentPath()).toBe(workspacePaths(PERSONAL.id).home);
 });
 
-test("cancelling returns to the button, also while the workspace is being created", async () => {
+test("closing the form returns to the button, also while the workspace is being created", async () => {
   let letAnswer: () => void = () => undefined;
   const isAllowed = new Promise<void>((resolve) => {
     letAnswer = resolve;
@@ -287,23 +289,64 @@ test("cancelling returns to the button, also while the workspace is being create
   };
   server.createAnswer = async () => {
     await isAllowed;
+    server.workspaces = [...server.workspaces, created];
 
     return Response.json(created, { status: 201 });
   };
   await open(workspacePaths(PERSONAL.id).home);
   await openForm();
   create("Invented Lab");
-  fireEvent.click(screen.getByRole("button", { name: newSpace.cancel }));
-  const switcher = await findSwitcher(personalSpace.name);
+  await waitFor(() => {
+    expect(screen.queryByRole("button", { name: newSpace.cancel })).toBeNull();
+  });
+  fireEvent.keyDown(screen.getByLabelText(newSpace.name), { key: "Escape" });
+  const switcher = await findSwitcher(PERSONAL_TEXT);
   await waitFor(() => {
     expect(document.activeElement).toBe(switcher);
   });
 
   letAnswer();
 
-  const menu = await openMenu(personalSpace.name);
+  const menu = await openMenu(PERSONAL_TEXT);
   expect(
     await menu.findByRole("menuitem", { name: /Invented Lab/ }),
   ).toBeTruthy();
   expect(currentPath()).toBe(workspacePaths(PERSONAL.id).home);
+});
+
+test("after a lost answer the menu shows whether the workspace was saved", async () => {
+  server.createAnswer = () => {
+    server.workspaces = [
+      ...server.workspaces,
+      { ...GROUP, id: CREATED_ID, name: "Invented Lab" },
+    ];
+
+    throw new TypeError("Failed to fetch");
+  };
+  await open(workspacePaths(PERSONAL.id).home);
+  await openForm();
+  create("Invented Lab");
+  await screen.findByText(SHARED_STRINGS.failedChange.lostConnection.title);
+  fireEvent.click(screen.getByRole("button", { name: newSpace.cancel }));
+  await waitFor(() => {
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  const menu = await openMenu(PERSONAL_TEXT);
+  expect(
+    await menu.findByRole("menuitem", { name: /Invented Lab/ }),
+  ).toBeTruthy();
+});
+
+test("the form closes when Back changes the page behind it", async () => {
+  await open(workspacePaths(GROUP.id).series);
+  await findSwitcher("Invented Group");
+  await act(() => router.navigate(workspacePaths(PERSONAL.id).home));
+  await openForm();
+
+  await act(() => router.navigate(-1));
+
+  await waitFor(() => {
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
 });

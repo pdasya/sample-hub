@@ -27,18 +27,16 @@ export const NewWorkspaceForm = ({
   const create = useMutation({
     mutationFn: (body: Schema<"WorkspaceName">) =>
       apiRequest("post", "/api/workspaces", { body }),
-    onSuccess: async (workspace) => {
-      // A list that was asked for before would arrive without the new workspace.
-      await queryClient.cancelQueries({ queryKey: workspacesQuery.queryKey });
-      queryClient.setQueryData(workspacesQuery.queryKey, (workspaces = []) => [
-        ...workspaces,
-        workspace,
-      ]);
-    },
     onError: (error) => {
       if (isNameRefused(error)) {
         name.current?.focus();
       }
+    },
+    // Also after a failure: the workspace may have been saved although the answer was lost.
+    onSettled: () => {
+      void queryClient.invalidateQueries({
+        queryKey: workspacesQuery.queryKey,
+      });
     },
   });
 
@@ -56,7 +54,22 @@ export const NewWorkspaceForm = ({
       name.current?.focus();
     } else {
       // Not in `useMutation`: there it would also run after the person has closed the form.
-      create.mutate({ name: typedName }, { onSuccess: onCreated });
+      create.mutate(
+        { name: typedName },
+        {
+          onSuccess: (workspace) => {
+            // Without waiting for the list, which would delay opening the workspace.
+            queryClient.setQueryData(
+              workspacesQuery.queryKey,
+              (workspaces = []) => [
+                ...workspaces.filter(({ id }) => id !== workspace.id),
+                workspace,
+              ],
+            );
+            onCreated(workspace);
+          },
+        },
+      );
     }
   };
 
@@ -89,7 +102,9 @@ export const NewWorkspaceForm = ({
       />
       <DialogFooter>
         <DialogClose asChild>
-          <Button variant="outline">{STRINGS.cancel}</Button>
+          <Button variant="outline">
+            {create.isPending ? STRINGS.close : STRINGS.cancel}
+          </Button>
         </DialogClose>
         <Button
           type="submit"

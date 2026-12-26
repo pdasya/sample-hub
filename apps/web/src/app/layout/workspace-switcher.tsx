@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { CheckIcon, ChevronsUpDownIcon, PlusIcon } from "lucide-react";
 import { type ComponentProps, useId, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 
 import type { Schema } from "@shared/api";
 import { workspacePaths } from "@shared/config";
@@ -53,6 +53,12 @@ const WorkspaceItem = ({
   </DropdownMenuItem>
 );
 
+/** A shared workspace can be called "Personal" too. */
+const openWorkspaceText = (workspace: Workspace) =>
+  workspace.is_personal
+    ? `${workspaceName(workspace)} · ${APP_STRINGS.personalSpace.access}`
+    : workspaceName(workspace);
+
 /** The menu passes the other properties. */
 const SwitcherButton = ({
   labelId,
@@ -86,6 +92,14 @@ export const WorkspaceSwitcher = ({ focusPage }: { focusPage: () => void }) => {
   const { data: workspaces } = useQuery(workspacesQuery);
   const openWorkspace = useOpenWorkspace();
   const [isCreating, setIsCreating] = useState(false);
+  // Closes the form on every navigation, such as the browser's Back.
+  const { key } = useLocation();
+  const [shownKey, setShownKey] = useState(key);
+
+  if (key !== shownKey) {
+    setShownKey(key);
+    setIsCreating(false);
+  }
   const trigger = useRef<HTMLButtonElement>(null);
   /** Where the focus goes when the menu closes. By default it returns to the button. */
   const focusAfterMenu = useRef<(() => void) | undefined>(undefined);
@@ -110,7 +124,7 @@ export const WorkspaceSwitcher = ({ focusPage }: { focusPage: () => void }) => {
             text={
               openWorkspace === undefined
                 ? APP_STRINGS.chooseSpace
-                : workspaceName(openWorkspace)
+                : openWorkspaceText(openWorkspace)
             }
           />
         </DropdownMenuTrigger>
@@ -154,6 +168,11 @@ export const WorkspaceSwitcher = ({ focusPage }: { focusPage: () => void }) => {
         focusPage={focusPage}
         focusTrigger={() => {
           trigger.current?.focus();
+
+          // Hidden if the window became wide or narrow in the meantime.
+          if (document.activeElement !== trigger.current) {
+            focusPage();
+          }
         }}
       />
     </div>
