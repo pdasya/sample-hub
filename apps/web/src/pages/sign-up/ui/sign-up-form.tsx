@@ -1,20 +1,19 @@
 import { useMutation } from "@tanstack/react-query";
-import { CheckIcon } from "lucide-react";
-import { type Ref, type SubmitEvent, useEffect, useRef, useState } from "react";
+import { type SubmitEvent, useEffect, useRef, useState } from "react";
 
 import { apiRequest, type Schema } from "@shared/api";
 import { SHARED_STRINGS } from "@shared/config";
+import { passwordLength } from "@shared/lib/new-password";
 import { Button } from "@shared/ui/button";
 import { FailureAlert } from "@shared/ui/failure-alert";
 import { Field } from "@shared/ui/field";
+import { NewPasswordField } from "@shared/ui/new-password-field";
 
 import { SIGN_UP_STRINGS } from "../config/strings";
 import { failureTexts } from "../model/failure-texts";
 import {
   findProblems,
-  isLongEnough,
-  passwordLength,
-  Problem,
+  NameProblem,
   readProblems,
   type SignUpProblems,
 } from "../model/sign-up-problems";
@@ -24,86 +23,15 @@ type SignUpValues = Schema<"SignUpRequest">;
 const hasProblems = (problems: SignUpProblems) =>
   Object.keys(problems).length > 0;
 
-const nameError = (problem: Problem | undefined) => {
+const nameError = (problem: NameProblem | undefined) => {
   if (problem === undefined) {
     return undefined;
   }
 
-  return problem === Problem.Missing
+  return problem === NameProblem.Missing
     ? SIGN_UP_STRINGS.nameMissing
     : SIGN_UP_STRINGS.nameInvalid;
 };
-
-/** The text about the length follows the typing and goes away when the password is long enough. */
-const passwordError = (problem: Problem | undefined, length: number) => {
-  switch (problem) {
-    case undefined:
-      return undefined;
-    case Problem.TooShort:
-      return isLongEnough(length)
-        ? undefined
-        : SIGN_UP_STRINGS.passwordTooShort(length);
-    case Problem.TooEasy:
-      return SIGN_UP_STRINGS.passwordTooEasy;
-    default:
-      return SIGN_UP_STRINGS.passwordInvalid;
-  }
-};
-
-/** Leaves out the rule about the length while the error says the same. */
-const PasswordRules = ({
-  length,
-  isTooShortShown,
-}: {
-  length: number;
-  isTooShortShown: boolean;
-}) => (
-  <>
-    {isLongEnough(length) && (
-      <p className="m-0 flex items-center gap-1 text-success-foreground">
-        <CheckIcon aria-hidden="true" className="size-3 flex-none" />
-        {SIGN_UP_STRINGS.passwordLongEnough}
-      </p>
-    )}
-    {!isLongEnough(length) && !isTooShortShown && (
-      <p className="m-0">{SIGN_UP_STRINGS.passwordLength}</p>
-    )}
-    <p className="m-0">{SIGN_UP_STRINGS.passwordNotEmail}</p>
-  </>
-);
-
-const PasswordField = ({
-  ref,
-  problem,
-  length,
-  onLengthChange,
-  defaultValue,
-}: {
-  ref: Ref<HTMLInputElement>;
-  problem: Problem | undefined;
-  length: number;
-  onLengthChange: (length: number) => void;
-  defaultValue: string;
-}) => (
-  <Field
-    ref={ref}
-    label={SIGN_UP_STRINGS.password}
-    hint={
-      <PasswordRules
-        length={length}
-        isTooShortShown={problem === Problem.TooShort}
-      />
-    }
-    error={passwordError(problem, length)}
-    type="password"
-    name="password"
-    autoComplete="new-password"
-    defaultValue={defaultValue}
-    onChange={(event) => {
-      onLengthChange(passwordLength(event.target.value));
-    }}
-  />
-);
 
 export const SignUpForm = ({
   initialValues,
@@ -204,11 +132,13 @@ export const SignUpForm = ({
         placeholder={SHARED_STRINGS.emailPlaceholder}
         defaultValue={initialValues.email}
       />
-      <PasswordField
+      <NewPasswordField
         ref={password}
+        label={SIGN_UP_STRINGS.password}
         problem={problems.password}
         length={length}
         onLengthChange={setLength}
+        isSending={signUp.isPending}
         defaultValue={initialValues.password}
       />
       <Button

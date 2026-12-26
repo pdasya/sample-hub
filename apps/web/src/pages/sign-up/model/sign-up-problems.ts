@@ -1,68 +1,48 @@
-import { ApiError, ApiErrorCode, type Schema } from "@shared/api";
+import { readDetails, type Schema } from "@shared/api";
+import { looksLikeEmail } from "@shared/lib/email";
+import {
+  findPasswordProblem,
+  type PasswordProblem,
+  readPasswordProblem,
+} from "@shared/lib/new-password";
 
-type SignUpValues = Schema<"SignUpRequest">;
-
-export enum Problem {
+export enum NameProblem {
   Missing,
-  TooShort,
-  TooEasy,
   Invalid,
 }
 
 /** What is wrong with each field. A field that is fine is left out. */
-export type SignUpProblems = Partial<Record<keyof SignUpValues, Problem>>;
-
-/** The code of the API for a password that is long enough, but easy to guess. */
-enum DetailCode {
-  WeakPassword = "weak_password",
+export interface SignUpProblems {
+  name?: NameProblem;
+  email?: true;
+  password?: PasswordProblem;
 }
-
-const PASSWORD_MIN_LENGTH = 15;
-
-/** Catches slips. Which addresses are accepted is decided by the API. */
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-/** Counts like the API: devices send "é" as one character or as two, and an emoji has two units. */
-export const passwordLength = (password: string) =>
-  Array.from(password.normalize("NFC")).length;
-
-export const isLongEnough = (length: number) => length >= PASSWORD_MIN_LENGTH;
 
 /** What can be seen without the API, which checks everything again and more. */
 export const findProblems = ({
   name,
   email,
   password,
-}: SignUpValues): SignUpProblems => ({
-  ...(name === "" && { name: Problem.Missing }),
-  ...(!EMAIL_PATTERN.test(email) && { email: Problem.Invalid }),
-  ...(!isLongEnough(passwordLength(password)) && {
-    password: Problem.TooShort,
-  }),
-});
+}: Schema<"SignUpRequest">): SignUpProblems => {
+  const passwordProblem = findPasswordProblem(password);
 
-const FIELDS = ["name", "email", "password"] as const;
+  return {
+    ...(name === "" && { name: NameProblem.Missing }),
+    ...(!looksLikeEmail(email) && { email: true }),
+    ...(passwordProblem !== undefined && { password: passwordProblem }),
+  };
+};
 
 /** The fields that the API refused. Empty if the request failed for another reason. */
 export const readProblems = (error: Error): SignUpProblems => {
-  if (
-    !(error instanceof ApiError) ||
-    error.code !== ApiErrorCode.ValidationError
-  ) {
-    return {};
-  }
-  const problems: SignUpProblems = {};
+  const refused = new Set(
+    readDetails(error).map(({ location }) => location[1]),
+  );
+  const passwordProblem = readPasswordProblem(error);
 
-  for (const { location, code } of error.details) {
-    const field = FIELDS.find((name) => location[1] === name);
-
-    if (field !== undefined) {
-      problems[field] =
-        code === (DetailCode.WeakPassword as string)
-          ? Problem.TooEasy
-          : Problem.Invalid;
-    }
-  }
-
-  return problems;
+  return {
+    ...(refused.has("name") && { name: NameProblem.Invalid }),
+    ...(refused.has("email") && { email: true }),
+    ...(passwordProblem !== undefined && { password: passwordProblem }),
+  };
 };

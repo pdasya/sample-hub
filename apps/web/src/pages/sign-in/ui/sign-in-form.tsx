@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type SubmitEvent, useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
 
 import {
   ApiError,
@@ -8,7 +9,7 @@ import {
   type Schema,
   startSession,
 } from "@shared/api";
-import { SHARED_STRINGS } from "@shared/config";
+import { PATHS, SHARED_STRINGS } from "@shared/config";
 import { Button } from "@shared/ui/button";
 import { FailureAlert } from "@shared/ui/failure-alert";
 import { Field } from "@shared/ui/field";
@@ -77,13 +78,13 @@ export const SignInForm = () => {
     };
     setInvalid(nowInvalid);
 
-    if (nowInvalid.email) {
-      email.current?.focus();
-    } else if (nowInvalid.password) {
-      password.current?.focus();
-    } else {
+    if (!nowInvalid.email && !nowInvalid.password) {
       signIn.mutate(credentials);
+
+      return;
     }
+    signIn.reset();
+    (nowInvalid.email ? email : password).current?.focus();
   };
 
   return (
@@ -106,8 +107,14 @@ export const SignInForm = () => {
       <Field
         ref={password}
         label={SIGN_IN_STRINGS.password}
+        labelAction={
+          <Link to={PATHS.resetPassword} className="text-foreground underline">
+            {SIGN_IN_STRINGS.forgotPassword}
+          </Link>
+        }
         error={invalid.password ? SIGN_IN_STRINGS.passwordMissing : undefined}
         type="password"
+        isSending={signIn.isPending}
         name="password"
         autoComplete="current-password"
       />

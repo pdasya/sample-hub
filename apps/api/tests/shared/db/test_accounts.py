@@ -14,6 +14,7 @@ from sample_hub_api.shared.db.accounts import (
     AccountPassword,
     AccountSession,
     EmailAttempts,
+    PasswordResetAttempts,
 )
 from sample_hub_api.shared.db.base import Base
 from tests.factories import make_account
@@ -210,3 +211,48 @@ async def test_database_refuses_a_wrong_count_of_emails(
 
     with pytest.raises(IntegrityError, match=constraint):
         await add(session, EmailAttempts(**{**valid, **values}))
+
+
+@pytest.mark.parametrize(
+    ("values", "constraint"),
+    [
+        ({"email": "person"}, "password_resets_email_check"),
+        ({"code_hash": "123456"}, "password_resets_code_hash_check"),
+        ({"code_attempts": -1}, "password_resets_code_attempts_check"),
+    ],
+)
+async def test_database_refuses_a_wrong_password_reset(
+    session: AsyncSession, values: dict[str, Any], constraint: str
+) -> None:
+    valid = {
+        "email": "person@example.com",
+        "code_hash": "$argon2id$invented",
+        "code_attempts": 0,
+    }
+    # Plain SQL, because the model refuses a value that is not hashed before it is sent.
+    insert = text(
+        "INSERT INTO password_resets (email, code_hash, code_attempts, code_expires_at)"
+        " VALUES (:email, :code_hash, :code_attempts, now())"
+    )
+    await session.execute(insert, valid)
+
+    with pytest.raises(IntegrityError, match=constraint):
+        await session.execute(insert, {**valid, **values})
+
+
+@pytest.mark.parametrize(
+    ("values", "constraint"),
+    [
+        ({"email_hash": b"person@example.com"}, "password_reset_attempts_email_hash_check"),
+        ({"attempts": 0}, "password_reset_attempts_attempts_check"),
+        ({}, "password_reset_attempts_email_hash_key"),
+    ],
+)
+async def test_database_refuses_a_wrong_count_of_reset_codes(
+    session: AsyncSession, values: dict[str, Any], constraint: str
+) -> None:
+    valid = {"email_hash": TOKEN_HASH, "attempts": 1, "resets_at": in_an_hour()}
+    await add(session, PasswordResetAttempts(**valid))
+
+    with pytest.raises(IntegrityError, match=constraint):
+        await add(session, PasswordResetAttempts(**{**valid, **values}))

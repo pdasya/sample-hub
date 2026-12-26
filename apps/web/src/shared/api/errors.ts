@@ -7,6 +7,7 @@ export enum ApiErrorCode {
   NotSignedIn = "not_signed_in",
   WrongCredentials = "wrong_credentials",
   TooManyAttempts = "too_many_attempts",
+  TooManyCodes = "too_many_codes",
   WrongCode = "wrong_code",
   CodeExpired = "code_expired",
   Forbidden = "forbidden",
@@ -40,6 +41,12 @@ export class ApiError extends Error {
     this.details = details ?? [];
   }
 }
+
+/** The details of a request that the API found wrong. Empty if it failed for another reason. */
+export const readDetails = (error: Error | null) =>
+  error instanceof ApiError && error.code === ApiErrorCode.ValidationError
+    ? error.details
+    : [];
 
 interface ApiErrorFields {
   code: ApiErrorCode;

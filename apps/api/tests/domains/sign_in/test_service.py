@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from sample_hub_api.domains.sign_in import service
-from sample_hub_api.shared.auth.attempts import TooManyAttemptsError
+from sample_hub_api.shared.auth.attempts import SIGN_IN_LIMIT, TooManyAttemptsError
 from sample_hub_api.shared.db.accounts import SignInAttempts
 
 
@@ -31,7 +31,7 @@ async def test_simultaneous_attempts_do_not_pass_the_limit(
 
     # Each attempt has its own connection, so its rows are committed and removed here.
     try:
-        results = await asyncio.gather(*(attempt() for _ in range(service.MAX_ATTEMPTS + 5)))
+        results = await asyncio.gather(*(attempt() for _ in range(SIGN_IN_LIMIT.max_attempts + 5)))
         async with AsyncSession(engine) as session:
             stored = (await session.scalars(select(SignInAttempts.attempts))).one()
     finally:
@@ -40,6 +40,6 @@ async def test_simultaneous_attempts_do_not_pass_the_limit(
             await session.commit()
         await engine.dispose()
 
-    assert results.count("WrongCredentialsError") == service.MAX_ATTEMPTS
+    assert results.count("WrongCredentialsError") == SIGN_IN_LIMIT.max_attempts
     assert results.count("TooManyAttemptsError") == 5
-    assert stored == service.MAX_ATTEMPTS
+    assert stored == SIGN_IN_LIMIT.max_attempts

@@ -6,6 +6,7 @@ export const SIGN_IN_STRINGS = localized({
     email: "Email",
     password: "Password",
     passwordMissing: "Enter your password",
+    forgotPassword: "Forgot password?",
     submit: "Sign in",
     submitting: "Signing in…",
     noAccount: "No account yet?",

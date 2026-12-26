@@ -51,5 +51,9 @@ async def end_session(session: AsyncSession, token: str) -> None:
     )
 
 
+async def end_all_sessions(session: AsyncSession, account_id: UUID) -> None:
+    await session.execute(delete(AccountSession).where(AccountSession.account_id == account_id))
+
+
 async def delete_expired_sessions(session: AsyncSession) -> None:
     await session.execute(delete(AccountSession).where(AccountSession.expires_at <= func.now()))

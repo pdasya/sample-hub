@@ -6,6 +6,7 @@ What stays on the server is the role `sample_hub_api`, which the migrations crea
 """
 
 import os
+import re
 from collections.abc import AsyncIterator, Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -127,6 +128,11 @@ class Outbox:
 
     def send_soon(self, email: Email) -> None:
         self.emails.append(email)
+
+    def last_code(self) -> str:
+        """The code in the newest email."""
+        (code,) = re.findall(r"\b\d{6}\b", self.emails[-1].text)
+        return str(code)
 
 
 @pytest.fixture

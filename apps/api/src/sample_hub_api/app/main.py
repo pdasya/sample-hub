@@ -8,6 +8,7 @@ from fastapi.routing import APIRoute
 
 from sample_hub_api.app.settings import Settings
 from sample_hub_api.domains.health.router import router as health_router
+from sample_hub_api.domains.password_reset.router import router as password_reset_router
 from sample_hub_api.domains.sign_in.router import router as sign_in_router
 from sample_hub_api.domains.sign_up.router import router as sign_up_router
 from sample_hub_api.domains.workspaces.router import router as workspaces_router
@@ -71,5 +72,6 @@ def create_app() -> FastAPI:
     app.include_router(health_router, prefix="/api")
     app.include_router(sign_in_router, prefix="/api")
     app.include_router(sign_up_router, prefix="/api")
+    app.include_router(password_reset_router, prefix="/api")
     app.include_router(workspaces_router, prefix="/api")
     return app

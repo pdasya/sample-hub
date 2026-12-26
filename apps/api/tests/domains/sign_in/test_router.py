@@ -8,7 +8,7 @@ from httpx2 import AsyncClient, Response
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from sample_hub_api.domains.sign_in.service import MAX_ATTEMPTS
+from sample_hub_api.shared.auth.attempts import SIGN_IN_LIMIT
 from sample_hub_api.shared.db.accounts import Account, AccountSession, SignInAttempts
 from sample_hub_api.shared.http.sign_in import SessionCookie
 from tests.factories import PASSWORD, make_account, make_account_with_password
@@ -166,7 +166,7 @@ async def test_too_many_failures_block_the_address(
     if has_account:
         await make_account_with_password(session, email=email)
     other = await make_account_with_password(session)
-    for _ in range(MAX_ATTEMPTS):
+    for _ in range(SIGN_IN_LIMIT.max_attempts):
         assert (await sign_in(email, "another-password")).status_code == 401
 
     blocked = await sign_in(email.lower())
@@ -178,7 +178,7 @@ async def test_too_many_failures_block_the_address(
 
 async def test_block_ends_with_its_time(session: AsyncSession, sign_in: SignIn) -> None:
     account = await make_account_with_password(session)
-    for _ in range(MAX_ATTEMPTS + 1):
+    for _ in range(SIGN_IN_LIMIT.max_attempts + 1):
         await sign_in(account.email, "another-password")
     await session.execute(update(SignInAttempts).values(resets_at=func.now()))
 
@@ -188,7 +188,7 @@ async def test_block_ends_with_its_time(session: AsyncSession, sign_in: SignIn) 
 
 async def test_success_starts_the_count_anew(session: AsyncSession, sign_in: SignIn) -> None:
     account = await make_account_with_password(session)
-    for _ in range(MAX_ATTEMPTS - 1):
+    for _ in range(SIGN_IN_LIMIT.max_attempts - 1):
         await sign_in(account.email, "another-password")
 
     assert (await sign_in(account.email)).status_code == 200

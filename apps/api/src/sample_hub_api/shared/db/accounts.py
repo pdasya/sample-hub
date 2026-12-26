@@ -1,4 +1,4 @@
-"""Accounts, the ways of signing in to them, sessions, and signing up.
+"""Accounts, the ways of signing in to them, sessions, signing up, and resetting a password.
 
 An account knows nothing about how its person signs in. Each way of signing in has a table of its
 own that points at the account, so another way, such as a university sign-in, is one more table.
@@ -120,6 +120,26 @@ class SignUp(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+class PasswordReset(Base):
+    """Someone who asked for a new password and has not yet entered the code from the email.
+
+    An address without an account gets a row too, so that the answers do not differ. Its code is
+    never sent.
+    """
+
+    __tablename__ = "password_resets"
+    __table_args__ = (
+        CheckConstraint(_EMAIL_CHECK, name="email"),
+        CheckConstraint("starts_with(code_hash, '$argon2id$')", name="code_hash"),
+        CheckConstraint("code_attempts >= 0", name="code_attempts"),
+    )
+
+    email: Mapped[str]
+    code_hash: Mapped[str] = mapped_column(Argon2idHash)
+    code_attempts: Mapped[int] = mapped_column(server_default=text("0"))
+    code_expires_at: Mapped[datetime]
+
+
 class AttemptsMixin:
     """Counts attempts with one address. Addresses without an account are counted too, or the limit
     would show which ones have one.
@@ -147,6 +167,17 @@ class EmailAttempts(AttemptsMixin, Base):
     """How often an email to one mailbox was asked for."""
 
     __tablename__ = "email_attempts"
+    __table_args__ = (
+        UniqueConstraint("email_hash"),
+        CheckConstraint("octet_length(email_hash) = 32", name="email_hash"),
+        CheckConstraint("attempts > 0", name="attempts"),
+    )
+
+
+class PasswordResetAttempts(AttemptsMixin, Base):
+    """How often a code for a new password was entered for one address since the last right one."""
+
+    __tablename__ = "password_reset_attempts"
     __table_args__ = (
         UniqueConstraint("email_hash"),
         CheckConstraint("octet_length(email_hash) = 32", name="email_hash"),
