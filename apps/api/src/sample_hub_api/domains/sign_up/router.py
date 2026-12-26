@@ -10,8 +10,8 @@ from sample_hub_api.domains.sign_up import service
 from sample_hub_api.domains.sign_up.schemas import SignUpCode, SignUpRequest, SignUpStarted
 from sample_hub_api.shared.auth.attempts import TooManyAttemptsError
 from sample_hub_api.shared.auth.codes import CodeExpiredError, WrongCodeError
-from sample_hub_api.shared.email.mailer import Mailer, get_mailer
 from sample_hub_api.shared.http.codes import refused_code
+from sample_hub_api.shared.http.mailer import RequestMailer
 from sample_hub_api.shared.http.session import DatabaseSession
 from sample_hub_api.shared.http.sign_in import (
     CurrentAccount,
@@ -28,7 +28,7 @@ router = APIRouter(prefix="/sign-ups", tags=["sign-up"])
 async def start_sign_up(
     request: SignUpRequest,
     session: DatabaseSession,
-    mailer: Annotated[Mailer, Depends(get_mailer)],
+    mailer: RequestMailer,
 ) -> SignUpStarted:
     """Sends an email with a code of 6 digits. The account is created when the code is entered.
 
@@ -49,7 +49,7 @@ async def start_sign_up(
 async def send_new_code(
     sign_up_id: UUID,
     session: DatabaseSession,
-    mailer: Annotated[Mailer, Depends(get_mailer)],
+    mailer: RequestMailer,
 ) -> None:
     """Sends a new code, and the old one stops working.
 

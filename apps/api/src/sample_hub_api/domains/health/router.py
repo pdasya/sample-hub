@@ -7,8 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from sample_hub_api.domains.health.schemas import Readiness
 from sample_hub_api.domains.health.service import check_readiness
-from sample_hub_api.shared.db.engine import get_engine
 from sample_hub_api.shared.files.store import FileStore, get_file_store
+from sample_hub_api.shared.http.session import get_engine
 
 router = APIRouter(tags=["health"])
 

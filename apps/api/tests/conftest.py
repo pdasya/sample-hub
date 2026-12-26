@@ -7,9 +7,10 @@ What stays on the server is the role `sample_hub_api`, which the migrations crea
 
 import os
 import re
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import cast
 from uuid import uuid4
 
 import psycopg
@@ -18,15 +19,19 @@ from alembic import command
 from alembic.config import Config
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
+from procrastinate import JobContext
+from procrastinate.jobs import Job
 from psycopg import sql
-from sqlalchemy import URL, make_url
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy import URL, make_url, text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from sample_hub_api.app.main import create_app
-from sample_hub_api.shared.email.mailer import Email, get_mailer
+from sample_hub_api.shared.email.mailer import Email, Mailer
+from sample_hub_api.shared.http.mailer import get_mailer
 from sample_hub_api.shared.http.session import get_session
 from sample_hub_api.shared.http.sign_in import SessionCookie, get_session_cookie
+from sample_hub_api.shared.jobs import WorkerResources, job_queue
 
 DEFAULT_SERVER_URL = "postgresql+psycopg://sample_hub:sample_hub@localhost:5432/sample_hub"
 POSTGRES_MAJOR = 18
@@ -129,6 +134,9 @@ class Outbox:
     def send_soon(self, email: Email) -> None:
         self.emails.append(email)
 
+    async def send(self, email: Email) -> None:
+        self.emails.append(email)
+
     def last_code(self) -> str:
         """The code in the newest email."""
         (code,) = re.findall(r"\b\d{6}\b", self.emails[-1].text)
@@ -138,6 +146,37 @@ class Outbox:
 @pytest.fixture
 def outbox() -> Outbox:
     return Outbox()
+
+
+type RunJobs = Callable[[], Awaitable[None]]
+
+
+@pytest.fixture
+def run_jobs(session: AsyncSession, outbox: Outbox) -> RunJobs:
+    """Runs the jobs that were added in the transaction of the test. No worker can see them."""
+
+    async def run() -> None:
+        sessions = async_sessionmaker(
+            await session.connection(),
+            expire_on_commit=False,
+            join_transaction_mode="create_savepoint",
+        )
+        resources = WorkerResources(sessions=sessions, mailer=cast(Mailer, outbox))
+        jobs = await session.execute(
+            text("DELETE FROM procrastinate_jobs WHERE status = 'todo' RETURNING *")
+        )
+        for row in sorted(jobs.mappings().all(), key=lambda row: row["id"]):
+            job = Job.from_row({**row, "queueing_lock": None})
+            context = JobContext(
+                app=job_queue,
+                job=job,
+                start_timestamp=0,
+                additional_context=resources.as_context(),
+                abort_reason=lambda: None,
+            )
+            await job_queue.tasks[job.task_name](context, **job.task_kwargs)
+
+    return run
 
 
 @pytest.fixture

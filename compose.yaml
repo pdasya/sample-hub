@@ -62,7 +62,7 @@ services:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
-    environment:
+    environment: &api-environment
       SAMPLE_HUB_DATABASE_URL: postgresql+psycopg://sample_hub_api:sample_hub_api@db:5432/sample_hub
       # Safari refuses a Secure cookie on http://localhost.
       SAMPLE_HUB_SESSION_COOKIE_SECURE: "false"
@@ -99,6 +99,33 @@ services:
     develop:
       watch:
         - action: sync
+          path: apps/api/src
+          target: /repo/apps/api/src
+          ignore: [__pycache__/]
+        - action: rebuild
+          path: apps/api/pyproject.toml
+        - action: rebuild
+          path: uv.lock
+
+  # Runs the stored jobs, such as emails that must not get lost.
+  worker:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    command: ["python", "-m", "sample_hub_api.app.worker"]
+    environment: *api-environment
+    # It stops when it loses the database.
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      mail:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    develop:
+      watch:
+        - action: sync+restart
           path: apps/api/src
           target: /repo/apps/api/src
           ignore: [__pycache__/]

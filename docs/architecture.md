@@ -15,22 +15,22 @@ Sample Hub is one application with a small core. Analysis tools such as SeeBand,
 
 ## Stack
 
-| Part                        | Choice                                                                     |
-| --------------------------- | -------------------------------------------------------------------------- |
-| Interface                   | React, TypeScript, Vite, Tailwind and shadcn, as in seeband-web            |
-| Navigation in the web app   | React Router, with the routes listed in code                               |
-| Matrix of samples and steps | TanStack Table                                                             |
-| Tests of the web app        | Vitest with Testing Library and jsdom, as in seeband-web                   |
-| API                         | Python and FastAPI                                                         |
-| Requests of the web app     | openapi-fetch with the generated types, and TanStack Query                 |
-| API types                   | TypeScript types generated from the API's OpenAPI description              |
-| Database                    | PostgreSQL 18, with SQLAlchemy and Alembic                                 |
-| Files                       | Behind an S3-compatible interface, so that the host can change             |
-| Job queue                   | Procrastinate, which keeps it in PostgreSQL, once a stored queue is needed |
-| Email                       | SMTP, with Mailpit as the local mail server                                |
-| Sign-in                     | Email and password. University sign-in can be added later                  |
-| Repository                  | Public, separate from seeband-web                                          |
-| Hosting                     | Cloud, provider not chosen. Docker Compose on a local machine until then   |
+| Part                        | Choice                                                                   |
+| --------------------------- | ------------------------------------------------------------------------ |
+| Interface                   | React, TypeScript, Vite, Tailwind and shadcn, as in seeband-web          |
+| Navigation in the web app   | React Router, with the routes listed in code                             |
+| Matrix of samples and steps | TanStack Table                                                           |
+| Tests of the web app        | Vitest with Testing Library and jsdom, as in seeband-web                 |
+| API                         | Python and FastAPI                                                       |
+| Requests of the web app     | openapi-fetch with the generated types, and TanStack Query               |
+| API types                   | TypeScript types generated from the API's OpenAPI description            |
+| Database                    | PostgreSQL 18, with SQLAlchemy and Alembic                               |
+| Files                       | Behind an S3-compatible interface, so that the host can change           |
+| Job queue                   | Procrastinate, which keeps it in PostgreSQL                              |
+| Email                       | SMTP, with Mailpit as the local mail server                              |
+| Sign-in                     | Email and password. University sign-in can be added later                |
+| Repository                  | Public, separate from seeband-web                                        |
+| Hosting                     | Cloud, provider not chosen. Docker Compose on a local machine until then |
 
 No real data is uploaded until the university's rules on keeping it in the cloud are known.
 
@@ -68,7 +68,7 @@ Decided on 2026-12-25: the API uses SQLAlchemy asynchronously (`AsyncSession`), 
 - **Each sign-up has its own password and code.** Whoever signs up with the address of someone else neither gets the code nor changes the sign-up of its owner.
 - **Signing up does not say whether an address has an account either.** A known address goes through the same steps with the same answers, and only the email differs. It is sent apart from the request, so the time of the answer shows nothing.
 - **A forgotten password is replaced with a code from an email,** with the same length, lifetime and number of attempts as at sign-up. The code and the new password are sent together, so nothing between the two steps has to be kept or protected. The code belongs to the request that asked for it, so a stranger who asks for another one does not make the owner's code useless. Earlier codes work until they expire or one of them is used.
-- **A new password ends every session of the account** and starts one in the browser where it was set. A sign-in with the old password that is still being checked at that moment gets no session either. The owner gets an email about the change. It is not repeated if the mail server is down.
+- **A new password ends every session of the account** and starts one in the browser where it was set. A sign-in with the old password that is still being checked at that moment gets no session either. The owner gets an email about the change, sent by a [stored job](#stored-jobs).
 - **10 codes for one address within a day,** however many emails were sent, because a guessed code here opens an existing account. That leaves a chance of about 0.4 % within a year of nonstop guessing. The right code starts the count anew. Until the day is over, no new code is sent either, because it could not work, and the answer is the same for an address without an account.
 - **Asking for a new password does not say whether an address has an account.** The answers and the work are the same, only no email is sent. The page says "if" for this reason.
 - **5 emails to one mailbox within an hour,** for signing up and for a new password together. Spellings that many providers deliver to one mailbox, such as `a.b+x@` and `ab@`, share the count. With 5 attempts for each code, a stranger has 25 guesses an hour for one address, and its owner gets 5 emails for them.
@@ -100,8 +100,19 @@ Decided on 2026-12-25: the API uses SQLAlchemy asynchronously (`AsyncSession`), 
 ### Email
 
 - **`smtplib` of the standard library, in a thread**, so sending needs no dependency. Any provider with SMTP works. The connection is encrypted unless `SAMPLE_HUB_SMTP_SECURITY=none`, which is only for a mail server on the same machine.
-- **An email is sent after the change is saved, and not repeated.** If the mail server is down or the API restarts, it is lost, and the person requests a new code. The log names the kind of failure, without the address. An email that nobody would request again, such as an invitation, needs the stored job queue first.
+- **An email with a code is sent by the API after the change is saved, and not repeated.** If the mail server is down or the API restarts, it is lost, and the person requests a new code. Such an email is of no use later, and the code would have to be stored.
+- **Every other email is sent by a [stored job](#stored-jobs),** because nobody would notice that it is missing.
+- **The log names the kind of a failure,** without the address.
 - **On a local machine** Mailpit catches every email and shows it at http://localhost:8025.
+
+### Stored jobs
+
+- **What must happen after a change is a job:** a row in PostgreSQL, saved in the same transaction as the change. So neither exists without the other. Procrastinate keeps the queue, and a separate process, the worker, runs it. It uses the code and the settings of the API but loads neither FastAPI nor the routes.
+- **A job that fails is repeated 7 times,** after 1, 5 and 15 minutes and then after 1, 3, 6 and 12 hours, together almost a day. An address that the mail server refuses for good is not tried again. A job that was given up stays in the table as `failed`, and the log says so. Nobody is told yet, see [#122](https://github.com/pdasya/sample-hub/issues/122).
+- **A job can run twice,** for example if the worker is killed right after sending an email. So each one must do no harm the second time.
+- **A job whose worker was killed starts again** within about five minutes, as soon as a worker runs.
+- **A job holds only ids.** Email addresses, codes and tokens would stay in the table, in its backups and in the log. The worker looks up or creates them when it runs the job.
+- **Jobs write no events,** and their table `procrastinate_events` has nothing to do with the [event log](#event-log).
 
 ### Event log
 

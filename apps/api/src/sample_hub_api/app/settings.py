@@ -1,9 +1,12 @@
 """Configuration, read from environment variables that start with SAMPLE_HUB_."""
 
+from contextlib import AbstractAsyncContextManager
 from typing import Literal, Self
 
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from sample_hub_api.shared.email.mailer import Mailer, open_mailer
 
 
 class Settings(BaseSettings):
@@ -38,3 +41,16 @@ class Settings(BaseSettings):
         if (self.smtp_username is None) != (self.smtp_password is None):
             raise ValueError("Set both SAMPLE_HUB_SMTP_USERNAME and SAMPLE_HUB_SMTP_PASSWORD")
         return self
+
+
+def open_configured_mailer(settings: Settings) -> AbstractAsyncContextManager[Mailer]:
+    """For the API and the worker."""
+    password = settings.smtp_password
+    return open_mailer(
+        host=settings.smtp_host,
+        port=settings.smtp_port,
+        security=settings.smtp_security,
+        username=settings.smtp_username,
+        password=password.get_secret_value() if password else None,
+        sender=settings.email_from,
+    )

@@ -13,7 +13,8 @@ from uuid import UUID
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from sample_hub_api.domains.password_reset.emails import code_email, password_changed_email
+from sample_hub_api.domains.password_reset.emails import code_email
+from sample_hub_api.domains.password_reset.worker import send_changed_notice
 from sample_hub_api.shared.auth.attempts import (
     EMAIL_LIMIT,
     SIGN_IN_LIMIT,
@@ -41,6 +42,7 @@ from sample_hub_api.shared.db.accounts import (
 )
 from sample_hub_api.shared.email.mailer import Email
 from sample_hub_api.shared.events import Change, record_event
+from sample_hub_api.shared.jobs import queue_job
 
 # A guessed code opens someone's account. The limits on emails and on each code alone would allow
 # 25 guesses an hour, a chance of 20 % within a year.
@@ -80,10 +82,10 @@ async def start_password_reset(session: AsyncSession, email: str) -> tuple[UUID,
 
 async def finish_password_reset(
     session: AsyncSession, reset_id: UUID, code: str, password: str, *, previous_token: str | None
-) -> tuple[Account, str, Email]:
+) -> tuple[Account, str]:
     """Changes the password, ends all sessions of the account and signs in to it.
 
-    Returns the account, the token of the new session and an email that tells the owner.
+    Returns the account and the token of the new session. A job tells the owner by email.
     """
     email, code_hash = await _count_code(session, reset_id, password)
     if not await check_password(code, code_hash):
@@ -127,8 +129,9 @@ async def finish_password_reset(
         await end_session(session, previous_token)
     await delete_attempts(session, CODES_LIMIT, email)
     token = await start_session(session, account.id)
+    await queue_job(session, send_changed_notice, account_id=account.id)
     await session.commit()
-    return account, token, password_changed_email(account.email)
+    return account, token
 
 
 async def _count_code(session: AsyncSession, reset_id: UUID, password: str) -> tuple[str, str]:

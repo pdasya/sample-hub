@@ -9,8 +9,8 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
 from sample_hub_api.domains.health import service
-from sample_hub_api.shared.db.engine import get_engine
 from sample_hub_api.shared.files.store import get_file_store
+from sample_hub_api.shared.http.session import get_engine
 
 
 class FileStoreThatAnswers:

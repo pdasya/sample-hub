@@ -96,6 +96,14 @@ One row is one person in one shared workspace. Removing the person deletes the r
 - `version` goes up with every change. A change names the version it was made for, and is refused if there is a newer one.
 - A personal workspace has no rows here, not even for its owner. A row for one would open it to nobody.
 
+## Stored jobs
+
+`procrastinate_jobs`, `procrastinate_events`, `procrastinate_periodic_defers` and `procrastinate_workers` belong to [Procrastinate](https://procrastinate.readthedocs.io), which keeps the job queue in them. They refer to no table of ours, and no model describes them. The rules behind the queue are in ["Stored jobs"](architecture.md#stored-jobs).
+
+One row of `procrastinate_jobs` is one job, with the name of its task and the ids it needs. A finished job is deleted. One that was given up stays, with the status `failed`.
+
+The migration contains the schema of the version that it was written for. A test fails when an installed update needs a change of the tables. That change is then a new migration with the SQL files that come with the package.
+
 ## Event log
 
 ```mermaid
