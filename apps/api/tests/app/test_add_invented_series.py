@@ -38,7 +38,7 @@ async def invented(session: AsyncSession) -> InventedSeries:
     return await add_invented_series(session)
 
 
-type Attempts = dict[tuple[str | None, str], list[tuple[str, str, bool]]]
+type Attempts = dict[tuple[str | None, str | None], list[tuple[str, str, bool]]]
 
 
 async def _attempts(session: AsyncSession, series: Series) -> Attempts:
