@@ -138,7 +138,11 @@ export interface paths {
          */
         get: operations["list_workspaces"];
         put?: never;
-        post?: never;
+        /**
+         * Create Workspace
+         * @description A new shared workspace. The person who creates it is its owner and only member.
+         */
+        post: operations["create_workspace"];
         delete?: never;
         options?: never;
         head?: never;
@@ -162,7 +166,12 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Rename Workspace
+         * @description Only for owners. 403 with `forbidden` also for a personal workspace, which has no name. 409
+         *     with `edit_conflict` if it was renamed after it was loaded.
+         */
+        patch: operations["rename_workspace"];
         trace?: never;
     };
     "/api/workspaces/{workspace_id}/members": {
@@ -367,10 +376,28 @@ export interface components {
             version: number;
         };
         /**
+         * WorkspaceName
+         * @description Names can repeat. Spaces around a name are removed.
+         */
+        WorkspaceName: {
+            /** Name */
+            name: string;
+        };
+        /**
+         * WorkspaceRenaming
+         * @description `version` is the one of the workspace that the new name was chosen for.
+         */
+        WorkspaceRenaming: {
+            /** Name */
+            name: string;
+            /** Version */
+            version: number;
+        };
+        /**
          * WorkspaceSummary
          * @description `role` is the one of the person who asks. In their personal workspace they are the owner.
          *
-         *     A personal workspace has no name of its own: the web app names it in its language.
+         *     `name` is null exactly for a personal workspace: the web app names it in its language.
          */
         WorkspaceSummary: {
             /**
@@ -380,6 +407,10 @@ export interface components {
             id: string;
             /** Is Personal */
             is_personal: boolean;
+            /** Name */
+            name: string | null;
+            /** Version */
+            version: number;
             role: components["schemas"]["Role"];
         };
     };
@@ -644,6 +675,39 @@ export interface operations {
             };
         };
     };
+    create_workspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceName"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceSummary"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     get_workspace: {
         parameters: {
             query?: never;
@@ -654,6 +718,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceSummary"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    rename_workspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceRenaming"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

@@ -1,4 +1,4 @@
-"""The members of a workspace and their roles."""
+"""Shared workspaces, their members and the roles."""
 
 from collections.abc import Sequence
 from uuid import UUID
@@ -8,8 +8,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from sample_hub_api.shared.access.roles import Action, Role, may
 from sample_hub_api.shared.db.accounts import Account
-from sample_hub_api.shared.db.workspaces import WorkspaceMember
+from sample_hub_api.shared.db.workspaces import Workspace, WorkspaceMember
 from sample_hub_api.shared.events import Change, record_event
+
+
+class PersonalWorkspaceError(Exception):
+    """A personal workspace has no name that could be changed."""
 
 
 class MemberNotFoundError(Exception):
@@ -26,6 +30,51 @@ class EditConflictError(Exception):
 
 class LastOwnerError(Exception):
     """The workspace would be left without an owner."""
+
+
+async def create_workspace(session: AsyncSession, owner_id: UUID, name: str) -> Workspace:
+    """Creates a shared workspace with this person as its owner and only member."""
+    workspace = Workspace(name=name)
+    session.add(workspace)
+    await session.flush()
+    owner = WorkspaceMember(workspace_id=workspace.id, account_id=owner_id, role=Role.OWNER)
+    session.add(owner)
+    await session.flush()
+    record_event(
+        session,
+        actor_id=owner_id,
+        action="workspace.created",
+        changes=[
+            Change(kind="workspace", id=workspace.id, old=None, new={"name": name}),
+            Change(
+                kind="workspace_member",
+                id=owner.id,
+                old=None,
+                new={"workspace_id": workspace.id, "account_id": owner_id, "role": owner.role},
+            ),
+        ],
+    )
+    await session.commit()
+    return workspace
+
+
+async def rename_workspace(
+    session: AsyncSession, actor_id: UUID, workspace: Workspace, name: str, version: int
+) -> None:
+    if workspace.is_personal:
+        raise PersonalWorkspaceError
+    # Read again under a lock: a change made since the access check counts too.
+    await session.refresh(workspace, with_for_update=True)
+    if workspace.version != version:
+        raise EditConflictError
+    if workspace.name == name:
+        return
+    change = Change(
+        kind="workspace", id=workspace.id, old={"name": workspace.name}, new={"name": name}
+    )
+    workspace.name = name
+    record_event(session, actor_id=actor_id, action="workspace.renamed", changes=[change])
+    await session.commit()
 
 
 async def list_members(

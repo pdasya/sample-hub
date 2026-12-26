@@ -65,7 +65,13 @@ async def test_every_member_sees_the_workspace_and_its_members(
     listed = await client.get("/api/workspaces")
     members = await client.get(members_path(workspace))
 
-    assert opened.json() == {"id": str(workspace.id), "is_personal": False, "role": role}
+    assert opened.json() == {
+        "id": str(workspace.id),
+        "is_personal": False,
+        "name": workspace.name,
+        "version": 1,
+        "role": role,
+    }
     assert listed.json() == [opened.json()]
     assert members.json() == [
         {

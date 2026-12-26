@@ -4,7 +4,7 @@ from sqlalchemy.exc import IntegrityError, ProgrammingError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sample_hub_api.shared.access.roles import Role
-from sample_hub_api.shared.db.workspaces import WorkspaceMember
+from sample_hub_api.shared.db.workspaces import Workspace, WorkspaceMember
 from tests.factories import (
     make_account,
     make_member,
@@ -78,3 +78,19 @@ async def test_api_cannot_move_a_member(session: AsyncSession, column: str) -> N
 
     with pytest.raises(ProgrammingError, match="permission denied"):
         await session.execute(text(f"UPDATE workspace_members SET {column} = {column}"))
+
+
+async def test_only_a_shared_workspace_has_a_name(session: AsyncSession) -> None:
+    account = await make_account(session)
+
+    for workspace in (Workspace(), Workspace(personal_account_id=account.id, name="Invented")):
+        with pytest.raises(IntegrityError, match="workspaces_shared_name_check"):
+            async with session.begin_nested():
+                session.add(workspace)
+
+
+@pytest.mark.parametrize("name", ["", " Invented", "Invented\nGroup", "a" * 201])
+async def test_database_refuses_a_wrong_name(session: AsyncSession, name: str) -> None:
+    session.add(Workspace(name=name))
+    with pytest.raises(IntegrityError, match="workspaces_name_check"):
+        await session.flush()

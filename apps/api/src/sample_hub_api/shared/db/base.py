@@ -16,6 +16,13 @@ NAMING_CONVENTION = {
     "ck": "%(table_name)s_%(constraint_name)s_check",
 }
 
+# One line of text without spaces around it, for a column `name`.
+NAME_MAX_LENGTH = 200
+NAME_CHECK = (
+    f"char_length(name) BETWEEN 1 AND {NAME_MAX_LENGTH}"
+    " AND name !~ '^[[:space:]]|[[:space:]]$|[[:cntrl:]]'"
+)
+
 
 class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTION)

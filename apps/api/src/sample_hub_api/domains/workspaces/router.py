@@ -11,6 +11,8 @@ from sample_hub_api.domains.workspaces import service
 from sample_hub_api.domains.workspaces.schemas import (
     RoleChange,
     WorkspaceMemberSummary,
+    WorkspaceName,
+    WorkspaceRenaming,
     WorkspaceSummary,
 )
 from sample_hub_api.shared.access.roles import Role
@@ -31,9 +33,33 @@ async def list_workspaces(
     return [_summary(access) for access in await list_open_workspaces(session, account.id)]
 
 
+@router.post("", status_code=HTTPStatus.CREATED)
+async def create_workspace(
+    body: WorkspaceName, account: SignedInAccount, session: DatabaseSession
+) -> WorkspaceSummary:
+    """A new shared workspace. The person who creates it is its owner and only member."""
+    workspace = await service.create_workspace(session, account.id, body.name)
+    return _summary(WorkspaceAccess(workspace, Role.OWNER))
+
+
 @router.get("/{workspace_id}")
 async def get_workspace(access: OpenWorkspace) -> WorkspaceSummary:
     """404 with `not_found` also for a workspace that exists but is not open to this person."""
+    return _summary(access)
+
+
+@router.patch("/{workspace_id}")
+async def rename_workspace(
+    body: WorkspaceRenaming,
+    access: ManagedWorkspace,
+    actor: SignedInAccount,
+    session: DatabaseSession,
+) -> WorkspaceSummary:
+    """Only for owners. 403 with `forbidden` also for a personal workspace, which has no name. 409
+    with `edit_conflict` if it was renamed after it was loaded.
+    """
+    with _refusals():
+        await service.rename_workspace(session, actor.id, access.workspace, body.name, body.version)
     return _summary(access)
 
 
@@ -83,7 +109,11 @@ async def remove_workspace_member(
 
 def _summary(access: WorkspaceAccess) -> WorkspaceSummary:
     return WorkspaceSummary(
-        id=access.workspace.id, is_personal=access.workspace.is_personal, role=access.role
+        id=access.workspace.id,
+        is_personal=access.workspace.is_personal,
+        name=access.workspace.name,
+        version=access.workspace.version,
+        role=access.role,
     )
 
 
@@ -91,6 +121,8 @@ def _summary(access: WorkspaceAccess) -> WorkspaceSummary:
 def _refusals() -> Iterator[None]:
     try:
         yield
+    except service.PersonalWorkspaceError as error:
+        raise HTTPException(HTTPStatus.FORBIDDEN, "A personal workspace has no name") from error
     except service.MemberNotFoundError as error:
         raise HTTPException(HTTPStatus.NOT_FOUND, "No such member") from error
     except service.NotAllowedError as error:

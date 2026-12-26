@@ -43,7 +43,7 @@ async def make_personal_workspace(session: AsyncSession, account: Account) -> Wo
 async def make_shared_workspace(
     session: AsyncSession, members: Mapping[Account, Role]
 ) -> Workspace:
-    workspace = Workspace()
+    workspace = Workspace(name=f"Invented Group {next(_numbers)}")
     session.add(workspace)
     await session.flush()
     for account, role in members.items():

@@ -23,10 +23,12 @@ PUBLIC = {
     ("POST", "/api/sign-ups/{sign_up_id}/code"),
     ("POST", "/api/sign-ups/{sign_up_id}/confirmation"),
 }
-# Only about the signed-in person: their account, or a list filtered by what they may open.
+# Only about the signed-in person: their account, a list filtered by what they may open, or a new
+# workspace of their own.
 OWN = {
     ("GET", "/api/session"),
     ("GET", "/api/workspaces"),
+    ("POST", "/api/workspaces"),
 }
 
 
