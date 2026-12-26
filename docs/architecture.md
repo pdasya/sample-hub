@@ -87,6 +87,7 @@ Decided on 2026-12-25: the API uses SQLAlchemy asynchronously (`AsyncSession`), 
   | Viewer | yes                          | no                  | no                       |
 
 - **This table is in the code once,** in `shared/access/roles.py`. Every route about a workspace names the action it needs, and a test fails for a route that does not. Who may change which series is decided on top of it with [#43](https://github.com/pdasya/sample-hub/issues/43).
+- **If two owners change the same name or role, the last change wins** without a warning, unlike for data of samples. Each is one value that an owner sets on purpose, and the event log keeps both.
 - **A workspace always keeps an owner.** The last one can neither be removed nor get a lower role, also when two owners remove each other at the same moment.
 - **A removed member loses access with the next request.** Their account and what they added stay.
 - **Not built yet:** the screens for this ([#196](https://github.com/pdasya/sample-hub/issues/196)) and inviting people ([#30](https://github.com/pdasya/sample-hub/issues/30)).

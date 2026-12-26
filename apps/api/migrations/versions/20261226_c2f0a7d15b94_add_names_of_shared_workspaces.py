@@ -28,6 +28,16 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # Without its name, a shared workspace would keep upgrade() from running again.
+    op.execute(
+        """
+        DO $$ BEGIN
+            IF EXISTS (SELECT FROM workspaces WHERE personal_account_id IS NULL) THEN
+                RAISE EXCEPTION 'There are shared workspaces, and their names would be lost';
+            END IF;
+        END $$
+        """
+    )
     op.execute("REVOKE UPDATE (name, updated_at) ON workspaces FROM sample_hub_api")
     op.drop_constraint(op.f("workspaces_shared_name_check"), "workspaces")
     op.drop_constraint(op.f("workspaces_name_check"), "workspaces")
