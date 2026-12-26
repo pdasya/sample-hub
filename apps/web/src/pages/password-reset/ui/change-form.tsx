@@ -18,10 +18,7 @@ import { ClosedForm } from "@shared/ui/closed-form";
 import { CodeField } from "@shared/ui/code-field";
 import { FailureAlert } from "@shared/ui/failure-alert";
 import { NewCodeButton, NoEmailHelp } from "@shared/ui/new-code";
-import {
-  NewPasswordFields,
-  NewPasswordRules,
-} from "@shared/ui/new-password-fields";
+import { NewPasswordFields } from "@shared/ui/new-password-fields";
 
 import { PASSWORD_RESET_STRINGS } from "../config/strings";
 import { changeFailed, sendingFailed } from "../model/failure-texts";
@@ -199,7 +196,6 @@ export const ChangeForm = ({
           passwordRef={passwordInput}
           confirmationRef={confirmationInput}
           label={STRINGS.password}
-          hint={<NewPasswordRules length={length} problem={passwordProblem} />}
           problem={passwordProblem}
           confirmationProblem={confirmationProblem}
           length={length}
