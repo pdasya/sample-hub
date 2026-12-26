@@ -23,24 +23,12 @@ _TIMEOUT_S = 10
 _FINISH_TIMEOUT_S = 5
 
 
-<<<<<<< HEAD
-# No such mailbox, moved, not a valid name. Others, such as 554, can mean a wrong setting of ours.
-_WRONG_ADDRESS_CODES = frozenset({550, 551, 553})
-=======
-@dataclass(frozen=True, slots=True)
-class Email:
-    to: str
-    subject: str
-    text: str
-
-
 def _is_wrong_address(code: int, text: bytes) -> bool:
     """Whether the server says that the address itself is wrong, by the status 5.1 of RFC 3463.
 
     The code alone does not tell: 550 can also mean that our own settings are wrong.
     """
     return 500 <= code < 600 and text.startswith(b"5.1.")
->>>>>>> G-7-invitation-screen
 
 
 class EmailNotSentError(Exception):
