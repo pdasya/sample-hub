@@ -6,10 +6,11 @@ from dataclasses import dataclass
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import ARRAY, Uuid, func, literal, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sample_hub_api.domains.series.service import SeriesDetails, get_series
+from sample_hub_api.shared.access.series import open_series_ids
 from sample_hub_api.shared.db.samples import Sample, SampleParameterValue
 from sample_hub_api.shared.progress.cells import CellStatus
 from sample_hub_api.shared.progress.series import Completion, SeriesProgress, find_progress
@@ -54,18 +55,24 @@ async def load_matrix(
     session: AsyncSession, account_id: UUID, workspace_id: UUID, series_id: UUID
 ) -> Matrix:
     """The samples are in the order in which they were created, the dropped ones included."""
-    series = await get_series(session, account_id, workspace_id, series_id)
+    # Each query sees what others have saved by then, so the order matters. The parameters are read
+    # after the values: one that is removed in between is then missing from the answer instead of
+    # looking as if nobody knew its values. The steps are read before the statuses, which then have
+    # all of them.
     samples = (
         await session.scalars(
-            select(Sample).where(Sample.series_id == series_id).order_by(Sample.id)
+            select(Sample)
+            .where(Sample.series_id == series_id, Sample.series_id.in_(open_series_ids(account_id)))
+            .order_by(Sample.id)
         )
     ).all()
     values = await _load_values(session, series_id)
-    # Last, because each query sees what others have saved by then. So a step or a sample that was
-    # found above is missing here only if it was removed since, and then it is left out.
-    progress = (
-        await find_progress(session, select(Sample.id).where(Sample.series_id == series_id))
-    ).get(series_id)
+    series = await get_series(session, account_id, workspace_id, series_id)
+    # Exactly the samples from above, so that the percentages count no sample that is not shown. One
+    # array, because each ID as a parameter of its own could reach the limit of a statement, and
+    # unnest(), because comparing with ANY of the array was several times slower.
+    sample_ids = select(func.unnest(literal([sample.id for sample in samples], ARRAY(Uuid))))
+    progress = (await find_progress(session, sample_ids)).get(series_id)
     step_ids = [details.step.id for details in series.steps if not details.step.is_hidden]
     if progress is None:  # no samples
         steps = [MatrixStep(step_id, _NOTHING_TO_DO) for step_id in step_ids]

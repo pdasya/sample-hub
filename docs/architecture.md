@@ -149,7 +149,7 @@ Google is the only one, with OpenID Connect. ORCID is not offered, because it do
 
 ### Matrix
 
-- **One request returns the whole series** (`GET .../series/{series_id}/matrix`): the series with its parameters and steps, every sample with its values and its status at every step, and the percentages of the series, of each step and of each sample. The matrix, the parameter grid and the export read the same answer, so they cannot differ.
+- **One request returns the whole series** (`GET .../series/{series_id}/matrix`): the series with its parameters and steps, every sample with its values and its status at every step, and the percentages of the series, of each step and of each sample. The matrix, the parameter grid and the export are to read the same answer, so that they cannot differ.
 - **Nothing is calculated for it.** The statuses, the percentages and what a step waits for come from `find_progress()` (`shared/progress/series.py`).
 - **`waits_for` of a cell says what holds it up.** An empty list means that the step can be done now, and null that nothing is left to do.
 - **Hidden steps are left out,** and dropped samples stay in, with their reason and without a percentage.
@@ -160,10 +160,10 @@ Google is the only one, with OpenID Connect. ORCID is not offered, because it do
   | Samples × steps | Attempts | Time   | Size   | Compressed with gzip |
   | --------------- | -------- | ------ | ------ | -------------------- |
   | 100 × 9         | 800      | 0.04 s | 89 kB  | 4 kB                 |
-  | 500 × 20        | 10,000   | 0.24 s | 726 kB | 21 kB                |
-  | 500 × 20        | 20,000   | 0.32 s | 573 kB | 20 kB                |
+  | 500 × 20        | 10,000   | 0.17 s | 726 kB | 21 kB                |
+  | 500 × 20        | 20,000   | 0.25 s | 573 kB | 20 kB                |
 
-- **Known limits.** The API does not compress its answers; that belongs to the proxy of the server, see [#119](https://github.com/pdasya/sample-hub/issues/119). The answer is put together from several queries, so a change that is saved in between can be in one part of it and not yet in another until it is loaded again.
+- **Known limits.** The API does not compress its answers; that belongs to the proxy of the server, see [#119](https://github.com/pdasya/sample-hub/issues/119). The answer is put together from several queries, so a change that is saved in between can be in one part of it and not yet in another until it is loaded again. The percentages always count exactly the samples in the answer, and a parameter that is removed meanwhile is missing instead of looking empty.
 
 ### Access to a series
 

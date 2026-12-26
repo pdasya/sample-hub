@@ -8,16 +8,23 @@ from uuid import UUID, uuid4
 
 import pytest
 from httpx2 import AsyncClient, Response
+from sqlalchemy import delete, select
 from sqlalchemy import event as sqlalchemy_event
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sample_hub_api.app.add_invented_series import PASSWORD as INVENTED_PASSWORD
 from sample_hub_api.app.add_invented_series import InventedSeries, add_invented_series
+from sample_hub_api.domains.series import matrix as series_matrix
 from sample_hub_api.shared.access.roles import Role
 from sample_hub_api.shared.db.accounts import Account
 from sample_hub_api.shared.db.attempts import AttemptState
-from sample_hub_api.shared.db.samples import GroupAccess, Sample, Series
+from sample_hub_api.shared.db.samples import (
+    GroupAccess,
+    Sample,
+    SampleParameterValue,
+    Series,
+    SeriesParameter,
+)
 from sample_hub_api.shared.db.steps import SkippedStep, StepRequirement
 from sample_hub_api.shared.db.workspaces import Workspace
 from sample_hub_api.shared.progress.series import find_progress
@@ -273,3 +280,43 @@ async def test_long_series_takes_as_many_statements_as_a_short_one(
     # 9 steps of 8 samples, and 5 steps of 100.
     short = await count_statements(invented.sintered, 8)
     assert short == await count_statements(invented.crystals, 100) > 0
+
+
+async def test_sample_added_meanwhile_is_not_counted(
+    client: AsyncClient, session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    series = await make_open_series(client, session)
+    await make_step(session, series)
+    sample = await make_sample(session, series)
+
+    async def add_sample_first(*arguments: Any) -> Any:
+        await make_sample(session, series)
+        return await find_progress(*arguments)
+
+    monkeypatch.setattr(series_matrix, "find_progress", add_sample_first)
+    matrix = (await load(client, series)).json()
+
+    assert [row["id"] for row in matrix["samples"]] == [str(sample.id)]
+    assert matrix["completion"]["total"] == matrix["steps"][0]["completion"]["total"] == 1
+
+
+async def test_parameter_removed_meanwhile_does_not_look_empty(
+    client: AsyncClient, session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    series = await make_open_series(client, session)
+    x = await make_parameter(session, series)
+    await make_sample(session, series, {x: Decimal("0.1")})
+    load_values = series_matrix._load_values
+
+    async def remove_parameter_first(*arguments: Any) -> Any:
+        await session.execute(
+            delete(SampleParameterValue).where(SampleParameterValue.parameter_id == x.id)
+        )
+        await session.execute(delete(SeriesParameter).where(SeriesParameter.id == x.id))
+        return await load_values(*arguments)
+
+    monkeypatch.setattr(series_matrix, "_load_values", remove_parameter_first)
+    matrix = (await load(client, series)).json()
+
+    assert matrix["series"]["parameters"] == []
+    assert matrix["samples"][0]["values"] == []
