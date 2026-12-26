@@ -17,6 +17,8 @@ export const SignedInPerson = () => {
     onSuccess: async () => {
       // The next person at this browser must not see what was loaded for this one.
       queryClient.clear();
+      // Checked before leaving, so that the sign-in screen does not start with an empty page.
+      await queryClient.prefetchQuery(sessionQuery);
       await navigate(PATHS.signIn);
     },
   });

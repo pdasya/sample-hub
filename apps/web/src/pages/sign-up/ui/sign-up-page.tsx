@@ -22,13 +22,14 @@ const NOTHING_TYPED: Schema<"SignUpRequest"> = {
 export const SignUpPage = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { isSuccess, isFetched } = useQuery(sessionQuery);
+  const { data: account, isFetched } = useQuery(sessionQuery);
   // Kept here for the way back from the code to the form.
   const [typed, setTyped] = useState(NOTHING_TYPED);
   const pending = readPendingSignUp(location.state);
 
+  // Not `isSuccess`: a later check that failed without an answer does not sign anyone out.
   // Also after entering the code, or after signing in in another tab.
-  if (isSuccess) {
+  if (account !== undefined) {
     return <Navigate to={PATHS.home} replace />;
   }
 

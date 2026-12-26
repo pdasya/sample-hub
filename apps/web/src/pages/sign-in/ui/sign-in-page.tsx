@@ -13,10 +13,11 @@ import { SignInForm } from "./sign-in-form";
 
 export const SignInPage = () => {
   const location = useLocation();
-  const { isSuccess, isFetched } = useQuery(sessionQuery);
+  const { data: account, isFetched } = useQuery(sessionQuery);
 
+  // Not `isSuccess`: a later check that failed without an answer does not sign anyone out.
   // Also after signing in with the form or in another tab.
-  if (isSuccess) {
+  if (account !== undefined) {
     return <Navigate to={readReturnPath(location.state)} replace />;
   }
 
