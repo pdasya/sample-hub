@@ -83,7 +83,7 @@ async def test_invited_person_joins_with_the_role_through_the_link(
     link = f"https://hub.example.com/invitations/{invited.json()['id']}"
     assert invited.status_code == 201
     assert email.to == EMAIL
-    assert link in email.text and owner.email in email.text
+    assert link in email.as_text() and owner.email in email.as_text()
 
     # Without signing in, as the link opens.
     seen = await client.get(f"/api/invitations/{invited.json()['id']}")
@@ -121,7 +121,7 @@ async def test_email_holds_no_text_that_a_stranger_could_choose(
 
     (email,) = outbox.emails
     for chosen in (owner.name, workspace.name or ""):
-        assert chosen not in email.subject + email.text
+        assert chosen not in email.subject + email.as_text()
 
 
 async def test_actions_are_events_without_the_address(

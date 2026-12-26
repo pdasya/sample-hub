@@ -145,8 +145,8 @@ async def test_known_address_gets_the_same_answers_and_another_email(
     assert known_guess.json() == unknown_guess.json()
     assert known_renewed.status_code == 204
     for email in (outbox.emails[0], outbox.emails[2]):
-        assert "already has an account" in email.text
-        assert not re.search(r"\d{6}", email.subject + email.text)
+        assert "already has an account" in email.as_text()
+        assert not re.search(r"\d{6}", email.subject + email.as_text())
 
 
 async def test_guessed_code_does_not_open_an_existing_account(
