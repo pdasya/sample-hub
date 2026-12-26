@@ -1196,6 +1196,42 @@
           }
         }
       }
+    },
+    "/api/quantities": {
+      "get": {
+        "tags": [
+          "quantities"
+        ],
+        "summary": "List Quantities",
+        "description": "All quantities with their units. They are the same in every workspace.",
+        "operationId": "list_quantities",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/QuantitySummary"
+                  },
+                  "type": "array",
+                  "title": "Response List Quantities"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1731,6 +1767,38 @@
         ],
         "title": "Provider",
         "description": "A service that people can sign in with instead of a password."
+      },
+      "QuantitySummary": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "units": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Units"
+          },
+          "default_unit": {
+            "type": "string",
+            "title": "Default Unit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "units",
+          "default_unit"
+        ],
+        "title": "QuantitySummary",
+        "description": "`code` names the quantity in requests, `name` is its English name for people.\n\n`units` are the symbols that the API accepts for it, and `default_unit` is the one to show\nunless a person chose another. A plain number, such as a composition x, has the code `number`\nand the unit `1`, which is not shown."
       },
       "Readiness": {
         "properties": {

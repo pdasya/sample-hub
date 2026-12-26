@@ -10,6 +10,7 @@ from uuid import UUID
 
 from sqlalchemy import (
     CheckConstraint,
+    FetchedValue,
     ForeignKey,
     ForeignKeyConstraint,
     Index,
@@ -23,7 +24,6 @@ from sqlalchemy.orm import Mapped, mapped_column
 from sample_hub_api.shared.db.base import NAME_CHECK, Base, TimestampMixin, one_line_check
 
 FORMULA_MAX_LENGTH = 200
-UNIT_MAX_LENGTH = 40
 LABEL_MAX_LENGTH = 100
 STORAGE_PLACE_MAX_LENGTH = 200
 
@@ -73,13 +73,13 @@ class SeriesParameter(TimestampMixin, Base):
         # For the foreign key of the values, which keeps them in the series of their sample.
         UniqueConstraint("id", "series_id"),
         CheckConstraint(NAME_CHECK, name="name"),
-        CheckConstraint(one_line_check("unit", UNIT_MAX_LENGTH), name="unit"),
+        Index(None, "unit_id"),
     )
 
     series_id: Mapped[UUID] = mapped_column(ForeignKey("series.id", ondelete="CASCADE"))
     name: Mapped[str]
-    # The unit in which the values were entered. Empty for a number without one, such as x.
-    unit: Mapped[str | None]
+    # The unit in which the values were entered. It also says which quantity varies.
+    unit_id: Mapped[UUID] = mapped_column(ForeignKey("units.id", ondelete="RESTRICT"))
 
 
 class Sample(TimestampMixin, Base):
@@ -153,6 +153,11 @@ class SampleParameterValue(TimestampMixin, Base):
     series_id: Mapped[UUID]
     # In the unit of the parameter, with the decimal places that were entered: 0.10 stays 0.10.
     value: Mapped[Decimal] = mapped_column(ExactNumeric)
+    # The same value in SI. The database calculates it whenever a row is written, so that the two
+    # cannot differ. Never set it.
+    value_si: Mapped[float] = mapped_column(
+        server_default=FetchedValue(), server_onupdate=FetchedValue()
+    )
 
 
 class SampleTag(Base):
