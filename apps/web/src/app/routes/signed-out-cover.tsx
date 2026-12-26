@@ -87,7 +87,12 @@ export const SignedOutCover = ({
               to={PATHS.signIn}
               state={returnState(location)}
               replace
-              onClick={giveUpUnsavedInput}
+              onClick={({ altKey, ctrlKey, metaKey, shiftKey }) => {
+                // With such a key the link opens elsewhere, and this page stays.
+                if (!altKey && !ctrlKey && !metaKey && !shiftKey) {
+                  giveUpUnsavedInput();
+                }
+              }}
             >
               {STRINGS.discard}
             </Link>

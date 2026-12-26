@@ -45,6 +45,7 @@ export const NewSeriesForm = ({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const form = useRef<HTMLFormElement>(null);
+  const submitButton = useRef<HTMLButtonElement>(null);
   const create = useCreateSeries(workspace.id);
   const seriesPath = workspacePaths(workspace.id).series;
 
@@ -92,6 +93,8 @@ export const NewSeriesForm = ({
       return;
     }
     setProblems(found);
+    // The fields are locked until the answer arrives, and one of them may have the focus.
+    submitButton.current?.focus();
     create.mutate(toNewSeries(draft), {
       onSuccess: () => {
         markSaved();
@@ -107,6 +110,7 @@ export const NewSeriesForm = ({
         refuse(refused);
 
         if (refused.has(SeriesField.StepPlan)) {
+          setDraft((shown) => ({ ...shown, stepPlan: "" }));
           void queryClient.invalidateQueries({
             queryKey: stepTemplatesQuery(workspace.id).queryKey,
           });
@@ -123,19 +127,21 @@ export const NewSeriesForm = ({
       onSubmit={submit}
       className="flex flex-col gap-4"
     >
-      <BasicsPanel
-        draft={draft}
-        templates={templates}
-        isPersonal={workspace.is_personal}
-        problems={problems}
-        onChange={change}
-      />
-      <ParametersPanel
-        parameters={draft.parameters}
-        quantities={quantities}
-        problems={problems}
-        onChange={change}
-      />
+      <fieldset disabled={create.isPending} className="contents">
+        <BasicsPanel
+          draft={draft}
+          templates={templates}
+          isPersonal={workspace.is_personal}
+          problems={problems}
+          onChange={change}
+        />
+        <ParametersPanel
+          parameters={draft.parameters}
+          quantities={quantities}
+          problems={problems}
+          onChange={change}
+        />
+      </fieldset>
       {create.isError && (
         <ChangeFailedAlert error={create.error} onReload={create.reset} />
       )}
@@ -144,6 +150,7 @@ export const NewSeriesForm = ({
           <Link to={seriesPath}>{STRINGS.cancel}</Link>
         </Button>
         <Button
+          ref={submitButton}
           type="submit"
           aria-disabled={create.isPending}
           className="aria-disabled:opacity-50"

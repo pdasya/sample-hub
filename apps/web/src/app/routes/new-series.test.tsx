@@ -300,7 +300,7 @@ test("a removed parameter is not sent", async () => {
   type(addParameter(2).getByLabelText(parameters.name), "y");
   fireEvent.click(
     screen.getByRole("button", {
-      name: parameters.remove(parameters.numbered(1).toLowerCase()),
+      name: parameters.removeNumbered(1),
     }),
   );
   expect(document.activeElement).toBe(
@@ -356,6 +356,7 @@ test("a plan that was deleted in the meantime has to be replaced", async () => {
   await waitFor(() => {
     expect(errorOf(plan)).toBe(basics.stepsDeleted);
   });
+  expect(plan.textContent).toBe(basics.stepsPlaceholder);
 });
 
 test("a problem without a field is shown above the buttons", async () => {
@@ -368,6 +369,34 @@ test("a problem without a field is shown above the buttons", async () => {
   expect(alert.textContent).toContain(
     SHARED_STRINGS.failedChange.invalid.title,
   );
+});
+
+test("the fields are locked while the series is being created", async () => {
+  const name = await openForm();
+  type(name, "Invented");
+  let respond: (response: Response) => void = () => undefined;
+  vi.stubGlobal("fetch", (request: Request) =>
+    request.method === "POST"
+      ? new Promise<Response>((resolve) => {
+          respond = resolve;
+        })
+      : answer(request),
+  );
+
+  send();
+
+  await screen.findByRole("button", { name: NEW_SERIES_STRINGS.submitting });
+  expect(name.matches(":disabled")).toBe(true);
+
+  respond(
+    Response.json(
+      { code: ApiErrorCode.InternalError, message: "", details: [] },
+      { status: 500 },
+    ),
+  );
+  await screen.findByRole("alert");
+  expect(name.matches(":disabled")).toBe(false);
+  expect(name.value).toBe("Invented");
 });
 
 test("a viewer gets no form", async () => {

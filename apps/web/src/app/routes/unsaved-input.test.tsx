@@ -273,6 +273,27 @@ test("giving up the input leads to signing in and back, and drops what was loade
   });
 });
 
+test("Back under the cover neither leaves nor asks later", async () => {
+  await router.navigate(workspacePaths(PERSONAL.id).home);
+  const { returnToTab } = await open(workspacePaths(PERSONAL.id).series);
+  const field = await typeName();
+  server.account = undefined;
+  await returnToTab();
+  await findCover();
+
+  await act(() => router.navigate(-1));
+  server.account = PERSON;
+  await returnToTab();
+
+  await waitFor(() => {
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+  expect(router.state.location.pathname).toBe(
+    workspacePaths(PERSONAL.id).series,
+  );
+  expect(field.value).toBe(TYPED_NAME);
+});
+
 test("an open form without input leads to signing in", async () => {
   const { returnToTab } = await open(workspacePaths(PERSONAL.id).series);
   const field = await typeName();

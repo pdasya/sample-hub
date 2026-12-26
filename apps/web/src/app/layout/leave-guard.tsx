@@ -36,11 +36,19 @@ export const LeaveGuard = () => {
     };
   }, [isUnsaved]);
 
+  // The cover of an ended session hides the page, and the question would appear long after the click.
+  const isHidden = account === undefined;
+
+  useEffect(() => {
+    if (blocker.state === "blocked" && isHidden) {
+      blocker.reset();
+    }
+  }, [blocker, isHidden]);
+
   return (
     <LeaveQuestion
       texts={APP_STRINGS.unsaved.leave}
-      // The cover of an ended session hides the page and this question with it.
-      isOpen={blocker.state === "blocked" && account !== undefined}
+      isOpen={blocker.state === "blocked" && !isHidden}
       onStay={() => {
         blocker.reset?.();
       }}

@@ -42,12 +42,14 @@ export const APP_STRINGS = localized({
     unsaved: {
       leave: {
         title: "Leave without saving?",
-        explanation: "What you typed is not saved and will be lost.",
+        explanation:
+          "What you typed here will be lost, unless it is being saved right now.",
         confirm: "Leave",
       },
       signOut: {
         title: "Sign out without saving?",
-        explanation: "What you typed is not saved and will be lost.",
+        explanation:
+          "What you typed here will be lost, unless it is being saved right now.",
         confirm: "Sign out",
       },
       stay: "Stay here",

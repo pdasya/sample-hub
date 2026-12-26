@@ -98,9 +98,11 @@ export const ParameterRow = ({
         type="button"
         variant="ghost"
         size="icon"
-        aria-label={STRINGS.remove(
-          parameter.name.trim() || STRINGS.numbered(number).toLowerCase(),
-        )}
+        aria-label={
+          parameter.name.trim() === ""
+            ? STRINGS.removeNumbered(number)
+            : STRINGS.remove(parameter.name.trim())
+        }
         // As high as the fields, below the line of their labels.
         className="mt-6.5 size-10 max-sm:col-start-2 max-sm:row-start-1"
         onClick={onRemove}
