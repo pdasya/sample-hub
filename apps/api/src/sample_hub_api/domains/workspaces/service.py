@@ -24,6 +24,10 @@ class NotAllowedError(Exception):
     """The right to manage the members was lost after the request was checked."""
 
 
+class EditConflictError(Exception):
+    """Someone else changed it after it was loaded."""
+
+
 class LastOwnerError(Exception):
     """The workspace would be left without an owner."""
 
@@ -55,12 +59,14 @@ async def create_workspace(session: AsyncSession, owner_id: UUID, name: str) -> 
 
 
 async def rename_workspace(
-    session: AsyncSession, actor_id: UUID, workspace: Workspace, name: str
+    session: AsyncSession, actor_id: UUID, workspace: Workspace, name: str, version: int
 ) -> None:
     if workspace.is_personal:
         raise PersonalWorkspaceError
-    # Read again under a lock, so that the event names the value that is really replaced.
+    # Read again under a lock: a change made since the access check counts too.
     await session.refresh(workspace, with_for_update=True)
+    if workspace.version != version:
+        raise EditConflictError
     if workspace.name == name:
         return
     change = Change(
@@ -73,9 +79,15 @@ async def rename_workspace(
 
 async def list_members(
     session: AsyncSession, workspace_id: UUID
-) -> Sequence[Row[UUID, str, str, str]]:
+) -> Sequence[Row[UUID, str, str, str, int]]:
     query = (
-        select(WorkspaceMember.account_id, Account.name, Account.email, WorkspaceMember.role)
+        select(
+            WorkspaceMember.account_id,
+            Account.name,
+            Account.email,
+            WorkspaceMember.role,
+            WorkspaceMember.version,
+        )
         .join(Account, Account.id == WorkspaceMember.account_id)
         .where(WorkspaceMember.workspace_id == workspace_id)
         .order_by(WorkspaceMember.id)
@@ -84,9 +96,16 @@ async def list_members(
 
 
 async def change_role(
-    session: AsyncSession, actor_id: UUID, workspace_id: UUID, account_id: UUID, role: Role
+    session: AsyncSession,
+    actor_id: UUID,
+    workspace_id: UUID,
+    account_id: UUID,
+    role: Role,
+    version: int,
 ) -> None:
     member = await _lock_member(session, actor_id, workspace_id, account_id, new_role=role)
+    if member.version != version:
+        raise EditConflictError
     if member.role == role:
         return
     # A removed member has no row any more, so the event itself says who it was and where.

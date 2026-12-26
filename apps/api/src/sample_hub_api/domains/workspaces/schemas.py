@@ -17,6 +17,7 @@ class WorkspaceSummary(ResponseModel):
     id: UUID
     is_personal: bool
     name: str | None
+    version: int
     role: Role
 
 
@@ -25,6 +26,7 @@ class WorkspaceMemberSummary(ResponseModel):
     name: str
     email: str
     role: Role
+    version: int
 
 
 class WorkspaceName(BaseModel):
@@ -35,7 +37,16 @@ class WorkspaceName(BaseModel):
     name: NameText
 
 
+class WorkspaceRenaming(WorkspaceName):
+    """`version` is the one of the workspace that the new name was chosen for."""
+
+    version: int
+
+
 class RoleChange(BaseModel):
+    """`version` is the one of the member that the new role was chosen for."""
+
     model_config = ConfigDict(extra="forbid")
 
     role: Role
+    version: int

@@ -36,7 +36,7 @@ async def test_only_the_owner_sees_a_personal_workspace(
     ]
 
     assert listed.json() == [
-        {"id": str(own.id), "is_personal": True, "name": None, "role": "owner"}
+        {"id": str(own.id), "is_personal": True, "name": None, "version": 1, "role": "owner"}
     ]
     assert {answer.status_code for answer in refused} == {404}
     assert refused[0].json() == refused[1].json() == refused[2].json()
@@ -74,6 +74,7 @@ async def test_whoever_creates_a_workspace_is_its_owner_and_only_member(
         "id": first["id"],
         "is_personal": False,
         "name": "Invented Group",
+        "version": 1,
         "role": "owner",
     }
     listed = (await client.get("/api/workspaces")).json()
@@ -104,11 +105,19 @@ async def test_owner_renames_a_workspace(client: AsyncClient, session: AsyncSess
     await client.post("/api/session", json={"email": owner.email, "password": PASSWORD})
 
     answers = [
-        await client.patch(f"/api/workspaces/{workspace.id}", json={"name": "Invented Lab"})
-        for _ in range(2)
+        await client.patch(
+            f"/api/workspaces/{workspace.id}", json={"name": "Invented Lab", "version": version}
+        )
+        for version in (1, 2)
     ]
+    outdated = await client.patch(
+        f"/api/workspaces/{workspace.id}", json={"name": "Invented Office", "version": 1}
+    )
 
-    assert [answer.json()["name"] for answer in answers] == ["Invented Lab"] * 2
+    assert [(answer.json()["name"], answer.json()["version"]) for answer in answers] == [
+        ("Invented Lab", 2)
+    ] * 2
+    assert (outdated.status_code, outdated.json()["code"]) == (409, "edit_conflict")
     await session.refresh(workspace)
     assert workspace.name == "Invented Lab"
     (event,) = await session.scalars(select(Event))  # none for the name it already had
@@ -132,7 +141,9 @@ async def test_refuses_to_rename(client: AsyncClient, session: AsyncSession) -> 
     names = [workspace.name for workspace in (personal, as_editor, foreign)]
 
     async def rename(workspace: Workspace) -> tuple[int, str]:
-        answer = await client.patch(f"/api/workspaces/{workspace.id}", json={"name": "New"})
+        answer = await client.patch(
+            f"/api/workspaces/{workspace.id}", json={"name": "New", "version": 1}
+        )
         return answer.status_code, answer.json()["code"]
 
     signed_out = await rename(as_editor)
@@ -163,5 +174,7 @@ async def test_refuses_a_wrong_name(client: AsyncClient, session: AsyncSession) 
         {"name": "a", "id": "b"},
     ):
         created = await client.post("/api/workspaces", json=body)
-        renamed = await client.patch(f"/api/workspaces/{workspace.id}", json=body)
+        renamed = await client.patch(f"/api/workspaces/{workspace.id}", json={**body, "version": 1})
         assert (created.status_code, renamed.status_code) == (422, 422)
+    without_version = await client.patch(f"/api/workspaces/{workspace.id}", json={"name": "a"})
+    assert without_version.status_code == 422

@@ -190,6 +190,21 @@ test("a signed-in person gets to Home instead", async () => {
 });
 
 describe("the form", () => {
+  test("keeps what was typed when the session is checked again", async () => {
+    await router.navigate(PATHS.signUp);
+    const queryClient = createQueryClient();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+    type(await field(SIGN_UP_STRINGS.name), VALUES.name);
+
+    await act(() => queryClient.invalidateQueries());
+
+    expect((await field(SIGN_UP_STRINGS.name)).value).toBe(VALUES.name);
+  });
+
   test("does not pull back a person who has left it", async () => {
     let send: () => void = () => undefined;
     const isSent = new Promise<void>((resolve) => {

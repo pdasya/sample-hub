@@ -12,6 +12,7 @@ from sample_hub_api.domains.workspaces.schemas import (
     RoleChange,
     WorkspaceMemberSummary,
     WorkspaceName,
+    WorkspaceRenaming,
     WorkspaceSummary,
 )
 from sample_hub_api.shared.access.roles import Role
@@ -49,13 +50,16 @@ async def get_workspace(access: OpenWorkspace) -> WorkspaceSummary:
 
 @router.patch("/{workspace_id}")
 async def rename_workspace(
-    body: WorkspaceName, access: ManagedWorkspace, actor: SignedInAccount, session: DatabaseSession
+    body: WorkspaceRenaming,
+    access: ManagedWorkspace,
+    actor: SignedInAccount,
+    session: DatabaseSession,
 ) -> WorkspaceSummary:
-    """Only for owners. 403 with `forbidden` also for a personal workspace, which has no name."""
-    try:
-        await service.rename_workspace(session, actor.id, access.workspace, body.name)
-    except service.PersonalWorkspaceError as error:
-        raise HTTPException(HTTPStatus.FORBIDDEN, "A personal workspace has no name") from error
+    """Only for owners. 403 with `forbidden` also for a personal workspace, which has no name. 409
+    with `edit_conflict` if it was renamed after it was loaded.
+    """
+    with _refusals():
+        await service.rename_workspace(session, actor.id, access.workspace, body.name, body.version)
     return _summary(access)
 
 
@@ -65,8 +69,10 @@ async def list_workspace_members(
 ) -> list[WorkspaceMemberSummary]:
     """Everyone in a shared workspace. The list of a personal one is empty: it has no members."""
     return [
-        WorkspaceMemberSummary(account_id=account_id, name=name, email=email, role=Role(role))
-        for account_id, name, email, role in await service.list_members(
+        WorkspaceMemberSummary(
+            account_id=account_id, name=name, email=email, role=Role(role), version=version
+        )
+        for account_id, name, email, role, version in await service.list_members(
             session, access.workspace.id
         )
     ]
@@ -80,9 +86,13 @@ async def change_member_role(
     actor: SignedInAccount,
     session: DatabaseSession,
 ) -> None:
-    """Only for owners. 409 with `last_owner` if nobody else is an owner."""
+    """Only for owners. 409 with `last_owner` if nobody else is an owner, and with `edit_conflict`
+    if the role was changed after the list was loaded.
+    """
     with _refusals():
-        await service.change_role(session, actor.id, access.workspace.id, account_id, body.role)
+        await service.change_role(
+            session, actor.id, access.workspace.id, account_id, body.role, body.version
+        )
 
 
 @router.delete("/{workspace_id}/members/{account_id}", status_code=HTTPStatus.NO_CONTENT)
@@ -102,6 +112,7 @@ def _summary(access: WorkspaceAccess) -> WorkspaceSummary:
         id=access.workspace.id,
         is_personal=access.workspace.is_personal,
         name=access.workspace.name,
+        version=access.workspace.version,
         role=access.role,
     )
 
@@ -110,10 +121,16 @@ def _summary(access: WorkspaceAccess) -> WorkspaceSummary:
 def _refusals() -> Iterator[None]:
     try:
         yield
+    except service.PersonalWorkspaceError as error:
+        raise HTTPException(HTTPStatus.FORBIDDEN, "A personal workspace has no name") from error
     except service.MemberNotFoundError as error:
         raise HTTPException(HTTPStatus.NOT_FOUND, "No such member") from error
     except service.NotAllowedError as error:
         raise HTTPException(HTTPStatus.FORBIDDEN, "The role does not allow this") from error
+    except service.EditConflictError as error:
+        raise ApiError(
+            HTTPStatus.CONFLICT, "edit_conflict", "Someone else changed this in the meantime"
+        ) from error
     except service.LastOwnerError as error:
         raise ApiError(
             HTTPStatus.CONFLICT, "last_owner", "The workspace needs another owner first"

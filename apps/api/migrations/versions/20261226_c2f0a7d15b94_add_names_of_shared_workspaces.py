@@ -13,6 +13,10 @@ depends_on: str | Sequence[str] | None = None
 
 def upgrade() -> None:
     op.add_column("workspaces", sa.Column("name", sa.Text(), nullable=True))
+    op.add_column(
+        "workspaces",
+        sa.Column("version", sa.Integer(), server_default=sa.text("1"), nullable=False),
+    )
     op.create_check_constraint(
         op.f("workspaces_name_check"),
         "workspaces",
@@ -24,7 +28,7 @@ def upgrade() -> None:
         "workspaces",
         "(name IS NULL) = (personal_account_id IS NOT NULL)",
     )
-    op.execute("GRANT UPDATE (name, updated_at) ON workspaces TO sample_hub_api")
+    op.execute("GRANT UPDATE (name, version, updated_at) ON workspaces TO sample_hub_api")
 
 
 def downgrade() -> None:
@@ -38,7 +42,8 @@ def downgrade() -> None:
         END $$
         """
     )
-    op.execute("REVOKE UPDATE (name, updated_at) ON workspaces FROM sample_hub_api")
+    op.execute("REVOKE UPDATE (name, version, updated_at) ON workspaces FROM sample_hub_api")
     op.drop_constraint(op.f("workspaces_shared_name_check"), "workspaces")
     op.drop_constraint(op.f("workspaces_name_check"), "workspaces")
+    op.drop_column("workspaces", "version")
     op.drop_column("workspaces", "name")

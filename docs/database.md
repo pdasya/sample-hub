@@ -71,16 +71,18 @@ The rules behind it are in ["Workspaces"](architecture.md#workspaces).
 
 ### `workspaces`
 
-One row is one workspace, personal or shared. The API can read and add rows and change the name, but not whose a workspace is, and it cannot delete one.
+One row is one workspace, personal or shared. The API can read and add rows and change the name with the version, but not whose a workspace is, and it cannot delete one.
 
 - `personal_account_id` is the account whose personal workspace it is, at most one for each account. Empty means a shared workspace. An account with a personal workspace cannot be deleted.
 - `name` is set exactly for shared workspaces. Two can have the same name.
+- `version` goes up with every change, as in `workspace_members`.
 
 ### `workspace_members`
 
-One row is one person in one shared workspace. Removing the person deletes the row, and the event log keeps who it was. An account or a workspace with members cannot be deleted. The API can change only the role of a row.
+One row is one person in one shared workspace. Removing the person deletes the row, and the event log keeps who it was. An account or a workspace with members cannot be deleted. The API can change only the role of a row, with its version.
 
 - `role` is `owner`, `editor` or `viewer`. What each may do is in ["Workspaces"](architecture.md#workspaces). The database does not check that an owner remains; the API does.
+- `version` goes up with every change. A change names the version it was made for, and is refused if there is a newer one.
 - A personal workspace has no rows here, not even for its owner. A row for one would open it to nobody.
 
 ## Event log

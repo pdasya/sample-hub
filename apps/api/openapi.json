@@ -399,7 +399,7 @@
           "workspaces"
         ],
         "summary": "Rename Workspace",
-        "description": "Only for owners. 403 with `forbidden` also for a personal workspace, which has no name.",
+        "description": "Only for owners. 403 with `forbidden` also for a personal workspace, which has no name. 409\nwith `edit_conflict` if it was renamed after it was loaded.",
         "operationId": "rename_workspace",
         "parameters": [
           {
@@ -418,7 +418,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/WorkspaceName"
+                "$ref": "#/components/schemas/WorkspaceRenaming"
               }
             }
           }
@@ -501,7 +501,7 @@
           "workspaces"
         ],
         "summary": "Change Member Role",
-        "description": "Only for owners. 409 with `last_owner` if nobody else is an owner.",
+        "description": "Only for owners. 409 with `last_owner` if nobody else is an owner, and with `edit_conflict`\nif the role was changed after the list was loaded.",
         "operationId": "change_member_role",
         "parameters": [
           {
@@ -786,14 +786,20 @@
         "properties": {
           "role": {
             "$ref": "#/components/schemas/Role"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "role"
+          "role",
+          "version"
         ],
-        "title": "RoleChange"
+        "title": "RoleChange",
+        "description": "`version` is the one of the member that the new role was chosen for."
       },
       "SignUpCode": {
         "properties": {
@@ -875,6 +881,10 @@
           },
           "role": {
             "$ref": "#/components/schemas/Role"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
           }
         },
         "type": "object",
@@ -882,7 +892,8 @@
           "account_id",
           "name",
           "email",
-          "role"
+          "role",
+          "version"
         ],
         "title": "WorkspaceMemberSummary"
       },
@@ -902,6 +913,28 @@
         ],
         "title": "WorkspaceName",
         "description": "Names can repeat. Spaces around a name are removed."
+      },
+      "WorkspaceRenaming": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "version"
+        ],
+        "title": "WorkspaceRenaming",
+        "description": "`version` is the one of the workspace that the new name was chosen for."
       },
       "WorkspaceSummary": {
         "properties": {
@@ -925,6 +958,10 @@
             ],
             "title": "Name"
           },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
           "role": {
             "$ref": "#/components/schemas/Role"
           }
@@ -934,6 +971,7 @@
           "id",
           "is_personal",
           "name",
+          "version",
           "role"
         ],
         "title": "WorkspaceSummary",

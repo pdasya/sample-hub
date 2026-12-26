@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, UniqueConstraint
+from sqlalchemy import CheckConstraint, ForeignKey, Index, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from sample_hub_api.shared.db.base import NAME_CHECK, Base, TimestampMixin
@@ -25,6 +25,9 @@ class Workspace(TimestampMixin, Base):
 
     # Empty for a personal one, which the web app names in its language. Two can have the same name.
     name: Mapped[str | None]
+    version: Mapped[int] = mapped_column(server_default=text("1"))
+
+    __mapper_args__ = {**Base.__mapper_args__, "version_id_col": version}
 
     @property
     def is_personal(self) -> bool:
@@ -45,3 +48,6 @@ class WorkspaceMember(TimestampMixin, Base):
     workspace_id: Mapped[UUID] = mapped_column(ForeignKey("workspaces.id", ondelete="RESTRICT"))
     account_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id", ondelete="RESTRICT"))
     role: Mapped[str]
+    version: Mapped[int] = mapped_column(server_default=text("1"))
+
+    __mapper_args__ = {**Base.__mapper_args__, "version_id_col": version}

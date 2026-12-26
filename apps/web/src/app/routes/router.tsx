@@ -6,6 +6,7 @@ import { SignInPage } from "@pages/sign-in";
 import { SignUpPage } from "@pages/sign-up";
 import { UnexpectedErrorPage } from "@pages/unexpected-error";
 import { PATHS } from "@shared/config";
+import { BarePage } from "@shared/ui/layout";
 
 import { APP_STRINGS } from "../config/strings";
 import { AppLayout } from "../layout/app-layout";
@@ -14,11 +15,10 @@ import { SignedInOnly } from "./signed-in-only";
 
 const { screens, moduleNames } = APP_STRINGS;
 
-/** For a page without the navigation. */
 const pageError = (
-  <main className="min-h-dvh bg-(--color-zinc-50) px-4 pt-6 lg:px-8">
+  <BarePage>
     <UnexpectedErrorPage />
-  </main>
+  </BarePage>
 );
 
 export const router = createBrowserRouter([

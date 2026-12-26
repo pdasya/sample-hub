@@ -4,7 +4,7 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router";
 
 import { type Schema, sessionQuery } from "@shared/api";
 import { PATHS } from "@shared/config";
-import { PageHeading } from "@shared/ui/layout";
+import { BarePage, PageHeading } from "@shared/ui/layout";
 import { LoadingState } from "@shared/ui/screen-states";
 import { AuthLayout } from "@widgets/auth-layout";
 
@@ -22,14 +22,25 @@ const NOTHING_TYPED: Schema<"SignUpRequest"> = {
 export const SignUpPage = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { isSuccess, isFetched } = useQuery(sessionQuery);
+  const { data: account, isFetched } = useQuery(sessionQuery);
   // Kept here for the way back from the code to the form.
   const [typed, setTyped] = useState(NOTHING_TYPED);
   const pending = readPendingSignUp(location.state);
 
+  // Not `isSuccess`: a later check that failed without an answer does not sign anyone out.
   // Also after entering the code, or after signing in in another tab.
-  if (isSuccess) {
+  if (account !== undefined) {
     return <Navigate to={PATHS.home} replace />;
+  }
+
+  // A signed-in person who comes back here in the history must not see the form for a moment. Not
+  // `isPending`: it is true again during every later check, and the form would lose what was typed.
+  if (!isFetched) {
+    return (
+      <BarePage>
+        <LoadingState />
+      </BarePage>
+    );
   }
 
   const askForCode = (id: string, values: Schema<"SignUpRequest">) => {
@@ -61,9 +72,7 @@ export const SignUpPage = () => {
             : SIGN_UP_STRINGS.confirm.title
         }
       />
-      {/* Not `isPending`: it is true again during every later check, and the form would lose what
-          was typed. */}
-      {isFetched ? renderForm() : <LoadingState />}
+      {renderForm()}
       <p className="m-0 text-center text-(--color-zinc-600)">
         {SIGN_UP_STRINGS.haveAccount}{" "}
         <Link
