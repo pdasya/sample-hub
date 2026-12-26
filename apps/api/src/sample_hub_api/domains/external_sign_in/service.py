@@ -43,6 +43,7 @@ from sample_hub_api.shared.auth.passwords import check_password, hash_in_thread
 from sample_hub_api.shared.auth.sessions import replace_session
 from sample_hub_api.shared.db.accounts import (
     Account,
+    AccountPassword,
     ExternalAccount,
     ExternalSignIn,
     Provider,
@@ -247,11 +248,25 @@ async def link_account(
 
 
 async def _find_account(session: AsyncSession, provider: str, subject: str) -> Account | None:
-    account: Account | None = await session.scalar(
+    """Until the caller commits, a new password for the account waits. So it also ends a session
+    that is started before that.
+    """
+    linked = (
         select(Account)
         .join(ExternalAccount, ExternalAccount.account_id == Account.id)
         .where(ExternalAccount.provider == provider, ExternalAccount.subject == subject)
     )
+    account: Account | None = await session.scalar(linked)
+    if account is None:
+        return None
+    # The lock of `check_credentials`. Without a password there is nothing to replace.
+    await session.execute(
+        select(AccountPassword.id)
+        .where(AccountPassword.account_id == account.id)
+        .with_for_update(read=True)
+    )
+    # A new password can have disconnected the service while this waited for the lock.
+    account = await session.scalar(linked)
     return account
 
 
