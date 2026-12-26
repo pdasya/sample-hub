@@ -77,6 +77,18 @@ To get an account, sign up at http://localhost:5173/sign-up with an invented add
 docker compose exec -T db psql --username sample_hub < scripts/add-local-account.sql
 ```
 
+### Invented series
+
+To see the application with data, add two invented series to the local database while it runs:
+
+```sh
+pnpm db:add-invented-series
+```
+
+It adds the shared workspace "Invented Group" with a series of 100 crystal samples from 20 syntheses and one of 8 sintered samples. In them, every state of a step occurs, as well as repeated attempts, dropped samples and skipped steps. The workspace has two members, who are created if they do not exist: `person@example.com`, the owner, and `colleague@example.com`, an editor. Both sign in with `invented-password`; an account that existed before keeps its own password. Each run adds another workspace, and nothing that is there already changes. The command refuses a database that is not on your computer.
+
+What each sample shows is described in [`add_invented_series.py`](apps/api/src/sample_hub_api/app/add_invented_series.py). There are no screens for series yet, so for now only the workspace and its members are visible in the web app.
+
 ### Sign in with Google
 
 The button is there only if the API knows a client of Google. Everything else works without one. To try it locally:

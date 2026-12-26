@@ -223,6 +223,7 @@ One row is one sample: one combination of the parameters of its series. A repeat
 - `label` is what people call the ID of the sample and write on its container. It is unique within the workspace, and two that differ only in upper and lower case count as the same. Invisible characters and the special spaces and dashes that a table or a file name can bring along are refused, because two labels could then look the same. Letters of different alphabets that look alike are not recognised. The key of the row is `id`.
 - `composition` is the nominal composition, as typed. Empty means that none was given.
 - `storage_place` says where the sample is, in the words of the group. Empty means unknown.
+- `drop_reason` says why the sample was dropped, for example because its ampoule broke. Empty means that it is not dropped. A dropped sample keeps all its data. The API cannot change this column yet; that comes with [#86](https://github.com/pdasya/sample-hub/issues/86).
 - `responsible_id` is the person in charge. Empty means that there is none. The database does not check that they belong to the workspace.
 - `version` goes up with every change, as in `workspace_members`.
 
@@ -394,6 +395,7 @@ The rules behind it are in ["Event log"](architecture.md#event-log). So far ther
 - `workspace_member.role_changed` and `workspace_member.removed`, both with the workspace, the account and the role, and with the invitations that were revoked for it
 - `series.created`, with its parameters, and `series.changed`
 - `series_parameter.added`, `series_parameter.renamed` and `series_parameter.removed`. The last one also names each value that was removed with it and the samples that had them
+- `series.filled` and `workspace_member.added`, only from the command that adds [invented series](../README.md#invented-series) to a local database. The first one names all rows added for one synthesis, or the steps of a series
 
 ### `events`
 
