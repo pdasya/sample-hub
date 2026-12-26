@@ -179,11 +179,15 @@ test("a forgotten password is replaced, from the sign-in screen to Home", async 
     await screen.findByRole("link", { name: SIGN_IN_STRINGS.forgotPassword }),
   );
   const email = await emailField();
-  expect(document.activeElement).toBe(email);
+  await waitFor(() => {
+    expect(document.activeElement).toBe(email);
+  });
   await sendEmail(` ${EMAIL} `);
 
   const code = await codeField();
-  expect(document.activeElement).toBe(code);
+  await waitFor(() => {
+    expect(document.activeElement).toBe(code);
+  });
   expect(screen.getByText(EMAIL)).toBeTruthy();
   await save();
 

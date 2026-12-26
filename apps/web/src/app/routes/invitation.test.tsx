@@ -273,9 +273,11 @@ test("another account sees which address is invited, and can sign out", async ()
 
   await click("button", otherAccount.signOut);
   await screen.findByRole("link", { name: signedOut.signIn });
-  expect(document.activeElement).toBe(
-    screen.getByRole("heading", { name: INVITATION_STRINGS.title }),
-  );
+  await waitFor(() => {
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { name: INVITATION_STRINGS.title }),
+    );
+  });
 });
 
 test("signing out forgets the account although the check afterwards fails", async () => {
@@ -321,9 +323,11 @@ test("trying the check of the session again does not look like being signed out"
 
   letAnswer();
   await screen.findByRole("button", { name: answers.accept.action });
-  expect(document.activeElement).toBe(
-    screen.getByRole("heading", { name: INVITATION_STRINGS.title }),
-  );
+  await waitFor(() => {
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { name: INVITATION_STRINGS.title }),
+    );
+  });
 });
 
 test("declining says so, also without a further answer, and opens no workspace", async () => {
@@ -334,7 +338,9 @@ test("declining says so, also without a further answer, and opens no workspace",
   await click("button", answers.decline.action);
 
   const heading = await findHeading(ended.declined.title);
-  expect(document.activeElement).toBe(heading);
+  await waitFor(() => {
+    expect(document.activeElement).toBe(heading);
+  });
   expect(server.received).toEqual([
     { path: ANSWER_PATH, body: { answer: "decline" } },
   ]);

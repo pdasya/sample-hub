@@ -543,7 +543,9 @@ test.each([
     expect(await screen.findByText(invitations.none)).toBeTruthy();
     const failure = screen.getByRole("group", { name: INVITED.email });
     expect(within(failure).getByText(text)).toBeTruthy();
-    expect(document.activeElement).toBe(failure);
+    await waitFor(() => {
+      expect(document.activeElement).toBe(failure);
+    });
   },
 );
 

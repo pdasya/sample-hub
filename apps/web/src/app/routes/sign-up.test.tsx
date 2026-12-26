@@ -182,7 +182,9 @@ test("the form and the code from the email lead to Home, signed in", async () =>
   await sendForm({ name: ` ${VALUES.name} `, email: ` ${VALUES.email} ` });
 
   const code = await codeField();
-  expect(document.activeElement).toBe(code);
+  await waitFor(() => {
+    expect(document.activeElement).toBe(code);
+  });
   expect(screen.getByText(VALUES.email)).toBeTruthy();
   await sendCode();
 
