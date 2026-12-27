@@ -100,7 +100,14 @@ const LIST =
   "m-0 flex list-none flex-col gap-3 p-0 [&>li+li]:border-t [&>li+li]:border-(--color-zinc-100) [&>li+li]:pt-3";
 
 /** Of one piece, or of the whole sample or batch. The newest first, history folded up below. */
-const Attempts = ({ attempts }: { attempts: Attempt[] }) => {
+const Attempts = ({
+  attempts,
+  status,
+}: {
+  attempts: Attempt[];
+  /** The one that stands above them. */
+  status: CellStatus | null;
+}) => {
   const valid = attempts.filter((attempt) => !attempt.is_in_history);
   const history = attempts.filter((attempt) => attempt.is_in_history);
 
@@ -112,8 +119,8 @@ const Attempts = ({ attempts }: { attempts: Attempt[] }) => {
             <AttemptItem
               key={attempt.id}
               attempt={attempt}
-              // A single one has the status that stands above it.
-              showState={valid.length > 1}
+              // A skipped step can have attempts too.
+              showState={valid.length > 1 || attempt.state !== status}
             />
           ))}
         </ul>
@@ -153,7 +160,7 @@ const PieceItem = ({ piece }: { piece: Schema<"CellPieceSummary"> }) => (
         )}
       </div>
       {piece.status === null ? (
-        <Badge variant="neutral">{STRINGS.onlyHistory}</Badge>
+        <Badge variant="neutral">{STRINGS.replaced}</Badge>
       ) : (
         <StatusBadge status={piece.status} />
       )}
@@ -161,7 +168,7 @@ const PieceItem = ({ piece }: { piece: Schema<"CellPieceSummary"> }) => (
     {piece.decides_status && (
       <p className="m-0 text-xs font-medium">{STRINGS.decidesStatus}</p>
     )}
-    <Attempts attempts={piece.attempts} />
+    <Attempts attempts={piece.attempts} status={piece.status} />
   </li>
 );
 
@@ -213,7 +220,7 @@ const Loaded = ({
       {emptyText !== false && (
         <p className="m-0 text-(--color-zinc-600)">{emptyText}</p>
       )}
-      <Attempts attempts={cell.attempts} />
+      <Attempts attempts={cell.attempts} status={cell.status} />
       {cell.pieces.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
           {cell.pieces.map((piece) => (

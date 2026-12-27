@@ -1,5 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -230,12 +231,15 @@ afterEach(() => {
 const paths = workspacePaths(WORKSPACE.id);
 
 const open = async (path: string = paths.oneSeries(SERIES.id)) => {
+  const client = createQueryClient();
   await router.navigate(path);
   render(
-    <QueryClientProvider client={createQueryClient()}>
+    <QueryClientProvider client={client}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+
+  return client;
 };
 
 const findRow = async (label: string) => {
@@ -322,11 +326,17 @@ test("a dropped sample stays in the matrix with its reason", async () => {
   ).toBeTruthy();
 });
 
-/** Without it, the panel lies over the page. */
-const makeRoomForPanel = () => {
-  vi.stubGlobal("matchMedia", () =>
-    Object.assign(new EventTarget(), { matches: true }),
-  );
+/** Without it, the panel lies over the page. The answer takes the room away or gives it back. */
+const makeRoomForPanel = (hasRoom = true) => {
+  const list = Object.assign(new EventTarget(), { matches: hasRoom });
+  vi.stubGlobal("matchMedia", () => list);
+
+  return (matches: boolean) => {
+    list.matches = matches;
+    act(() => {
+      list.dispatchEvent(new Event("change"));
+    });
+  };
 };
 
 const findCell = (label: string, stepName: string) =>
@@ -396,7 +406,7 @@ test("the panel shows every piece and which of them gave the status", async () =
   expect(items[1]).toContain(
     `${STRINGS.cell.confirmedBy}${ME.name}${STRINGS.cell.date(new Date("2026-09-12T14:00:00Z"))}`,
   );
-  expect(items[2]).toContain(STRINGS.cell.onlyHistory);
+  expect(items[2]).toContain(STRINGS.cell.replaced);
   expect(items[2]).toContain(STRINGS.cell.history(1));
 });
 
@@ -460,6 +470,89 @@ test("the panel names the batch, or the steps that the cell waits for", async ()
     `${STRINGS.cell.synthesis(5)} INVENTED-SYN-01`,
   );
   expect(panel.getByText(STRINGS.cell.noAttempts)).toBeTruthy();
+});
+
+test("choosing the same cell again leads back into the open panel", async () => {
+  makeRoomForPanel();
+  await open();
+  const cell = await findCell("INVENTED-01", WEIGHING.name);
+  fireEvent.click(cell);
+  cell.focus();
+  fireEvent.click(cell);
+
+  expect(document.activeElement).toBe(screen.getByRole("complementary"));
+});
+
+test("the focus returns to the chosen cell also after the matrix was loaded again", async () => {
+  makeRoomForPanel();
+  const client = await open();
+  fireEvent.click(await findCell("INVENTED-01", WEIGHING.name));
+  server.matrix = {
+    ...MATRIX,
+    steps: MATRIX.steps.map(({ id }) => ({
+      id,
+      completion: { done: 99, total: 100, percent: 99 },
+    })),
+  };
+  await act(() => client.invalidateQueries());
+  await screen.findAllByText(STRINGS.percent(99), { exact: false });
+  fireEvent.keyDown(screen.getByRole("complementary"), { key: "Escape" });
+
+  expect(document.activeElement).toBe(
+    await findCell("INVENTED-01", WEIGHING.name),
+  );
+});
+
+test("a panel that moves beside the matrix keeps the focus", async () => {
+  const changeRoom = makeRoomForPanel(false);
+  await open();
+  fireEvent.click(await findCell("INVENTED-01", WEIGHING.name));
+  await screen.findByRole("dialog");
+  changeRoom(true);
+  // The panel over the page gives the focus back in a timer of its own.
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+  expect(document.activeElement).toBe(screen.getByRole("complementary"));
+});
+
+test("a new column appears in every row, also if the samples are the same", async () => {
+  const client = await open();
+  await findRow("INVENTED-01");
+  const added = {
+    id: "00000000-0000-0000-0000-0000000000d3",
+    name: "y",
+    quantity: "number",
+    unit: "1",
+    value_count: 0,
+  };
+  server.matrix = {
+    ...MATRIX,
+    series: { ...SERIES, parameters: [...SERIES.parameters, added] },
+  };
+  await act(() => client.invalidateQueries());
+  await screen.findByRole("columnheader", { name: "y" });
+
+  expect(cellTexts(await findRow("INVENTED-01"))).toHaveLength(5);
+});
+
+test("a skipped cell still names the state of its attempt", async () => {
+  makeRoomForPanel();
+  server.cell = {
+    ...CELL,
+    status: "skipped",
+    attempts: [
+      attempt(1, {
+        state: "in_progress",
+        confirmed_by: null,
+        confirmed_at: null,
+      }),
+    ],
+  };
+  await open();
+  fireEvent.click(await findCell("INVENTED-01", XRD.name));
+
+  const panel = within(screen.getByRole("complementary"));
+  expect(await panel.findByText(STRINGS.statuses.in_progress)).toBeTruthy();
 });
 
 test("a series without samples says so", async () => {

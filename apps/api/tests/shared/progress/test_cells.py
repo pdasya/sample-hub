@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from sample_hub_api.app.add_invented_series import add_invented_series
 from sample_hub_api.shared.db.attempts import AttemptState
+from sample_hub_api.shared.db.pieces import PieceKind
 from sample_hub_api.shared.db.samples import Sample, Series
 from sample_hub_api.shared.db.steps import DoneOn, SeriesStep, SkippedStep, StepType
 from sample_hub_api.shared.progress.cells import (
@@ -15,6 +16,7 @@ from sample_hub_api.shared.progress.cells import (
     PieceAttempt,
     decides_status,
     find_cell_statuses,
+    find_replaced_pieces,
     work_out_status,
 )
 from tests.factories import (
@@ -259,3 +261,27 @@ async def _status_table(session: AsyncSession, series: Series) -> dict[str, dict
         labels[sample_id]: {codes[step_id] or "": status for step_id, status in steps.items()}
         for sample_id, steps in statuses.items()
     }
+
+
+async def test_piece_is_replaced_if_all_its_attempts_are_in_history(
+    session: AsyncSession, series: Series
+) -> None:
+    sample = await make_sample(session, series)
+    sintering = await make_step(session, series, "sintering")
+    on_bars = await make_step(session, series, done_on=DoneOn.BAR)
+    old = await make_piece(session, sample, kind=PieceKind.PELLET)
+    new = await make_piece(session, sample, kind=PieceKind.PELLET)
+    old_bar, bar_in_use = [
+        await make_piece(session, sample, kind=PieceKind.BAR, cut_from_id=old.id) for _ in range(2)
+    ]
+    await make_attempt(session, sintering, old, is_in_history=True)
+    await make_attempt(session, sintering, new, is_in_history=True)
+    await make_attempt(session, sintering, new)
+    await make_attempt(session, on_bars, bar_in_use)
+    pieces = [old, new, old_bar, bar_in_use, await make_piece(session, sample)]
+
+    replaced = await find_replaced_pieces(
+        session, {piece.id: piece.cut_from_id for piece in pieces}
+    )
+
+    assert replaced == {old.id, old_bar.id}

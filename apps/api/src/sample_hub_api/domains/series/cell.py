@@ -20,6 +20,7 @@ from sample_hub_api.shared.progress.cells import (
     CellStatus,
     PieceAttempt,
     decides_status,
+    find_replaced_pieces,
     work_out_status,
 )
 from sample_hub_api.shared.progress.series import find_progress
@@ -47,7 +48,7 @@ class CellPiece:
     id: UUID
     label: str
     cut_from: str | None
-    # None if all its attempts are in history, so that it says nothing about the step any more.
+    # None if the piece was replaced, see `find_replaced_pieces()`.
     status: CellStatus | None
     decides_status: bool
     attempts: Sequence[CellAttempt]
@@ -147,16 +148,21 @@ async def _load_pieces(
     for item in attempts:
         of_piece[item.attempt.piece_id].append(item)
     pellet = aliased(Piece)
-    rows = await session.execute(
-        select(Piece.id, Piece.label, pellet.label)
-        .outerjoin(pellet, pellet.id == Piece.cut_from_id)
-        .where(Piece.sample_id == sample_id, Piece.kind == kind)
-        .order_by(Piece.id)
+    rows = (
+        await session.execute(
+            select(Piece.id, Piece.label, Piece.cut_from_id, pellet.label)
+            .outerjoin(pellet, pellet.id == Piece.cut_from_id)
+            .where(Piece.sample_id == sample_id, Piece.kind == kind)
+            .order_by(Piece.id)
+        )
+    ).all()
+    replaced = await find_replaced_pieces(
+        session, {piece_id: pellet_id for piece_id, _, pellet_id, _ in rows}
     )
     pieces = []
-    for piece_id, label, cut_from in rows:
+    for piece_id, label, _, cut_from in rows:
         own = of_piece[piece_id]
-        status = _find_piece_status(own)
+        status = None if piece_id in replaced else _work_out_piece_status(own)
         pieces.append(
             CellPiece(
                 id=piece_id,
@@ -170,11 +176,10 @@ async def _load_pieces(
     return pieces
 
 
-def _find_piece_status(attempts: Sequence[CellAttempt]) -> CellStatus | None:
+def _work_out_piece_status(attempts: Sequence[CellAttempt]) -> CellStatus:
     """`attempts` are those of one piece, the newest first."""
-    valid = [
+    return work_out_status(
         PieceAttempt(item.attempt.piece_id, item.attempt.state)
         for item in reversed(attempts)
         if not item.attempt.is_in_history
-    ]
-    return None if attempts and not valid else work_out_status(valid)
+    )

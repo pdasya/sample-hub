@@ -21,13 +21,11 @@ export const MatrixWithPanel = ({
   const [chosen, setChosen] = useState<ChosenCell | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const frame = useRef<HTMLDivElement>(null);
-  const cellButton = useRef<HTMLButtonElement>(null);
   // How the table was scrolled to keep the chosen cell in sight beside the panel.
   const shift = useRef<{ from: number; to: number }>(null);
 
   const choose = useCallback((cell: ChosenCell, button: HTMLButtonElement) => {
     const widthBefore = frame.current?.clientWidth ?? 0;
-    cellButton.current = button;
     // At once, because the place of the cell is measured below.
     flushSync(() => {
       setChosen(cell);
@@ -50,7 +48,10 @@ export const MatrixWithPanel = ({
   }, []);
 
   const focusCell = () => {
-    cellButton.current?.focus({ preventScroll: true });
+    // Not the button that was clicked: a matrix that was loaded again can have new ones.
+    frame.current
+      ?.querySelector<HTMLButtonElement>("button[aria-current]")
+      ?.focus({ preventScroll: true });
   };
 
   const close = () => {

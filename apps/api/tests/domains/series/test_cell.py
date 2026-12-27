@@ -145,13 +145,16 @@ async def test_history_is_shown_but_decides_nothing(
         client, session, invented.crystals, "INVENTED-036", "seebeck_resistivity"
     )
     sintered = await load_invented(client, session, invented.sintered, "INVENTED-SPS-02", "density")
+    # The old bar was never measured at this step, but its pellet was replaced.
+    hall = await load_invented(client, session, invented.sintered, "INVENTED-SPS-02", "hall")
 
     assert (to_do["status"], to_do["waits_for"]) == ("to_do", [])
-    assert outline(to_do)[0] == ("036-C1", None, False, [("done", True)])
+    assert outline(to_do)[0] == ("036-C1", "to_do", False, [("done", True)])
     assert outline(sintered) == [
         ("SPS-02-T1", None, False, [("done", True)]),
         ("SPS-02-T2", "done", True, [("done", False)]),
     ]
+    assert outline(hall) == [("SPS-02-T1-B1", None, False, [])]
 
 
 async def test_bar_names_its_pellet(client: AsyncClient, session: AsyncSession) -> None:

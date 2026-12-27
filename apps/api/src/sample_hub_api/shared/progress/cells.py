@@ -4,12 +4,12 @@ Every screen, queue and export takes the status from here, and no table holds a 
 """
 
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from enum import StrEnum, auto
 from typing import NamedTuple
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Select, and_, select, union_all
+from sqlalchemy import ColumnElement, Select, and_, func, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sample_hub_api.shared.db.attempts import Attempt, AttemptState
@@ -60,6 +60,30 @@ def decides_status(piece_status: CellStatus, cell_status: CellStatus) -> bool:
     the same status are those that decide. To do and Skipped come from no piece.
     """
     return piece_status == cell_status and cell_status not in {CellStatus.TO_DO, CellStatus.SKIPPED}
+
+
+async def find_replaced_pieces(
+    session: AsyncSession, pellets: Mapping[UUID, UUID | None]
+) -> set[UUID]:
+    """Those of the pieces that are out of use, such as a pellet after its sintering was repeated.
+
+    `pellets` has the pieces, each with the pellet that it was cut from. No column says that a piece
+    was replaced. It shows in its attempts: all of them, at every step, are in history. A crystal
+    that was annealed again has the new annealing outside of it. A piece without attempts goes with
+    its pellet.
+    """
+    asked = {*pellets, *(pellet_id for pellet_id in pellets.values() if pellet_id)}
+    rows = await session.execute(
+        select(Attempt.piece_id, func.bool_and(Attempt.is_in_history))
+        .where(Attempt.piece_id.in_(asked))
+        .group_by(Attempt.piece_id)
+    )
+    only_history = {piece_id: is_replaced for piece_id, is_replaced in rows}
+    return {
+        piece_id
+        for piece_id, pellet_id in pellets.items()
+        if only_history.get(piece_id, only_history.get(pellet_id, False))
+    }
 
 
 async def find_cell_statuses(session: AsyncSession, sample_ids: Select[UUID]) -> CellStatuses:

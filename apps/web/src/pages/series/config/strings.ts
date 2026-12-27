@@ -50,7 +50,7 @@ export const SERIES_STRINGS = localized({
       main: "Main attempt",
       decidesStatus: "Gives the cell its status",
       cutFrom: "Cut from",
-      onlyHistory: "In history",
+      replaced: "Replaced",
       history: (count: number) => `History (${String(count)})`,
       historyExplanation:
         "No longer valid, because an earlier step was repeated. Does not count in the status.",

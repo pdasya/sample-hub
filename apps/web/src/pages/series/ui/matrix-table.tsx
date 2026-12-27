@@ -11,13 +11,17 @@ import {
   matrixColumns,
 } from "./matrix-columns";
 
-/** Drawn again only when its own data or its own chosen cell change. */
+/**
+ * Drawn again only when its own data, its own chosen cell or the columns change. The row alone does
+ * not show the last: it stays the same object.
+ */
 const MatrixRow = memo(
   ({
     row,
     chosenStepId,
   }: {
     row: Row<typeof MATRIX_FEATURES, Schema<"MatrixSampleSummary">>;
+    columns: ReturnType<typeof matrixColumns>;
     chosenStepId: string | null;
   }) => {
     return (
@@ -90,6 +94,7 @@ export const MatrixTable = ({
             <MatrixRow
               key={row.id}
               row={row}
+              columns={columns}
               chosenStepId={chosen?.sampleId === row.id ? chosen.stepId : null}
             />
           ))}

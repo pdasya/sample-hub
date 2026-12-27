@@ -32,10 +32,13 @@ const describeValues = (
 
 /** Beside the matrix, which stays usable: another cell can be chosen while the panel is open. */
 const SidePanel = ({
+  cell,
   title,
   onClose,
   children,
 }: {
+  /** A new object each time a cell is chosen, also for the same one. */
+  cell: ChosenCell;
   title: ReactNode;
   onClose: () => void;
   children: ReactNode;
@@ -45,7 +48,7 @@ const SidePanel = ({
 
   useEffect(() => {
     panel.current?.focus({ preventScroll: true });
-  }, []);
+  }, [cell]);
 
   return (
     <aside
@@ -82,7 +85,7 @@ const SidePanel = ({
 export const CellPanel = ({
   workspaceId,
   matrix: { series, steps, samples },
-  cell: { sampleId, stepId },
+  cell,
   isOpen,
   onClose,
   onClosed,
@@ -95,7 +98,14 @@ export const CellPanel = ({
   /** After the panel over the page has gone and no longer holds the focus. */
   onClosed: () => void;
 }) => {
+  const { sampleId, stepId } = cell;
   const hasRoom = useMediaQuery(ROOM_FOR_BOTH);
+  const isOpenNow = useRef(isOpen);
+
+  useEffect(() => {
+    isOpenNow.current = isOpen;
+  }, [isOpen]);
+
   const sample = samples.find(({ id }) => id === sampleId);
   const step = series.steps.find(({ id }) => id === stepId);
   const status =
@@ -144,8 +154,8 @@ export const CellPanel = ({
   if (hasRoom) {
     return (
       isOpen && (
-        // Another cell starts at the top of the panel and takes the focus again.
-        <SidePanel key={key} title={title} onClose={onClose}>
+        // Another cell starts at the top of the panel.
+        <SidePanel key={key} cell={cell} title={title} onClose={onClose}>
           {content}
         </SidePanel>
       )
@@ -162,7 +172,7 @@ export const CellPanel = ({
       <SheetContent
         closeLabel={STRINGS.close}
         aria-describedby={undefined}
-        className="gap-3 p-4"
+        className="gap-3 p-4 print:hidden"
         onOpenAutoFocus={(event) => {
           // By default the focus lands on the button for closing.
           event.preventDefault();
@@ -170,7 +180,11 @@ export const CellPanel = ({
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          onClosed();
+
+          // Not if the panel only moved beside the matrix.
+          if (!isOpenNow.current) {
+            onClosed();
+          }
         }}
       >
         <SheetTitle className={`${TITLE} pr-8`}>{title}</SheetTitle>

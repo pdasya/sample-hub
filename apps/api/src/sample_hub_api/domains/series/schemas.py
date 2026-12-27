@@ -534,9 +534,10 @@ class CellAttemptSummary(ResponseModel):
 
 
 class CellPieceSummary(ResponseModel):
-    """`status` is the one of this piece alone, and null if all its attempts are in history. The
-    cell has its status because of the pieces with `decides_status`; there is none if the step is
-    to do or skipped. `cut_from` is the label of the pellet of a bar or a disc.
+    """`status` is the one of this piece alone, and null if the piece was replaced, such as a pellet
+    after its sintering was repeated. The cell has its status because of the pieces with
+    `decides_status`; there is none if the step is to do or skipped. `cut_from` is the label of the
+    pellet of a bar or a disc.
     """
 
     id: UUID
