@@ -34,6 +34,7 @@ const {
   basics,
   formula,
   parameters,
+<<<<<<< HEAD
   steps,
   submit,
   submitWithSamples,
@@ -41,6 +42,16 @@ const {
   viewer,
 } = NEW_SERIES_STRINGS;
 const { samples, values } = SAMPLE_GRID_STRINGS;
+=======
+  samples,
+  steps,
+  submit,
+  submitWithSamples,
+  values,
+  cancel,
+  viewer,
+} = NEW_SERIES_STRINGS;
+>>>>>>> origin/main
 const { leave } = APP_STRINGS.unsaved;
 
 const ME: Schema<"CurrentAccount"> = {
@@ -435,7 +446,11 @@ const cells = () =>
 
 test("samples are counted while values are typed, left out and created", async () => {
   type(await openForm(), "Invented");
+<<<<<<< HEAD
   expect(screen.getByText(NEW_SERIES_STRINGS.noSamples)).toBeTruthy();
+=======
+  expect(screen.getByText(samples.empty)).toBeTruthy();
+>>>>>>> origin/main
   const x = addParameter(1);
   type(x.getByLabelText(parameters.name), "x");
   await choose(choiceIn(x, parameters.quantity), "Number");

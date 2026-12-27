@@ -18,7 +18,17 @@ import {
   type ParameterChange,
   type ParameterDraft,
 } from "../model/draft";
+<<<<<<< HEAD
 import { ParameterField, parameterField } from "../model/problems";
+=======
+import { NO_VALUES, ValuesField } from "../model/parameter-values";
+import {
+  ParameterField,
+  parameterField,
+  type Problems,
+  valuesField,
+} from "../model/problems";
+>>>>>>> origin/main
 import { ParameterRow } from "./parameter-row";
 
 const STRINGS = NEW_SERIES_STRINGS.parameters;

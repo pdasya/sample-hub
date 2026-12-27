@@ -8,14 +8,30 @@ import { restOf } from "@shared/lib/rest-of-text";
 
 import { NEW_SERIES_STRINGS } from "../config/strings";
 import { MAX_TEXT_LENGTH, type SeriesDraft } from "./draft";
+import {
+  MAX_COMBINATIONS,
+  type ValuesDraft,
+  ValuesField,
+  ValuesMode,
+} from "./parameter-values";
+import {
+  buildGrid,
+  GridState,
+  hasOneNumberPlace,
+  isPatternTooLong,
+  readFirstNumber,
+} from "./sample-grid";
 import { findRepeatedNames, type StepPlanDraft } from "./step-plan";
 
-const { basics, formula, parameters, steps } = NEW_SERIES_STRINGS;
+const { basics, formula, parameters, samples, steps, values } =
+  NEW_SERIES_STRINGS;
 
 export enum SeriesField {
   Name = "name",
   Formula = "formula",
   StepPlan = "steps",
+  LabelPattern = "samples.label_pattern",
+  FirstNumber = "samples.first_number",
 }
 
 export enum ParameterField {
@@ -26,6 +42,16 @@ export enum ParameterField {
 
 export const parameterField = (key: string, field: ParameterField) =>
   `parameters.${key}.${field}`;
+
+export const valuesField = (key: string, field: ValuesField) =>
+  `parameters.${key}.values.${field}`;
+
+/** Where a problem with all values of a parameter is shown. */
+const firstValuesField = (key: string, { mode }: ValuesDraft) =>
+  valuesField(
+    key,
+    mode === ValuesMode.List ? ValuesField.List : ValuesField.From,
+  );
 
 export const stepNameField = (key: string) => `steps.${key}.name`;
 
@@ -74,6 +100,54 @@ const isParameterField = (part: unknown): part is ParameterField =>
 enum StepProblem {
   RepeatedName = "repeated_step",
 }
+
+enum SampleProblem {
+  LabelCharacter = "label_character",
+  LabelNumber = "label_number",
+}
+
+const labelPatternText = (
+  { code, position }: Schema<"ErrorDetail">,
+  pattern: string,
+) => {
+  if (code === SampleProblem.LabelCharacter && position !== null) {
+    return samples.labelCharacter(restOf(pattern, position));
+  }
+
+  return code === SampleProblem.LabelNumber
+    ? samples.labelNumber
+    : samples.labelInvalid;
+};
+
+/** `place` leads to the wrong part inside the samples of the request. */
+const placeSampleDetail = (
+  detail: Schema<"ErrorDetail">,
+  [field, index, part]: readonly (string | number)[],
+  draft: SeriesDraft,
+): [field: string, text: string] | undefined => {
+  switch (field) {
+    case "label_pattern":
+      return [
+        SeriesField.LabelPattern,
+        labelPatternText(detail, draft.samples.labelPattern),
+      ];
+    case "first_number":
+      return [SeriesField.FirstNumber, samples.firstNumberInvalid];
+    default: {
+      const place =
+        field === "parameters" && part === "values"
+          ? buildGrid(draft).parameters[Number(index)]
+          : undefined;
+
+      return (
+        place && [
+          firstValuesField(place.parameter.key, place.parameter.values),
+          values.outOfRange,
+        ]
+      );
+    }
+  }
+};
 
 /** Undefined for a detail that belongs to none of the fields. */
 const placeDetail = (
@@ -149,6 +223,52 @@ const findStepProblems = ({
         name.trim() === "" ? steps.nameMissing : steps.nameInvalid,
       ]),
   ];
+};
+
+const findSampleProblems = (
+  draft: SeriesDraft,
+): [field: string, text: string][] => {
+  const grid = buildGrid(draft);
+
+  switch (grid.state) {
+    case GridState.Empty:
+      return [];
+    case GridState.Unfinished:
+      return [...grid.read].flatMap(([key, { problem }]) =>
+        problem === undefined
+          ? []
+          : [[valuesField(key, problem.field), problem.text]],
+      );
+    case GridState.TooMany:
+      return grid.parameters
+        .slice(-1)
+        .map(({ parameter }) => [
+          firstValuesField(parameter.key, parameter.values),
+          samples.tooMany(grid.total, MAX_COMBINATIONS),
+        ]);
+    case GridState.Ready: {
+      const pattern = draft.samples.labelPattern;
+      const found: [field: string, text: string][] = [];
+
+      if (grid.sampleCount === 0) {
+        return found;
+      }
+
+      if (pattern.trim() === "") {
+        found.push([SeriesField.LabelPattern, samples.labelMissing]);
+      } else if (!hasOneNumberPlace(pattern)) {
+        found.push([SeriesField.LabelPattern, samples.labelNumber]);
+      } else if (isPatternTooLong(pattern)) {
+        found.push([SeriesField.LabelPattern, samples.labelInvalid]);
+      }
+
+      if (readFirstNumber(draft.samples.firstNumber) === undefined) {
+        found.push([SeriesField.FirstNumber, samples.firstNumberInvalid]);
+      }
+
+      return found;
+    }
+  }
 };
 
 /** What can be told without the API. It reads the formula, so that there is one reader. */
