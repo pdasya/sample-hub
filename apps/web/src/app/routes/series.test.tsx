@@ -227,6 +227,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -536,6 +537,51 @@ test("the arrow keys walk the cells, and Tab comes back to the last one", async 
   const last = await findCell("INVENTED-02", XRD.name);
   expect(document.activeElement).toBe(last);
   expect(tabStops()).toEqual([last]);
+});
+
+test("the table scrolls to the cell of a key, and not when the panel closes", async () => {
+  makeRoomForPanel();
+  await open();
+  const cell = await findCell("INVENTED-01", WEIGHING.name);
+  const scroll = vi.mocked(Element.prototype.scrollIntoView);
+  cell.focus();
+  fireEvent.keyUp(cell, { key: "Tab" });
+  expect(scroll.mock.contexts).toEqual([cell.closest("td")]);
+
+  // Already there, but the table can be scrolled away from it.
+  fireEvent.keyDown(cell, { key: "Home" });
+  expect(scroll).toHaveBeenCalledTimes(2);
+
+  fireEvent.click(cell);
+  fireEvent.keyDown(screen.getByRole("complementary"), { key: "Escape" });
+  expect(document.activeElement).toBe(cell);
+  expect(scroll).toHaveBeenCalledTimes(2);
+});
+
+test("PageDown goes one row less than fits below the header", async () => {
+  await open();
+  const cell = await findCell("INVENTED-01", WEIGHING.name);
+  vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(100);
+  vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockReturnValue(40);
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(20);
+  cell.focus();
+  fireEvent.keyDown(cell, { key: "PageDown" });
+
+  // Three rows fit.
+  expect(document.activeElement).toBe(
+    await findCell("INVENTED-03", WEIGHING.name),
+  );
+});
+
+test("a key with Shift, Alt or Meta is left to the browser", async () => {
+  await open();
+  const cell = await findCell("INVENTED-01", WEIGHING.name);
+  cell.focus();
+
+  for (const modifier of ["shiftKey", "altKey", "metaKey"]) {
+    fireEvent.keyDown(cell, { key: "ArrowDown", [modifier]: true });
+  }
+  expect(document.activeElement).toBe(cell);
 });
 
 test("at the edge an arrow key is left to the browser, for scrolling", async () => {

@@ -11,7 +11,7 @@ import {
 import type { Schema } from "@shared/api";
 
 import { SERIES_STRINGS } from "../config/strings";
-import { findCell, scrollToCell, walkCells } from "../lib/walk-cells";
+import { findCell, showCellAfterTab, walkCells } from "../lib/walk-cells";
 import {
   type ChosenCell,
   ChosenStepContext,
@@ -104,7 +104,7 @@ export const MatrixTable = ({
       ? lastFocused
       : { sampleId: rows[0]?.id, stepId: steps[0]?.id ?? null };
 
-  const rememberCell = ({ currentTarget, target }: FocusEvent<HTMLElement>) => {
+  const rememberCell = ({ target }: FocusEvent<HTMLElement>) => {
     const found = findCell(target);
     const row = rows[found?.row.sectionRowIndex ?? -1];
     const stepId = row?.getAllCells()[found?.cell.cellIndex ?? -1]?.column.id;
@@ -113,11 +113,6 @@ export const MatrixTable = ({
       return;
     }
     setLastFocused({ sampleId: row.id, stepId });
-
-    // Not for a click: the cell would move away from under the mouse.
-    if (target.matches(":focus-visible")) {
-      scrollToCell(currentTarget, found.cell);
-    }
   };
 
   return (
@@ -130,6 +125,7 @@ export const MatrixTable = ({
         tabIndex: 0,
       })}
       onFocus={rememberCell}
+      onKeyUp={showCellAfterTab}
       onKeyDown={(event) => {
         // The sample and its parameters come before the steps.
         walkCells(event, 1 + series.parameters.length);

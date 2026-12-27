@@ -16,12 +16,28 @@ export const findCell = (target: EventTarget) => {
 };
 
 /** Below the header and beside the first column, which stay in place and would cover the cell. */
-export const scrollToCell = (frame: HTMLElement, cell: HTMLElement) => {
+const scrollToCell = (frame: HTMLElement, cell: HTMLElement) => {
   const corner = frame.querySelector("th");
   const top = (corner?.offsetHeight ?? 0) + CELL_MARGIN;
   const left = (corner?.offsetWidth ?? 0) + CELL_MARGIN;
   frame.style.scrollPadding = `${String(top)}px ${String(CELL_MARGIN)}px ${String(CELL_MARGIN)}px ${String(left)}px`;
   cell.scrollIntoView({ block: "nearest", inline: "nearest" });
+};
+
+/**
+ * The key comes up in the cell that Tab led to. Not done for every focus: a click would move the
+ * cell away from under the mouse, and closing the panel leaves the table where the person scrolled.
+ */
+export const showCellAfterTab = ({
+  key,
+  target,
+  currentTarget,
+}: KeyboardEvent<HTMLElement>) => {
+  const cell = key === "Tab" ? findCell(target)?.cell : undefined;
+
+  if (cell !== undefined) {
+    scrollToCell(currentTarget, cell);
+  }
 };
 
 /** One row less than fits below the header, so that one of those before stays in sight. */
@@ -60,7 +76,11 @@ export const walkCells = (
     return;
   }
   event.preventDefault();
-  body.rows[next.row]?.cells[firstColumn + next.column]
-    ?.querySelector("button")
-    ?.focus({ preventScroll: true });
+  const nextCell = body.rows[next.row]?.cells[firstColumn + next.column];
+
+  if (nextCell !== undefined) {
+    nextCell.querySelector("button")?.focus({ preventScroll: true });
+    // Also if it is the same cell, which can be scrolled out of sight.
+    scrollToCell(event.currentTarget, nextCell);
+  }
 };
