@@ -68,6 +68,10 @@ export const NEW_SERIES_STRINGS = localized({
       noSteps: "No steps",
       empty: "The series will have no steps.",
       numbered: (number: number) => `Step ${String(number)}`,
+      row: (number: number, name: string) =>
+        name === ""
+          ? `Step ${String(number)}`
+          : `Step ${String(number)}: ${name}`,
       name: "Step",
       nameMissing: "Enter a name, or remove the step.",
       nameInvalid: "Use one line with up to 200 characters.",

@@ -49,8 +49,19 @@ export const StepHeadings = () => (
   </div>
 );
 
-const Fact = ({ label, text }: { label: string; text: string }) => (
-  <div className="flex min-w-0 flex-col gap-1.5 lg:min-h-10 lg:justify-center">
+const Fact = ({
+  id,
+  label,
+  text,
+}: {
+  id: string;
+  label: string;
+  text: string;
+}) => (
+  <div
+    id={id}
+    className="flex min-w-0 flex-col gap-1.5 lg:min-h-10 lg:justify-center"
+  >
     <span className={LABEL}>{label}</span>
     <span className="text-[13px] wrap-anywhere text-(--color-zinc-600)">
       {text}
@@ -65,6 +76,7 @@ export const StepRow = ({
   type,
   requiredNames,
   problems,
+  removeButtonRef,
   onChange,
   onMove,
   onRemove,
@@ -76,6 +88,7 @@ export const StepRow = ({
   type: Schema<"StepTypeSummary"> | undefined;
   requiredNames: readonly string[];
   problems: Problems;
+  removeButtonRef: (button: HTMLButtonElement) => () => void;
   onChange: (part: StepChange) => void;
   /** By this many places. */
   onMove: (distance: -1 | 1) => void;
@@ -102,13 +115,15 @@ export const StepRow = ({
   return (
     <div
       role="group"
-      aria-label={STRINGS.numbered(number)}
+      aria-label={STRINGS.row(number, step.name.trim())}
+      aria-describedby={`${id}-result ${id}-requires`}
       className={cn(
-        "grid grid-cols-2 items-start gap-3 border-t py-4 sm:grid-cols-4 lg:py-2",
+        "grid grid-cols-4 items-start gap-3 border-t py-4 lg:py-2",
         COLUMNS,
       )}
     >
-      <div className="flex h-10 items-center gap-0.5 max-lg:order-1">
+      {/* As high as the fields, on a narrow screen below the line of their labels. */}
+      <div className="flex h-10 items-center gap-0.5 max-lg:mt-6.5">
         {moves.map(({ distance, Icon, label, isImpossible }) => (
           <Button
             key={distance}
@@ -129,7 +144,7 @@ export const StepRow = ({
           </Button>
         ))}
       </div>
-      <div className="flex min-w-0 flex-col gap-1.5 max-lg:order-3 max-lg:col-span-full">
+      <div className="flex min-w-0 flex-col gap-1.5 max-lg:col-span-3">
         <label htmlFor={`${id}-name`} className={LABEL}>
           {STRINGS.name}
         </label>
@@ -152,7 +167,7 @@ export const StepRow = ({
           <FieldError id={`${id}-name-error`}>{nameError}</FieldError>
         )}
       </div>
-      <div className="max-lg:order-4">
+      <div className="max-lg:col-span-2">
         <ChoiceField
           label={STRINGS.doneOn}
           labelClassName="lg:sr-only"
@@ -166,19 +181,21 @@ export const StepRow = ({
           }}
         />
       </div>
-      <div className="max-lg:order-5">
+      <div className="max-lg:col-span-2">
         <Fact
+          id={`${id}-result`}
           label={STRINGS.result}
           text={type === undefined ? "" : describeResult(type)}
         />
       </div>
-      <div className="max-lg:order-6">
+      <div className="max-lg:col-span-2">
         <Fact
+          id={`${id}-requires`}
           label={STRINGS.requires}
           text={requiredNames.join(", ") || STRINGS.requiresNothing}
         />
       </div>
-      <div className="flex flex-col gap-1.5 max-lg:order-7 lg:h-10 lg:justify-center">
+      <div className="flex flex-col gap-1.5 lg:h-10 lg:justify-center">
         <label htmlFor={`${id}-optional`} className={LABEL}>
           {STRINGS.optional}
         </label>
@@ -191,11 +208,12 @@ export const StepRow = ({
         />
       </div>
       <Button
+        ref={removeButtonRef}
         type="button"
         variant="ghost"
         size="icon"
         aria-label={STRINGS.remove(shownName)}
-        className="size-10 max-lg:order-2 max-lg:justify-self-end sm:max-lg:col-span-3"
+        className="size-10 max-lg:self-end max-lg:justify-self-end"
         onClick={onRemove}
       >
         <XIcon aria-hidden="true" />

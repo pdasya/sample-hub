@@ -118,7 +118,14 @@ export const addStep = (
   type: Schema<"StepTypeSummary">,
   key: string,
 ): StepPlanDraft => {
-  const added = plan.spare.find(({ typeId }) => typeId === type.id) ?? {
+  const sameType = plan.spare.filter(({ typeId }) => typeId === type.id);
+  const required = new Set(
+    plan.steps.flatMap(({ requiredKeys }) => requiredKeys),
+  );
+  // First the one that other steps wait for.
+  const spare =
+    sameType.find((step) => required.has(step.key)) ?? sameType.at(0);
+  const added: StepDraft = spare ?? {
     key,
     typeId: type.id,
     name: type.name,
@@ -131,7 +138,7 @@ export const addStep = (
     ...plan,
     steps: [
       ...plan.steps,
-      { ...added, name: freeName(added.name, plan.steps) },
+      { ...added, name: freeName(added.name.trim() || type.name, plan.steps) },
     ],
     spare: plan.spare.filter((step) => step !== added),
   };

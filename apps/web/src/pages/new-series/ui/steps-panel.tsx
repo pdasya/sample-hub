@@ -43,7 +43,8 @@ export const StepsPanel = ({
 }) => {
   const addLabelId = useId();
   const addedCount = useRef(0);
-  const list = useRef<HTMLDivElement>(null);
+  const removeButtons = useRef(new Map<string, HTMLButtonElement>());
+  const addButtons = useRef<HTMLDivElement>(null);
   const sourceField = useRef<HTMLDivElement>(null);
   const [notice, setNotice] = useState("");
   /** The template that waits for the answer to the question. */
@@ -97,7 +98,14 @@ export const StepsPanel = ({
       stepNameField(step.key),
       ...repeatedNames(),
     ]);
-    list.current?.focus();
+    // While the row is still there, so that the focus is never lost.
+    const place = steps.indexOf(step);
+    const neighbor = steps[place + 1] ?? steps[place - 1];
+    const next =
+      neighbor === undefined
+        ? addButtons.current?.querySelector("button")
+        : removeButtons.current.get(neighbor.key);
+    next?.focus();
   };
 
   return (
@@ -135,14 +143,7 @@ export const StepsPanel = ({
           sourceField.current?.querySelector("button")?.focus();
         }}
       />
-      <div
-        ref={list}
-        role="group"
-        aria-label={STRINGS.title}
-        // Removing a step moves the focus here from its button.
-        tabIndex={-1}
-        className="outline-none"
-      >
+      <div role="group" aria-label={STRINGS.title}>
         {steps.length === 0 ? (
           <p className="m-0 text-(--color-zinc-600)">{STRINGS.empty}</p>
         ) : (
@@ -157,6 +158,14 @@ export const StepsPanel = ({
                 type={stepTypes.find(({ id }) => id === step.typeId)}
                 requiredNames={findRequiredSteps(step, plan).map(nameOf)}
                 problems={problems}
+                removeButtonRef={(button) => {
+                  const buttons = removeButtons.current;
+                  buttons.set(step.key, button);
+
+                  return () => {
+                    buttons.delete(step.key);
+                  };
+                }}
                 onChange={(part) => {
                   change(step.key, part);
                 }}
@@ -175,6 +184,7 @@ export const StepsPanel = ({
         )}
       </div>
       <div
+        ref={addButtons}
         role="group"
         aria-labelledby={addLabelId}
         className="mt-5 flex flex-wrap items-center gap-2"

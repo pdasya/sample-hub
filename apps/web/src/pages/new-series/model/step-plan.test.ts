@@ -4,6 +4,7 @@ import type { Schema } from "@shared/api";
 
 import {
   addStep,
+  changeStep,
   moveStep,
   NO_STEPS,
   removeStep,
@@ -103,6 +104,25 @@ test("a second step of a type gets a number and waits for nothing", () => {
     ["Annealing 3", []],
   ]);
   expect(planOf(plan)[2]).toEqual(["S & ρ", ["Annealing"]]);
+});
+
+test("of two removed steps the one that others wait for comes back first", () => {
+  const twice = add(start(), "Annealing");
+  const removed = remove(remove(twice, "Annealing"), "Annealing 2");
+
+  expect(planOf(add(removed, "Annealing")).slice(1)).toEqual([
+    ["S & ρ", ["Annealing"]],
+    ["Annealing", ["Synthesis"]],
+  ]);
+});
+
+test("a step that was removed without a name gets the one of its type", () => {
+  const unnamed = changeStep(start(), "Annealing", { name: " " });
+
+  expect(planOf(add(remove(unnamed, " "), "Annealing")).at(-1)).toEqual([
+    "Annealing",
+    ["Synthesis"],
+  ]);
 });
 
 test("another order changes only the order", () => {

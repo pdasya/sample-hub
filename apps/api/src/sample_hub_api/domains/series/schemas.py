@@ -195,14 +195,15 @@ class NewSeries(SeriesText):
     ]
     steps: Annotated[
         list[NewStep],
-        AfterValidator(check_required_steps_exist),
-        AfterValidator(check_no_circle),
         Field(
             max_length=MAX_STEPS,
             description="In the order of the columns, which says nothing about what has to be "
             "done first. Can be empty. To start with a template, send its steps without the extra "
             "ones that the person did not add. The series does not remember the template.",
         ),
+        # After the limit, because the time for a circle grows with the square of the length.
+        AfterValidator(check_required_steps_exist),
+        AfterValidator(check_no_circle),
     ]
 
 

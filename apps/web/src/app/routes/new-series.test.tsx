@@ -266,11 +266,15 @@ const sourceField = () =>
   screen.getByRole("combobox", { name: new RegExp(`^${steps.source}`) });
 
 const stepRow = (number: number) =>
-  within(screen.getByRole("group", { name: steps.numbered(number) }));
+  within(
+    screen.getByRole("group", {
+      name: new RegExp(`^${steps.numbered(number)}\\b`),
+    }),
+  );
 
 const nameFields = () =>
   screen
-    .getAllByRole("group", { name: /^Step \d+$/ })
+    .getAllByRole("group", { name: /^Step \d+/ })
     .map((row) => within(row).getByLabelText<HTMLInputElement>(steps.name));
 
 const stepNames = () => nameFields().map(({ value }) => value);
@@ -444,7 +448,7 @@ test("behind a removed step counts what that one needs", async () => {
   expect(stepNames()).toEqual(["Synthesis", "Hall"]);
   expect(stepRow(2).getByText("Synthesis")).toBeTruthy();
   expect(document.activeElement).toBe(
-    screen.getByRole("group", { name: steps.title }),
+    screen.getByRole("button", { name: steps.remove("Hall") }),
   );
 
   send();
@@ -454,6 +458,34 @@ test("behind a removed step counts what that one needs", async () => {
     sentStep("Synthesis", []),
     sentStep("Hall", [0]),
   ]);
+});
+
+test("removing keeps the focus next to the removed step", async () => {
+  await openForm();
+  const focused = () => document.activeElement?.getAttribute("aria-label");
+
+  press(steps.remove("Annealing"));
+  expect(focused()).toBe(steps.remove("Synthesis"));
+
+  press(steps.remove("Synthesis"));
+  expect(document.activeElement).toBe(
+    screen.getByRole("button", { name: "Synthesis" }),
+  );
+});
+
+test("Enter in the list of templates does not answer the question", async () => {
+  await openForm();
+  press(steps.remove("Annealing"));
+  fireEvent.keyDown(sourceField(), { key: "Enter" });
+
+  // False if the browser's own reaction to the key, a click, is prevented.
+  const isClicked = fireEvent.keyDown(
+    await screen.findByRole("option", { name: PLATES.name }),
+    { key: "Enter" },
+  );
+
+  expect(isClicked).toBe(false);
+  await screen.findByRole("alertdialog", { name: steps.replace.title });
 });
 
 test("changed steps are replaced only after a question", async () => {

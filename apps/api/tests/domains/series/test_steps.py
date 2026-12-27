@@ -6,9 +6,11 @@ from uuid import uuid4
 
 import pytest
 from httpx2 import AsyncClient, Response
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from sample_hub_api.domains.series.schemas import NewSeries
 from sample_hub_api.shared.access.roles import Role
 from sample_hub_api.shared.db.events import Event
 from sample_hub_api.shared.db.samples import Series
@@ -197,6 +199,17 @@ async def test_an_impossible_plan_is_refused(
     (detail,) = refused.json()["details"]
     assert (detail["location"], detail["code"]) == (["body", "steps"], code)
     await assert_nothing_saved(session)
+
+
+async def test_a_long_list_is_refused_before_its_order_is_checked(steps: list[Json]) -> None:
+    circle = [{**steps[0], "required_steps": [(place + 1) % 51]} for place in range(51)]
+
+    with pytest.raises(ValidationError) as refused:
+        NewSeries.model_validate(
+            {"name": "Invented Series", "formula": None, "parameters": [], "steps": circle}
+        )
+
+    assert [error["type"] for error in refused.value.errors()] == ["too_long"]
 
 
 async def test_repeated_names_are_refused_one_by_one(

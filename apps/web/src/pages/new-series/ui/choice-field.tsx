@@ -56,7 +56,15 @@ export const ChoiceField = ({
         >
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
-        <SelectContent position="popper">
+        <SelectContent
+          position="popper"
+          onKeyDown={(event) => {
+            // The same key press would also click a button that gets the focus from the choice.
+            if (event.key === "Enter") {
+              event.preventDefault();
+            }
+          }}
+        >
           {choices.map((choice) => (
             <SelectItem key={choice.value} value={choice.value}>
               {choice.text}
