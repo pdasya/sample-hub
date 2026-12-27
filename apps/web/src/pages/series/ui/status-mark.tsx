@@ -15,7 +15,7 @@ const MARKS: Record<CellStatus, { sign: string; className: string }> = {
     sign: "•••",
     className: "border-info-border bg-info-background text-info-foreground",
   },
-  to_do: { sign: "", className: "border-dashed border-(--color-zinc-300)" },
+  to_do: { sign: "", className: "border-dashed border-(--color-zinc-500)" },
   redo: {
     sign: "!",
     className:
@@ -42,6 +42,7 @@ export const StatusButton = ({
   cell,
   isDropped,
   isChosen,
+  isTabStop,
   onChoose,
 }: {
   status: CellStatus;
@@ -50,6 +51,8 @@ export const StatusButton = ({
   cell: ChosenCell;
   isDropped: boolean;
   isChosen: boolean;
+  /** Only one cell of the matrix is: the arrow keys lead to the others. */
+  isTabStop: boolean;
   onChoose: (cell: ChosenCell, button: HTMLButtonElement) => void;
 }) => {
   const { sign, className } = MARKS[status];
@@ -59,6 +62,7 @@ export const StatusButton = ({
       type="button"
       aria-label={name}
       aria-current={isChosen || undefined}
+      tabIndex={isTabStop ? 0 : -1}
       onClick={({ currentTarget }) => {
         onChoose(cell, currentTarget);
       }}

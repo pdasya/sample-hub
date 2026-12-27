@@ -213,6 +213,8 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(answer));
   vi.stubGlobal("matchMedia", () => new EventTarget());
   vi.stubGlobal("scrollTo", vi.fn());
+  // jsdom does not have it.
+  Element.prototype.scrollIntoView = vi.fn();
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -515,6 +517,67 @@ test("a panel that moves beside the matrix keeps the focus", async () => {
   expect(document.activeElement).toBe(screen.getByRole("complementary"));
 });
 
+const tabStops = () =>
+  within(screen.getByRole("grid", { name: STRINGS.matrix }))
+    .getAllByRole("button")
+    .filter(({ tabIndex }) => tabIndex === 0);
+
+test("the arrow keys walk the cells, and Tab comes back to the last one", async () => {
+  await open();
+  const first = await findCell("INVENTED-01", WEIGHING.name);
+  expect(tabStops()).toEqual([first]);
+
+  first.focus();
+  fireEvent.keyDown(first, { key: "ArrowDown" });
+  const below = await findCell("INVENTED-02", WEIGHING.name);
+  expect(document.activeElement).toBe(below);
+  fireEvent.keyDown(below, { key: "ArrowRight" });
+
+  const last = await findCell("INVENTED-02", XRD.name);
+  expect(document.activeElement).toBe(last);
+  expect(tabStops()).toEqual([last]);
+});
+
+test("at the edge an arrow key is left to the browser, for scrolling", async () => {
+  await open();
+  const first = await findCell("INVENTED-01", WEIGHING.name);
+  first.focus();
+
+  // False would mean that the default was prevented.
+  expect(fireEvent.keyDown(first, { key: "ArrowLeft" })).toBe(true);
+  expect(document.activeElement).toBe(first);
+  expect(fireEvent.keyDown(first, { key: "ArrowRight" })).toBe(false);
+});
+
+test("the cell keeps the focus when the matrix is loaded again", async () => {
+  const client = await open();
+  const cell = await findCell("INVENTED-02", XRD.name);
+  cell.focus();
+  server.matrix = {
+    ...MATRIX,
+    steps: MATRIX.steps.map(({ id }) => ({
+      id,
+      completion: { done: 99, total: 100, percent: 99 },
+    })),
+  };
+  await act(() => client.invalidateQueries());
+  await screen.findAllByText(STRINGS.percent(99), { exact: false });
+
+  expect(document.activeElement).toBe(cell);
+});
+
+test("Tab reaches the first cell once the last one is gone", async () => {
+  const client = await open();
+  (await findCell("INVENTED-03", XRD.name)).focus();
+  server.matrix = { ...MATRIX, samples: MATRIX.samples.slice(0, 2) };
+  await act(() => client.invalidateQueries());
+  await waitFor(() => {
+    expect(screen.queryByText("INVENTED-03")).toBeNull();
+  });
+
+  expect(tabStops()).toEqual([await findCell("INVENTED-01", WEIGHING.name)]);
+});
+
 test("a new column appears in every row, also if the samples are the same", async () => {
   const client = await open();
   await findRow("INVENTED-01");
@@ -560,7 +623,7 @@ test("a series without samples says so", async () => {
   await open();
 
   expect(await screen.findByText(STRINGS.noSamples.title)).toBeTruthy();
-  expect(screen.queryByRole("table")).toBeNull();
+  expect(screen.queryByRole("grid")).toBeNull();
 });
 
 test("a series without steps still shows its samples", async () => {
@@ -573,6 +636,8 @@ test("a series without steps still shows its samples", async () => {
 
   expect(await screen.findByText(STRINGS.noSteps)).toBeTruthy();
   expect(await findRow("INVENTED-01")).toBeTruthy();
+  // Nothing in it can have the focus, so the frame has it, for scrolling.
+  expect(screen.getByRole("region", { name: STRINGS.matrix }).tabIndex).toBe(0);
 });
 
 test("a series that the person cannot open looks like a missing one", async () => {

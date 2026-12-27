@@ -5,7 +5,11 @@ import type { Schema } from "@shared/api";
 import { cn } from "@shared/lib/utils";
 
 import { SERIES_STRINGS } from "../config/strings";
-import { type ChosenCell, ChosenStepContext } from "./chosen-cell";
+import {
+  type ChosenCell,
+  ChosenStepContext,
+  TabStopStepContext,
+} from "./chosen-cell";
 import { StatusButton } from "./status-mark";
 
 type MatrixSample = Schema<"MatrixSampleSummary">;
@@ -141,6 +145,7 @@ const StatusCell = ({
     cell={{ sampleId: sample.id, stepId: step.id }}
     isDropped={sample.drop_reason !== null}
     isChosen={useContext(ChosenStepContext) === step.id}
+    isTabStop={useContext(TabStopStepContext) === step.id}
     onChoose={onChoose}
   />
 );

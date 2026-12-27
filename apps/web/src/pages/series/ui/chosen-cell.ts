@@ -10,3 +10,6 @@ export interface ChosenCell {
  * row, so that choosing a cell draws two rows again and not ten thousand cells.
  */
 export const ChosenStepContext = createContext<string | null>(null);
+
+/** In the same way, the step of the one cell that the Tab key reaches. */
+export const TabStopStepContext = createContext<string | null>(null);
