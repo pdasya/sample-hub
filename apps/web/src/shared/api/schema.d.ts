@@ -607,6 +607,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workspaces/{workspace_id}/series/{series_id}/samples/{sample_id}/steps/{step_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Matrix Cell
+         * @description One cell of the matrix with everything that was done in it, for each piece separately. 404
+         *     also for a hidden step, which the matrix does not have.
+         */
+        get: operations["get_matrix_cell"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workspaces/{workspace_id}/series/{series_id}/parameters": {
         parameters: {
             query?: never;
@@ -849,10 +870,78 @@ export interface components {
          */
         Answer: "accept" | "decline";
         /**
+         * AttemptState
+         * @description There is none for "to do": a step without an attempt is still to be done.
+         * @enum {string}
+         */
+        AttemptState: "in_progress" | "done" | "redo";
+        /**
+         * CellAttemptSummary
+         * @description One execution of the step. `performed_by` and `confirmed_by` are names, null if unknown or
+         *     not confirmed. A confirmed attempt that was sent to `redo` afterwards keeps its confirmation.
+         *     The attempt that `is_main` is the one that plots read. One that `is_in_history` is no longer
+         *     valid, because an earlier step was repeated, and does not count in the status.
+         */
+        CellAttemptSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            state: components["schemas"]["AttemptState"];
+            /** Redo Reason */
+            redo_reason: string | null;
+            /** Is Main */
+            is_main: boolean;
+            /** Is In History */
+            is_in_history: boolean;
+            /** Performed By */
+            performed_by: string | null;
+            /** Started At */
+            started_at: string | null;
+            /** Confirmed By */
+            confirmed_by: string | null;
+            /** Confirmed At */
+            confirmed_at: string | null;
+        };
+        /**
+         * CellPieceSummary
+         * @description `status` is the one of this piece alone, and null if the piece was replaced, such as a pellet
+         *     after its sintering was repeated. The cell has its status because of the pieces with
+         *     `decides_status`; there is none if the step is to do or skipped. `cut_from` is the label of the
+         *     pellet of a bar or a disc.
+         */
+        CellPieceSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** Cut From */
+            cut_from: string | null;
+            status: components["schemas"]["CellStatus"] | null;
+            /** Decides Status */
+            decides_status: boolean;
+            /** Attempts */
+            attempts: components["schemas"]["CellAttemptSummary"][];
+        };
+        /**
          * CellStatus
          * @enum {string}
          */
         CellStatus: "to_do" | "in_progress" | "done" | "redo" | "skipped";
+        /**
+         * CellSynthesisSummary
+         * @description The batch that the step is done on, with the number of samples that share it.
+         */
+        CellSynthesisSummary: {
+            /** Label */
+            label: string;
+            /** Sample Count */
+            sample_count: number;
+        };
         /**
          * CompletionSummary
          * @description `done` of `total` steps, counted for each sample. Skipped steps and dropped samples do not
@@ -1126,6 +1215,23 @@ export interface components {
             email: string;
             /** Has Password */
             has_password: boolean;
+        };
+        /**
+         * MatrixCellDetails
+         * @description `status` and `waits_for` are those of the matrix. For a step on pieces, `pieces` has every
+         *     piece of the right kind that the sample has now, and `attempts` is empty. For a step on the
+         *     whole sample or synthesis it is the other way round. `synthesis` is null for a step that is not
+         *     done on the synthesis, and for a sample without one. Attempts are the newest first.
+         */
+        MatrixCellDetails: {
+            status: components["schemas"]["CellStatus"];
+            /** Waits For */
+            waits_for: string[] | null;
+            synthesis: components["schemas"]["CellSynthesisSummary"] | null;
+            /** Pieces */
+            pieces: components["schemas"]["CellPieceSummary"][];
+            /** Attempts */
+            attempts: components["schemas"]["CellAttemptSummary"][];
         };
         /**
          * MatrixCellSummary
@@ -2923,6 +3029,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SeriesMatrix"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_matrix_cell: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sample_id: string;
+                step_id: string;
+                series_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatrixCellDetails"];
                 };
             };
             /** @description Any error */

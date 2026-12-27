@@ -1,9 +1,11 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { RouterProvider } from "react-router/dom";
@@ -63,6 +65,10 @@ const HIDDEN = step("00000000-0000-0000-0000-0000000000e2", "SEM", {
 });
 const XRD = step("00000000-0000-0000-0000-0000000000e3", "XRD", {
   is_optional: true,
+});
+
+const ANNEALING = step("00000000-0000-0000-0000-0000000000e4", "Annealing", {
+  done_on: "crystal",
 });
 
 const SERIES: Schema<"SeriesSummary"> = {
@@ -125,14 +131,58 @@ const MATRIX: Schema<"SeriesMatrix"> = {
   ],
 };
 
+const attempt = (
+  number: number,
+  rest: Partial<Schema<"CellAttemptSummary">> = {},
+): Schema<"CellAttemptSummary"> => ({
+  id: `00000000-0000-0000-0000-00000000010${String(number)}`,
+  state: "done",
+  redo_reason: null,
+  is_main: false,
+  is_in_history: false,
+  performed_by: "Invented Colleague",
+  started_at: "2026-09-10T08:00:00Z",
+  confirmed_by: ME.name,
+  confirmed_at: "2026-09-12T14:00:00Z",
+  ...rest,
+});
+
+const piece = (
+  number: number,
+  rest: Partial<Schema<"CellPieceSummary">> = {},
+): Schema<"CellPieceSummary"> => ({
+  id: `00000000-0000-0000-0000-00000000020${String(number)}`,
+  label: `INVENTED-01-C${String(number)}`,
+  cut_from: null,
+  status: "to_do",
+  decides_status: false,
+  attempts: [],
+  ...rest,
+});
+
+const CELL: Schema<"MatrixCellDetails"> = {
+  status: "done",
+  waits_for: null,
+  synthesis: null,
+  pieces: [],
+  attempts: [],
+};
+
 /** Stands in for the API. Without `matrix`, the series cannot be opened. */
-const server = { matrix: undefined as Schema<"SeriesMatrix"> | undefined };
+const server = {
+  matrix: undefined as Schema<"SeriesMatrix"> | undefined,
+  cell: CELL,
+};
 
 const answer = (request: Request) => {
   const { pathname } = new URL(request.url);
 
   if (pathname === "/api/workspaces") {
     return Promise.resolve(Response.json([WORKSPACE]));
+  }
+
+  if (/\/samples\/[^/]+\/steps\/[^/]+$/u.test(pathname)) {
+    return Promise.resolve(Response.json(server.cell));
   }
 
   if (pathname.endsWith("/series")) {
@@ -159,6 +209,7 @@ const answer = (request: Request) => {
 
 beforeEach(() => {
   server.matrix = MATRIX;
+  server.cell = CELL;
   vi.stubGlobal("fetch", vi.fn(answer));
   vi.stubGlobal("matchMedia", () => new EventTarget());
   vi.stubGlobal("scrollTo", vi.fn());
@@ -180,12 +231,15 @@ afterEach(() => {
 const paths = workspacePaths(WORKSPACE.id);
 
 const open = async (path: string = paths.oneSeries(SERIES.id)) => {
+  const client = createQueryClient();
   await router.navigate(path);
   render(
-    <QueryClientProvider client={createQueryClient()}>
+    <QueryClientProvider client={client}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+
+  return client;
 };
 
 const findRow = async (label: string) => {
@@ -197,13 +251,13 @@ const findRow = async (label: string) => {
 };
 
 const cellTexts = (row: Awaited<ReturnType<typeof findRow>>) =>
-  row.getAllByRole("cell").map((cell) => {
-    const mark = within(cell).queryByRole("img");
-
-    return mark === null
-      ? within(cell).getByText(/\w/u).textContent
-      : mark.getAttribute("aria-label");
-  });
+  row
+    .getAllByRole("cell")
+    .map(
+      (cell) =>
+        within(cell).queryByRole("button")?.getAttribute("aria-label") ??
+        within(cell).getByText(/\w/u).textContent,
+    );
 
 test("a card of the list opens the matrix of its series", async () => {
   await open(paths.series);
@@ -217,19 +271,19 @@ test("a card of the list opens the matrix of its series", async () => {
 
 test("each sample has its values under the right parameter and a status for each step", async () => {
   await open();
-  const { statuses, unknownValue } = STRINGS;
+  const { statuses, unknownValue, cell } = STRINGS;
 
   expect(cellTexts(await findRow("INVENTED-01"))).toEqual([
     "0.10",
     "400",
-    statuses.done,
-    statuses.skipped,
+    cell.open("INVENTED-01", WEIGHING.name, statuses.done),
+    cell.open("INVENTED-01", XRD.name, statuses.skipped),
   ]);
   expect(cellTexts(await findRow("INVENTED-02"))).toEqual([
     "0.10",
     unknownValue,
-    statuses.redo,
-    statuses.to_do,
+    cell.open("INVENTED-02", WEIGHING.name, statuses.redo),
+    cell.open("INVENTED-02", XRD.name, statuses.to_do),
   ]);
 });
 
@@ -266,8 +320,239 @@ test("a dropped sample stays in the matrix with its reason", async () => {
     `${STRINGS.dropped}: Invented: the crystals cracked`,
   );
   expect(
-    row.getByRole("img", { name: STRINGS.statuses.in_progress }),
+    row.getByRole("button", {
+      name: new RegExp(`${STRINGS.statuses.in_progress}$`, "u"),
+    }),
   ).toBeTruthy();
+});
+
+/** Without it, the panel lies over the page. The answer takes the room away or gives it back. */
+const makeRoomForPanel = (hasRoom = true) => {
+  const list = Object.assign(new EventTarget(), { matches: hasRoom });
+  vi.stubGlobal("matchMedia", () => list);
+
+  return (matches: boolean) => {
+    list.matches = matches;
+    act(() => {
+      list.dispatchEvent(new Event("change"));
+    });
+  };
+};
+
+const findCell = (label: string, stepName: string) =>
+  screen.findByRole("button", {
+    name: new RegExp(`^${label}, ${stepName}: `, "u"),
+  });
+
+const ON_CRYSTALS: Schema<"SeriesMatrix"> = {
+  ...MATRIX,
+  series: { ...SERIES, steps: [ANNEALING] },
+  steps: [
+    { id: ANNEALING.id, completion: { done: 1, total: 1, percent: 100 } },
+  ],
+  samples: [sample(1, ["done"])],
+};
+
+test("the panel shows every piece and which of them gave the status", async () => {
+  makeRoomForPanel();
+  server.matrix = ON_CRYSTALS;
+  server.cell = {
+    ...CELL,
+    pieces: [
+      piece(1, {
+        status: "redo",
+        attempts: [
+          attempt(1, {
+            state: "redo",
+            redo_reason: "Invented: a contact came off",
+            confirmed_by: null,
+            confirmed_at: null,
+          }),
+        ],
+      }),
+      piece(2, {
+        status: "done",
+        decides_status: true,
+        attempts: [attempt(2)],
+      }),
+      piece(3, {
+        status: null,
+        attempts: [attempt(3, { is_in_history: true })],
+      }),
+    ],
+  };
+  await open();
+  fireEvent.click(await findCell("INVENTED-01", ANNEALING.name));
+
+  const panel = within(screen.getByRole("complementary"));
+  const items = await Promise.all(
+    [1, 2, 3].map(async (number) => {
+      const heading = await panel.findByRole("heading", {
+        name: `INVENTED-01-C${String(number)}`,
+      });
+
+      return heading.closest("li")?.textContent ?? "";
+    }),
+  );
+  expect(
+    items.map((text) => text.includes(STRINGS.cell.decidesStatus)),
+  ).toEqual([false, true, false]);
+  expect(items[0]).toContain(STRINGS.statuses.redo);
+  expect(items[0]).toContain("Invented: a contact came off");
+  expect(items[0]).not.toContain(STRINGS.cell.confirmedBy);
+  expect(items[1]).toContain(
+    `${STRINGS.cell.performedBy}Invented Colleague${STRINGS.cell.startedOn(new Date("2026-09-10T08:00:00Z"))}`,
+  );
+  expect(items[1]).toContain(
+    `${STRINGS.cell.confirmedBy}${ME.name}${STRINGS.cell.date(new Date("2026-09-12T14:00:00Z"))}`,
+  );
+  expect(items[2]).toContain(STRINGS.cell.replaced);
+  expect(items[2]).toContain(STRINGS.cell.history(1));
+});
+
+test("beside the matrix another cell can be chosen, and closing keeps the last one", async () => {
+  makeRoomForPanel();
+  await open();
+  const first = await findCell("INVENTED-01", WEIGHING.name);
+  const second = await findCell("INVENTED-02", XRD.name);
+  fireEvent.click(first);
+  fireEvent.click(second);
+
+  const panel = screen.getByRole("complementary");
+  expect(panel.getAttribute("aria-labelledby")).toBeTruthy();
+  expect(within(panel).getByRole("heading", { level: 2 }).textContent).toBe(
+    `INVENTED-02${XRD.name}`,
+  );
+  expect(document.activeElement).toBe(panel);
+  expect(first.getAttribute("aria-current")).toBeNull();
+
+  fireEvent.keyDown(panel, { key: "Escape" });
+
+  expect(screen.queryByRole("complementary")).toBeNull();
+  expect(second.getAttribute("aria-current")).toBe("true");
+  expect(document.activeElement).toBe(second);
+});
+
+test("on a narrow screen the panel lies over the page and gives the focus back", async () => {
+  await open();
+  const cell = await findCell("INVENTED-03", WEIGHING.name);
+  fireEvent.click(cell);
+
+  const panel = await screen.findByRole("dialog");
+  expect(panel.textContent).toContain("Invented: the crystals cracked");
+  fireEvent.click(
+    within(panel).getByRole("button", { name: STRINGS.cell.close }),
+  );
+
+  await waitFor(() => {
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(cell);
+  });
+  expect(cell.getAttribute("aria-current")).toBe("true");
+});
+
+test("the panel names the batch, or the steps that the cell waits for", async () => {
+  makeRoomForPanel();
+  server.cell = {
+    ...CELL,
+    status: "to_do",
+    waits_for: [WEIGHING.id],
+    synthesis: { label: "INVENTED-SYN-01", sample_count: 5 },
+  };
+  await open();
+  fireEvent.click(await findCell("INVENTED-02", XRD.name));
+
+  const panel = within(screen.getByRole("complementary"));
+  expect(
+    await panel.findByText(STRINGS.cell.waitsFor([WEIGHING.name])),
+  ).toBeTruthy();
+  expect(panel.getByText("INVENTED-SYN-01").parentElement?.textContent).toBe(
+    `${STRINGS.cell.synthesis(5)} INVENTED-SYN-01`,
+  );
+  expect(panel.getByText(STRINGS.cell.noAttempts)).toBeTruthy();
+});
+
+test("choosing the same cell again leads back into the open panel", async () => {
+  makeRoomForPanel();
+  await open();
+  const cell = await findCell("INVENTED-01", WEIGHING.name);
+  fireEvent.click(cell);
+  cell.focus();
+  fireEvent.click(cell);
+
+  expect(document.activeElement).toBe(screen.getByRole("complementary"));
+});
+
+test("the focus returns to the chosen cell also after the matrix was loaded again", async () => {
+  makeRoomForPanel();
+  const client = await open();
+  fireEvent.click(await findCell("INVENTED-01", WEIGHING.name));
+  server.matrix = {
+    ...MATRIX,
+    steps: MATRIX.steps.map(({ id }) => ({
+      id,
+      completion: { done: 99, total: 100, percent: 99 },
+    })),
+  };
+  await act(() => client.invalidateQueries());
+  await screen.findAllByText(STRINGS.percent(99), { exact: false });
+  fireEvent.keyDown(screen.getByRole("complementary"), { key: "Escape" });
+
+  expect(document.activeElement).toBe(
+    await findCell("INVENTED-01", WEIGHING.name),
+  );
+});
+
+test("a panel that moves beside the matrix keeps the focus", async () => {
+  const changeRoom = makeRoomForPanel(false);
+  await open();
+  fireEvent.click(await findCell("INVENTED-01", WEIGHING.name));
+  await screen.findByRole("dialog");
+  changeRoom(true);
+  // The panel over the page gives the focus back in a timer of its own.
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+  expect(document.activeElement).toBe(screen.getByRole("complementary"));
+});
+
+test("a new column appears in every row, also if the samples are the same", async () => {
+  const client = await open();
+  await findRow("INVENTED-01");
+  const added = {
+    id: "00000000-0000-0000-0000-0000000000d3",
+    name: "y",
+    quantity: "number",
+    unit: "1",
+    value_count: 0,
+  };
+  server.matrix = {
+    ...MATRIX,
+    series: { ...SERIES, parameters: [...SERIES.parameters, added] },
+  };
+  await act(() => client.invalidateQueries());
+  await screen.findByRole("columnheader", { name: "y" });
+
+  expect(cellTexts(await findRow("INVENTED-01"))).toHaveLength(5);
+});
+
+test("a skipped cell still names the state of its attempt", async () => {
+  makeRoomForPanel();
+  server.cell = {
+    ...CELL,
+    status: "skipped",
+    attempts: [
+      attempt(1, {
+        state: "in_progress",
+        confirmed_by: null,
+        confirmed_at: null,
+      }),
+    ],
+  };
+  await open();
+  fireEvent.click(await findCell("INVENTED-01", XRD.name));
+
+  const panel = within(screen.getByRole("complementary"));
+  expect(await panel.findByText(STRINGS.statuses.in_progress)).toBeTruthy();
 });
 
 test("a series without samples says so", async () => {
