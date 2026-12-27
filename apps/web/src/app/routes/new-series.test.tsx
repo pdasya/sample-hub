@@ -453,6 +453,28 @@ test("steps are added, moved, renamed and made optional", async () => {
   ]);
 });
 
+test("pressing the handle of a step again closes its menu", async () => {
+  await openForm();
+  const handle = screen.getByRole("button", {
+    name: steps.move("Annealing", 2, 2),
+  });
+  const pressHandle = () => {
+    fireEvent.pointerDown(handle, { button: 0 });
+    fireEvent.click(handle);
+  };
+
+  pressHandle();
+  await screen.findByRole("menu");
+  // Only then does the menu listen for a press outside of it.
+  await act(() => new Promise((resolve) => setTimeout(resolve)));
+  pressHandle();
+
+  await waitFor(() => {
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+  expect(document.activeElement).toBe(handle);
+});
+
 test("behind a removed step counts what that one needs", async () => {
   type(await openForm(), "Invented");
   press("Hall");

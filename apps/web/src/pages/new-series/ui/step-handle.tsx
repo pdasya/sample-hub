@@ -1,6 +1,6 @@
-import type { DraggableSyntheticListeners } from "@dnd-kit/core";
+import { type DraggableSyntheticListeners, useDndMonitor } from "@dnd-kit/core";
 import { GripVerticalIcon } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Button } from "@shared/ui/button";
 import {
@@ -33,6 +33,12 @@ export const StepHandle = ({
   onMove: (place: number) => void;
 }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const handle = useRef<HTMLButtonElement>(null);
+  useDndMonitor({
+    onDragStart: () => {
+      setIsOpen(false);
+    },
+  });
   const last = count - 1;
   const moves = [
     { text: STRINGS.moveUp, target: place - 1, isPossible: place > 0 },
@@ -46,7 +52,10 @@ export const StepHandle = ({
     <DropdownMenu modal={false} open={isOpen} onOpenChange={setIsOpen}>
       <DropdownMenuTrigger asChild>
         <Button
-          ref={dragRef}
+          ref={(button) => {
+            handle.current = button;
+            dragRef(button);
+          }}
           type="button"
           variant="ghost"
           size="icon"
@@ -66,7 +75,18 @@ export const StepHandle = ({
           <GripVerticalIcon aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
+      <DropdownMenuContent
+        align="start"
+        onPointerDownOutside={(event) => {
+          // The click that follows closes the menu. Closed already now, it would open again.
+          if (
+            event.target instanceof Node &&
+            handle.current?.contains(event.target)
+          ) {
+            event.preventDefault();
+          }
+        }}
+      >
         {moves.map(({ text, target, isPossible }) => (
           <DropdownMenuItem
             key={text}

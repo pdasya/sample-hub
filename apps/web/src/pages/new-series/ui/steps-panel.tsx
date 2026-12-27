@@ -34,12 +34,15 @@ export const StepsPanel = ({
   templates,
   stepTypes,
   problems,
+  isLocked,
   onChange,
 }: {
   plan: StepPlanDraft;
   templates: readonly Schema<"StepTemplateSummary">[];
   stepTypes: readonly Schema<"StepTypeSummary">[];
   problems: Problems;
+  /** While the form is being sent. */
+  isLocked: boolean;
   onChange: ChangeDraft;
 }) => {
   const addLabelId = useId();
@@ -148,13 +151,22 @@ export const StepsPanel = ({
           sourceField.current?.querySelector("button")?.focus();
         }}
       />
-      <div role="group" aria-label={STRINGS.title}>
+      <div
+        role="group"
+        aria-label={STRINGS.title}
+        // A step dragged below the end would make the page longer, and it would scroll forever.
+        className="overflow-y-clip"
+      >
         {steps.length === 0 ? (
           <p className="m-0 text-(--color-zinc-600)">{STRINGS.empty}</p>
         ) : (
           <>
             <StepHeadings />
-            <SortableSteps keys={steps.map(({ key }) => key)} onMove={move}>
+            <SortableSteps
+              keys={steps.map(({ key }) => key)}
+              isLocked={isLocked}
+              onMove={move}
+            >
               {steps.map((step, index) => (
                 <StepRow
                   key={step.key}

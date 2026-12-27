@@ -34,10 +34,13 @@ const ACCESSIBILITY = {
 /** Rows that call `useSortable()` with one of the `keys`. */
 export const SortableSteps = ({
   keys,
+  isLocked,
   onMove,
   children,
 }: {
   keys: string[];
+  /** While the form is being sent, a drag that has already begun moves nothing. */
+  isLocked: boolean;
   /** The place is the new one, counted from 0. */
   onMove: (key: string, place: number) => void;
   children: ReactNode;
@@ -49,7 +52,7 @@ export const SortableSteps = ({
   );
 
   const finish = ({ active, over }: DragEndEvent) => {
-    if (over !== null && over.id !== active.id) {
+    if (!isLocked && over !== null && over.id !== active.id) {
       onMove(String(active.id), keys.indexOf(String(over.id)));
     }
   };
