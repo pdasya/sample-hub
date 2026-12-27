@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.exceptions import RequestValidationError
 
 from sample_hub_api.domains.series import access as series_access
+from sample_hub_api.domains.series import cell as series_cell
 from sample_hub_api.domains.series import matrix as series_matrix
 from sample_hub_api.domains.series import samples as series_samples
 from sample_hub_api.domains.series import service
@@ -22,6 +23,7 @@ from sample_hub_api.domains.series.schemas import (
     FirstSamples,
     GroupAccessChange,
     LabelPatternText,
+    MatrixCellDetails,
     MatrixSampleSummary,
     MatrixStepSummary,
     NewParameter,
@@ -149,6 +151,26 @@ async def get_series_matrix(
         ],
         samples=[MatrixSampleSummary.of(row) for row in matrix.rows],
     )
+
+
+@router.get("/{series_id}/samples/{sample_id}/steps/{step_id}")
+async def get_matrix_cell(
+    sample_id: UUID,
+    step_id: UUID,
+    access: OpenSeries,
+    account: SignedInAccount,
+    session: DatabaseSession,
+) -> MatrixCellDetails:
+    """One cell of the matrix with everything that was done in it, for each piece separately. 404
+    also for a hidden step, which the matrix does not have.
+    """
+    try:
+        cell = await series_cell.load_cell(
+            session, account.id, access.series_id, sample_id, step_id
+        )
+    except series_cell.CellNotFoundError as error:
+        raise HTTPException(HTTPStatus.NOT_FOUND, "No such sample or step") from error
+    return MatrixCellDetails.of(cell)
 
 
 @router.patch("/{series_id}")

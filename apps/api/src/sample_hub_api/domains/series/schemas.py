@@ -2,7 +2,8 @@
 
 import re
 import unicodedata
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
+from datetime import datetime
 from decimal import Decimal
 from math import prod
 from typing import Annotated, Literal, Self
@@ -19,10 +20,12 @@ from pydantic import (
 )
 from pydantic_core import PydanticCustomError
 
+from sample_hub_api.domains.series.cell import CellAttempt, CellDetails, CellPiece
 from sample_hub_api.domains.series.matrix import MatrixRow
 from sample_hub_api.domains.series.samples import MAX_NEW_SAMPLES, CreatedSample, LabelPattern
 from sample_hub_api.domains.series.service import MAX_PARAMETERS
 from sample_hub_api.shared.access.roles import Role
+from sample_hub_api.shared.db.attempts import AttemptState
 from sample_hub_api.shared.db.quantities import UNIT_SYMBOL_MAX_LENGTH
 from sample_hub_api.shared.db.samples import FORMULA_MAX_LENGTH, LABEL_MAX_LENGTH, GroupAccess
 from sample_hub_api.shared.db.steps import DoneOn
@@ -544,3 +547,97 @@ class SeriesMatrix(ResponseModel):
     completion: CompletionSummary
     steps: list[MatrixStepSummary]
     samples: list[MatrixSampleSummary]
+
+
+class CellAttemptSummary(ResponseModel):
+    """One execution of the step. `performed_by` and `confirmed_by` are names, null if unknown or
+    not confirmed. A confirmed attempt that was sent to `redo` afterwards keeps its confirmation.
+    The attempt that `is_main` is the one that plots read. One that `is_in_history` is no longer
+    valid, because an earlier step was repeated, and does not count in the status.
+    """
+
+    id: UUID
+    state: AttemptState
+    redo_reason: str | None
+    is_main: bool
+    is_in_history: bool
+    performed_by: str | None
+    started_at: datetime | None
+    confirmed_by: str | None
+    confirmed_at: datetime | None
+
+    @classmethod
+    def list_of(cls, attempts: Sequence[CellAttempt]) -> list[Self]:
+        return [
+            cls(
+                id=attempt.id,
+                state=AttemptState(attempt.state),
+                redo_reason=attempt.redo_reason,
+                is_main=attempt.is_main,
+                is_in_history=attempt.is_in_history,
+                performed_by=performed_by,
+                started_at=attempt.started_at,
+                confirmed_by=confirmed_by,
+                confirmed_at=attempt.confirmed_at,
+            )
+            for attempt, performed_by, confirmed_by in attempts
+        ]
+
+
+class CellPieceSummary(ResponseModel):
+    """`status` is the one of this piece alone, and null if the piece was replaced, such as a pellet
+    after its sintering was repeated. The cell has its status because of the pieces with
+    `decides_status`; there is none if the step is to do or skipped. `cut_from` is the label of the
+    pellet of a bar or a disc.
+    """
+
+    id: UUID
+    label: str
+    cut_from: str | None
+    status: CellStatus | None
+    decides_status: bool
+    attempts: list[CellAttemptSummary]
+
+    @classmethod
+    def of(cls, piece: CellPiece) -> Self:
+        return cls(
+            id=piece.id,
+            label=piece.label,
+            cut_from=piece.cut_from,
+            status=piece.status,
+            decides_status=piece.decides_status,
+            attempts=CellAttemptSummary.list_of(piece.attempts),
+        )
+
+
+class CellSynthesisSummary(ResponseModel):
+    """The batch that the step is done on, with the number of samples that share it."""
+
+    label: str
+    sample_count: int
+
+
+class MatrixCellDetails(MatrixCellSummary):
+    """`status` and `waits_for` are those of the matrix. For a step on pieces, `pieces` has every
+    piece of the right kind that the sample has now, and `attempts` is empty. For a step on the
+    whole sample or synthesis it is the other way round. `synthesis` is null for a step that is not
+    done on the synthesis, and for a sample without one. Attempts are the newest first.
+    """
+
+    synthesis: CellSynthesisSummary | None
+    pieces: list[CellPieceSummary]
+    attempts: list[CellAttemptSummary]
+
+    @classmethod
+    def of(cls, cell: CellDetails) -> Self:
+        return cls(
+            status=cell.status,
+            waits_for=None if cell.waits_for is None else list(cell.waits_for),
+            synthesis=CellSynthesisSummary(
+                label=cell.synthesis.label, sample_count=cell.synthesis.sample_count
+            )
+            if cell.synthesis
+            else None,
+            pieces=[CellPieceSummary.of(piece) for piece in cell.pieces],
+            attempts=CellAttemptSummary.list_of(cell.attempts),
+        )
