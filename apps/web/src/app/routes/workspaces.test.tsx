@@ -75,8 +75,14 @@ const answer = async (request: Request): Promise<Response> => {
     return Response.json(created, { status: 201 });
   }
 
+  const path = new URL(request.url).pathname;
+
+  if (path.endsWith("/series")) {
+    return Response.json([]);
+  }
+
   return Response.json(
-    new URL(request.url).pathname === "/api/workspaces"
+    path === "/api/workspaces"
       ? server.workspaces
       : {
           id: "00000000-0000-0000-0000-000000000001",

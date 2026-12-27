@@ -1,8 +1,6 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 
-import { apiQuery } from "@shared/api";
-
-const workspacesQuery = apiQuery("/api/workspaces");
+import { apiQuery, workspacesQuery } from "@shared/api";
 
 export const membersQuery = (workspaceId: string) =>
   apiQuery("/api/workspaces/{workspace_id}/members", {
@@ -13,10 +11,6 @@ export const invitationsQuery = (workspaceId: string) =>
   apiQuery("/api/workspaces/{workspace_id}/invitations", {
     params: { path: { workspace_id: workspaceId } },
   });
-
-/** From the list that the navigation has already loaded. */
-export const useWorkspace = (workspaceId: string) =>
-  useQuery(workspacesQuery).data?.find(({ id }) => id === workspaceId);
 
 /**
  * Loads everything on this screen again. A change of a member also ends their invitations, and one's
