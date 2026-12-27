@@ -177,6 +177,12 @@ const signIn = async () => {
 };
 
 const accept = async () => {
+  await screen.findByRole("button", { name: answers.accept.action });
+  // The page is drawn a moment before its effects run. Without them it does not hear the answer,
+  // which comes at once here and never that fast over a network.
+  await waitFor(() => {
+    expect(document.activeElement?.tagName).toBe("H1");
+  });
   await click("button", answers.accept.action);
   await findHeading(APP_STRINGS.screens.home);
   expect(router.state.location.pathname).toBe(workspacePaths(GROUP.id).home);
