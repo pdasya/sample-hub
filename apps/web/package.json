@@ -15,6 +15,7 @@
   "dependencies": {
     "@seeband/ui": "github:pdasya/seeband-web#1f385280f5019c5f4255f834940ed04c3421882c&path:/packages/ui",
     "@tanstack/react-query": "^5.108.9",
+    "@tanstack/react-table": "^9.3.8",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.96.0",

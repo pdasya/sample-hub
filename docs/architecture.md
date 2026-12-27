@@ -164,6 +164,14 @@ Google is the only one, with OpenID Connect. ORCID is not offered, because it do
   | 500 × 20        | 10,000   | 0.17 s | 726 kB | 21 kB                |
   | 500 × 20        | 20,000   | 0.25 s | 573 kB | 20 kB                |
 
+- **The web app draws all rows,** without pages and without leaving out those outside the frame. So the browser finds every sample with its own search, and printing has all of them. TanStack Table provides the columns and rows; its features for filtering and sorting are not switched on yet. The table scrolls inside its own frame, because only then can both the header and the sample IDs stay in place.
+- **Measured on 2026-12-27** in headless Chromium with the production build and invented data, on the same kind of cloud machine as above. The browser got a made-up answer instead of waiting for the API, whose time is in the table above. A real series of 100 × 5, loaded from the API, opened in 0.13 s. Opening is the time from the click in the list to the drawn table, the middle one of 3; scrolling is the median time between two frames, and the longest one. The processor of a slow computer was imitated by slowing it down 4 times:
+
+  | Samples × steps | Opening | Opening, slow | Scrolling     | Scrolling, slow |
+  | --------------- | ------- | ------------- | ------------- | --------------- |
+  | 100 × 9         | 0.19 s  | 0.42 s        | 17 ms, 29 ms  | 17 ms, 18 ms    |
+  | 500 × 20        | 0.59 s  | 2.5 s         | 17 ms, 147 ms | 18 ms, 205 ms   |
+
 - **Known limits.** The API does not compress its answers; that belongs to the proxy of the server, see [#119](https://github.com/pdasya/sample-hub/issues/119). The answer is put together from several queries, so a change that is saved in between can be in one part of it and not yet in another until it is loaded again. The percentages always count exactly the samples in the answer, and a parameter that is removed meanwhile is missing instead of looking empty.
 
 ### Access to a series
