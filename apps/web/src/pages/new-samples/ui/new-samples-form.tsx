@@ -65,7 +65,11 @@ export const NewSamplesForm = ({
     () => buildGrid({ parameters, samples }),
     [parameters, samples],
   );
-  const { takenLabels, remember } = useTakenLabels(workspaceId, samples, grid);
+  const { takenLabels, isUnchecked, remember } = useTakenLabels(
+    workspaceId,
+    samples,
+    grid,
+  );
   const [problems, setProblems] = useState<Problems>(new Map());
   const [refusals, setRefusals] = useState(0);
   const [wasEmpty, setWasEmpty] = useState(false);
@@ -185,6 +189,7 @@ export const NewSamplesForm = ({
           samples={samples}
           grid={grid}
           takenLabels={takenLabels}
+          isUnchecked={isUnchecked}
           problems={problems}
           emptyText={STRINGS.noValues}
           onChange={changeSamples}
@@ -195,6 +200,8 @@ export const NewSamplesForm = ({
         <ChangeFailedAlert
           error={create.error}
           onReload={() => {
+            // The pressed button disappears.
+            submitButton.current?.focus();
             create.reset();
             onReload();
           }}

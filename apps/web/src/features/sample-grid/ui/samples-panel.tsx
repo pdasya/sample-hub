@@ -99,6 +99,7 @@ export const SamplesPanel = ({
   samples,
   grid,
   takenLabels,
+  isUnchecked,
   problems,
   emptyText,
   onChange,
@@ -108,6 +109,8 @@ export const SamplesPanel = ({
   samples: SamplesDraft;
   grid: SampleGrid;
   takenLabels: readonly string[];
+  /** It is not known whether the IDs are free. */
+  isUnchecked: boolean;
   problems: Problems;
   /** Shown until a parameter has values. */
   emptyText: string;
@@ -194,6 +197,11 @@ export const SamplesPanel = ({
           <p className="mt-2 mb-0 text-[13px] text-(--color-zinc-600)">
             {STRINGS.labelHelp}
           </p>
+          {isUnchecked && (
+            <p className="mt-2 mb-0 text-[13px] font-medium">
+              {STRINGS.unchecked}
+            </p>
+          )}
         </>
       )}
       <Notes parameters={parameters} grid={grid} emptyText={emptyText} />

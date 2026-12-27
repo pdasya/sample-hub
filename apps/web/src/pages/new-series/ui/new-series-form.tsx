@@ -74,7 +74,11 @@ export const NewSeriesForm = ({
     () => buildGrid({ parameters, samples }),
     [parameters, samples],
   );
-  const { takenLabels, remember } = useTakenLabels(workspace.id, samples, grid);
+  const { takenLabels, isUnchecked, remember } = useTakenLabels(
+    workspace.id,
+    samples,
+    grid,
+  );
   const [problems, setProblems] = useState<Problems>(new Map());
   const [refusals, setRefusals] = useState(0);
   const markSaved = useUnsavedInput(isDraftTyped(draft, firstStepPlan.source));
@@ -167,6 +171,7 @@ export const NewSeriesForm = ({
           samples={samples}
           grid={grid}
           takenLabels={takenLabels}
+          isUnchecked={isUnchecked}
           problems={problems}
           emptyText={STRINGS.noSamples}
           onChange={change}

@@ -28,9 +28,10 @@ export const useCreateSamples = (workspaceId: string, seriesId: string) => {
         "/api/workspaces/{workspace_id}/series/{series_id}/samples",
         { ...pathOf(workspaceId, seriesId), body },
       ),
-    // Otherwise the page of the series would first open without the new samples.
+    // Otherwise the page of the series would first open without the new samples. It is loaded again
+    // if the person has already gone back there.
     onSuccess: () => {
-      queryClient.removeQueries({
+      void queryClient.resetQueries({
         queryKey: matrixQuery(workspaceId, seriesId).queryKey,
       });
     },

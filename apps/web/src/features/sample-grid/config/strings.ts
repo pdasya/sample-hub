@@ -48,6 +48,8 @@ export const SAMPLE_GRID_STRINGS = localized({
       firstNumberInvalid: "Enter a whole number from 0 to 999999.",
       taken: (labels: readonly string[], more: number) =>
         `Other samples in this space have ${labels.join(", ")}${more > 0 ? ` and ${String(more)} more of these IDs` : ""}. Change the IDs or the first number.`,
+      unchecked:
+        "It could not be checked whether these IDs are free. If one is taken, nothing is saved and you see which.",
       count: (count: number) =>
         count === 1 ? "1 sample" : `${String(count)} samples`,
       labels: (first: string, last: string) =>

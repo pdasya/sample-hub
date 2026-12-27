@@ -85,7 +85,8 @@ const sample = (label: string): Schema<"MatrixSampleSummary"> => ({
 const server = {
   series: SERIES,
   labels: [] as string[],
-  taken: [] as string[],
+  /** Undefined if this person may not ask. */
+  taken: [] as string[] | undefined,
   refusal: undefined as (() => Response) | undefined,
   received: [] as Schema<"NewSamples">[],
 };
@@ -101,6 +102,14 @@ const answer = async (request: Request) => {
 
     return Response.json([], { status: 201 });
   }
+  const { pathname } = new URL(request.url);
+
+  if (pathname.endsWith("/taken-sample-labels") && server.taken === undefined) {
+    return Response.json(
+      { code: ApiErrorCode.Forbidden, message: "for developers", details: [] },
+      { status: 403 },
+    );
+  }
   const answers: Record<string, unknown> = {
     "/api/session": ME,
     "/api/workspaces": [GROUP],
@@ -114,7 +123,7 @@ const answer = async (request: Request) => {
     } satisfies Schema<"SeriesMatrix">,
   };
 
-  return Response.json(answers[new URL(request.url).pathname]);
+  return Response.json(answers[pathname]);
 };
 
 const refuseWith = (
@@ -237,6 +246,18 @@ test("taken IDs are shown before saving and stop it", async () => {
   expect(server.received).toEqual([]);
 });
 
+test("someone who may not ask about taken IDs is told so and can save", async () => {
+  server.taken = undefined;
+  await open();
+  await fill();
+
+  expect(await screen.findByText(samples.unchecked)).toBeTruthy();
+  press(STRINGS.submitWithCount(3));
+  await waitFor(() => {
+    expect(server.received).toHaveLength(1);
+  });
+});
+
 test("an empty form says that there is nothing to add", async () => {
   await open();
   await findParameter("x");
@@ -283,6 +304,9 @@ test("after a change by someone else the typed values stay and fit the new versi
     ),
   };
   press(reload);
+  expect(document.activeElement).toBe(
+    screen.getByRole("button", { name: STRINGS.submitWithCount(3) }),
+  );
   await findParameter("content");
   press(STRINGS.submitWithCount(3));
 
