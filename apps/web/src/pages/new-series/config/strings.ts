@@ -98,8 +98,12 @@ export const NEW_SERIES_STRINGS = localized({
       requiresNothing: "Nothing",
       optional: "Optional",
       optionalExplanation: "Optional steps do not count in the percentage.",
-      moveUp: (name: string) => `Move ${name} up`,
-      moveDown: (name: string) => `Move ${name} down`,
+      move: (name: string, number: number, count: number) =>
+        `Move ${name}, step ${String(number)} of ${String(count)}`,
+      moveUp: "Move up",
+      moveDown: "Move down",
+      moveToStart: "Move to the start",
+      moveToEnd: "Move to the end",
       remove: (name: string) => `Remove ${name}`,
       moved: (name: string, number: number, count: number) =>
         `${name} is now step ${String(number)} of ${String(count)}.`,
