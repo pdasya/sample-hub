@@ -7,23 +7,9 @@ import { Button } from "@shared/ui/button";
 import { Field } from "@shared/ui/field";
 
 import { NEW_SERIES_STRINGS } from "../config/strings";
-<<<<<<< HEAD
 import type { ParameterChange, ParameterDraft } from "../model/draft";
 import { ParameterField, parameterField } from "../model/problems";
-=======
-import {
-  NO_UNIT,
-  type ParameterChange,
-  type ParameterDraft,
-} from "../model/draft";
-import {
-  ParameterField,
-  parameterField,
-  type Problems,
-} from "../model/problems";
->>>>>>> origin/main
 import { ChoiceField } from "./choice-field";
-import { ValuesFields } from "./values-fields";
 
 const STRINGS = NEW_SERIES_STRINGS.parameters;
 

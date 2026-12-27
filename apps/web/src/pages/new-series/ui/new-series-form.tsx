@@ -30,12 +30,9 @@ import {
 } from "../model/draft";
 import { findProblems, readProblems } from "../model/problems";
 import { useCreateSeries } from "../model/requests";
-import { buildGrid, NO_SAMPLES, toggleCombination } from "../model/sample-grid";
 import { isPlanEdited, startDefaultPlan } from "../model/step-plan";
-import { useTakenLabels } from "../model/taken-labels";
 import { BasicsPanel } from "./basics-panel";
 import { ParametersPanel } from "./parameters-panel";
-import { SamplesPanel } from "./samples-panel";
 import { StepsPanel } from "./steps-panel";
 
 const STRINGS = NEW_SERIES_STRINGS;
@@ -171,10 +168,7 @@ export const NewSeriesForm = ({
           grid={grid}
           takenLabels={takenLabels}
           problems={problems}
-<<<<<<< HEAD
           emptyText={STRINGS.noSamples}
-=======
->>>>>>> origin/main
           onChange={change}
           onToggle={toggle}
         />
