@@ -122,6 +122,14 @@ export const SERIES_STRINGS = localized({
       both: "Given in this series, and through the space",
       ownerAway: (owner: string) =>
         `${isolated(owner)}, the owner of the series, is not in this space at the moment. Until they are back, nobody can change the access.`,
+      /** Only if the series is not closed. */
+      spaceOwnersEdit:
+        "Meanwhile the owners of this space can change the series.",
+      outdated: {
+        title: "The current access could not be loaded",
+        explanation: "What is shown here can be out of date.",
+        retry: "Load again",
+      },
       narrow: {
         none: {
           title: "Close this series?",

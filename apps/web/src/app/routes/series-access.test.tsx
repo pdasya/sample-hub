@@ -86,6 +86,7 @@ const server = {
   series: SERIES,
   members: [] as Member[],
   refusal: undefined as (() => Response) | undefined,
+  isListFailing: false,
   received: [] as { method: string; path: string; body: unknown }[],
 };
 
@@ -110,6 +111,13 @@ const read = (path: string) => {
 const answer = async (request: Request): Promise<Response> => {
   const { method } = request;
   const path = new URL(request.url).pathname;
+
+  if (server.isListFailing && path.endsWith("/members")) {
+    return Response.json(
+      { code: ApiErrorCode.InternalError, message: "", details: [] },
+      { status: 500 },
+    );
+  }
 
   if (method === "GET") {
     return Response.json(read(path));
@@ -153,6 +161,7 @@ beforeEach(() => {
     series: SERIES,
     members: [COLLEAGUE, HELPER, ME],
     refusal: undefined,
+    isListFailing: false,
     received: [],
   });
   vi.stubGlobal("fetch", answer);
@@ -283,7 +292,11 @@ test("a series whose owner has left the space says so", async () => {
   server.members = [COLLEAGUE];
   await openDialog();
 
-  expect(screen.getByText(STRINGS.ownerAway(ME.name))).toBeTruthy();
+  expect(
+    screen.getByText(
+      `${STRINGS.ownerAway(ME.name)} ${STRINGS.spaceOwnersEdit}`,
+    ),
+  ).toBeTruthy();
 });
 
 test("a personal space has nobody to share a series with", async () => {
@@ -351,6 +364,76 @@ test("closing a series first names those who lose access, also who has just join
       body: { group_access: "none", version: SERIES.version },
     },
   ]);
+});
+
+test("a series is not closed while the names could not be loaded again", async () => {
+  await openDialog();
+  server.isListFailing = true;
+  await choose(STRINGS.group, STRINGS.groupAccess.none.name);
+
+  const question = await findQuestion("none");
+  await within(question).findByText(STRINGS.outdated.title);
+  const button = within(question).getByRole("button", {
+    name: STRINGS.narrow.none.submit,
+  });
+  expect(button.getAttribute("aria-disabled")).toBe("true");
+  fireEvent.click(button);
+  expect(server.received).toEqual([]);
+
+  server.isListFailing = false;
+  fireEvent.click(
+    within(question).getByRole("button", { name: STRINGS.outdated.retry }),
+  );
+  await submit("none");
+  await waitFor(() => {
+    expect(server.received).toHaveLength(1);
+  });
+});
+
+test("the question is answered for the version that was shown", async () => {
+  server.series = { ...SERIES, group_access: "edit" };
+  await openDialog();
+  // Closed in another tab.
+  server.series = { ...SERIES, group_access: "none", version: 8 };
+  await choose(STRINGS.group, STRINGS.groupAccess.view.name);
+  await findQuestion("view");
+  await submit("view");
+
+  await waitFor(() => {
+    expect(server.received.map(({ body }) => body)).toEqual([
+      { group_access: "view", version: SERIES.version },
+    ]);
+  });
+});
+
+test("the confirmed names stay until the question closes", async () => {
+  await openDialog();
+  await choose(STRINGS.group, STRINGS.groupAccess.none.name);
+  const question = await findQuestion("none");
+  const seen: string[] = [];
+  const observer = new MutationObserver(() => {
+    seen.push(question.textContent);
+  });
+  observer.observe(question, {
+    childList: true,
+    characterData: true,
+    subtree: true,
+  });
+  await submit("none");
+  // As the API answers after the change.
+  server.members = [
+    { ...COLLEAGUE, role: null, group_role: null },
+    { ...HELPER, group_role: null },
+    { ...ME, group_role: null },
+  ];
+
+  await waitFor(() => {
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+  observer.disconnect();
+  expect(await findRow(COLLEAGUE)).toContain(STRINGS.noAccess);
+  expect(seen).not.toEqual([]);
+  expect(seen.join(" ")).not.toContain(STRINGS.nobodyLoses);
 });
 
 test("cancelling leaves the series open", async () => {

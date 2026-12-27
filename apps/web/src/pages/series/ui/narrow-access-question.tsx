@@ -13,6 +13,7 @@ import { ChangeFailedAlert } from "@shared/ui/change-failed-alert";
 
 import { SERIES_STRINGS } from "../config/strings";
 import { findLosses, type NarrowerAccess } from "../model/access-losses";
+import { AccessOutdated } from "./access-outdated";
 
 const STRINGS = SERIES_STRINGS.access;
 
@@ -42,11 +43,13 @@ export const NarrowAccessQuestion = ({
   groupAccess,
   members,
   isLoadingMembers,
+  hasLoadFailed,
   isOpen,
   isPending,
   error,
   onSubmit,
   onReload,
+  onLoadAgain,
   onClose,
   restoreFocus,
 }: {
@@ -54,17 +57,19 @@ export const NarrowAccessQuestion = ({
   members: readonly Schema<"SeriesMemberSummary">[];
   /** Until then the names can be outdated, so nothing is saved. */
   isLoadingMembers: boolean;
+  hasLoadFailed: boolean;
   isOpen: boolean;
   isPending: boolean;
   error: Error | null;
   onSubmit: () => void;
   onReload: () => void;
+  onLoadAgain: () => void;
   onClose: () => void;
   restoreFocus: () => void;
 }) => {
   const texts = STRINGS.narrow[groupAccess];
   const { loseAccess, onlyView } = findLosses(members, groupAccess);
-  const isBlocked = isPending || isLoadingMembers;
+  const isBlocked = isPending || isLoadingMembers || hasLoadFailed;
 
   return (
     <AlertDialog
@@ -102,6 +107,7 @@ export const NarrowAccessQuestion = ({
             <p className="m-0 text-sm">{STRINGS.nobodyLoses}</p>
           )}
         </div>
+        {hasLoadFailed && <AccessOutdated onRetry={onLoadAgain} />}
         {error !== null && (
           <ChangeFailedAlert error={error} onReload={onReload} />
         )}

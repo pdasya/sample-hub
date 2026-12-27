@@ -16,9 +16,11 @@ const STRINGS = SERIES_STRINGS.access;
 type GroupAccessLevel = Schema<"GroupAccess">;
 
 /** From closed to open for everyone to change. */
-export const ACCESS_LEVELS = Object.keys(
-  STRINGS.groupAccess,
-) as GroupAccessLevel[];
+export const ACCESS_LEVELS: readonly GroupAccessLevel[] = [
+  "none",
+  "view",
+  "edit",
+];
 
 /** What the series allows to everyone in the space. */
 export const GroupAccess = ({
@@ -26,12 +28,15 @@ export const GroupAccess = ({
   groupAccess,
   canManage,
   isPending,
+  isDisabled,
   onChange,
 }: {
   ref: Ref<HTMLButtonElement>;
   groupAccess: GroupAccessLevel;
   canManage: boolean;
   isPending: boolean;
+  /** While something else is being saved. */
+  isDisabled: boolean;
   onChange: (groupAccess: GroupAccessLevel) => void;
 }) => (
   <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border bg-(--color-zinc-50) px-4 py-3">
@@ -44,6 +49,7 @@ export const GroupAccess = ({
     {canManage && (
       <Select
         value={groupAccess}
+        disabled={isDisabled}
         onValueChange={(value) => {
           onChange(value as GroupAccessLevel);
         }}

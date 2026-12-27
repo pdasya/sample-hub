@@ -7,7 +7,8 @@ import { matrixQuery, seriesListQuery, seriesMembersQuery } from "./queries";
 export type GivenRole = Schema<"SeriesRoleChange">["role"];
 
 export type AccessChange =
-  | { groupAccess: Schema<"GroupAccess"> }
+  /** `version` is the one of the series that the person saw. */
+  | { groupAccess: Schema<"GroupAccess">; version: number }
   /** Null takes away the role in the series, and leaves the one through the space. */
   | { member: Schema<"SeriesMemberSummary">; role: GivenRole | null };
 
@@ -48,10 +49,8 @@ export const useRefreshAccess = (workspaceId: string, seriesId: string) => {
 };
 
 /** After a success the change stays pending until the dialog shows it. */
-export const useAccessChange = (
-  workspaceId: string,
-  { id: seriesId, version }: Schema<"SeriesSummary">,
-) => {
+export const useAccessChange = (workspaceId: string, seriesId: string) => {
+  const queryClient = useQueryClient();
   const refresh = useRefreshAccess(workspaceId, seriesId);
 
   return useMutation({
@@ -67,13 +66,21 @@ export const useAccessChange = (
           change.role,
         );
       } else {
-        await apiRequest(
+        const series = await apiRequest(
           "patch",
           "/api/workspaces/{workspace_id}/series/{series_id}/access",
           {
             params: { path },
-            body: { group_access: change.groupAccess, version },
+            body: {
+              group_access: change.groupAccess,
+              version: change.version,
+            },
           },
+        );
+        // Also if loading the matrix again fails, a closed series must not look open.
+        queryClient.setQueryData(
+          matrixQuery(workspaceId, seriesId).queryKey,
+          (matrix) => matrix && { ...matrix, series },
         );
       }
     },

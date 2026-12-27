@@ -49,16 +49,19 @@ const RoleSelect = ({
   name,
   role,
   isPending,
+  isDisabled,
   onChange,
 }: {
   name: string;
   /** The one given in the series. */
   role: GivenRole | null;
   isPending: boolean;
+  isDisabled: boolean;
   onChange: (role: GivenRole | null) => void;
 }) => (
   <Select
     value={role ?? NO_ROLE}
+    disabled={isDisabled}
     onValueChange={(value) => {
       onChange(GIVEN_ROLES.find((given) => given === value) ?? null);
     }}
@@ -86,6 +89,7 @@ export const AccessPerson = ({
   isSelf,
   canManage,
   pendingRole,
+  isDisabled,
   onChange,
 }: {
   member: Schema<"SeriesMemberSummary">;
@@ -93,6 +97,8 @@ export const AccessPerson = ({
   canManage: boolean;
   /** The role that is being saved, undefined if there is none. */
   pendingRole: GivenRole | null | undefined;
+  /** While something else is being saved. */
+  isDisabled: boolean;
   onChange: (role: GivenRole | null) => void;
 }) => {
   const { name, email, role, direct_role: directRole } = member;
@@ -132,6 +138,7 @@ export const AccessPerson = ({
           name={name}
           role={pendingRole === undefined ? directRole : pendingRole}
           isPending={pendingRole !== undefined}
+          isDisabled={isDisabled}
           onChange={onChange}
         />
       )}

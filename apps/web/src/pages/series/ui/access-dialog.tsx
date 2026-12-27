@@ -23,11 +23,18 @@ import {
 import type { NarrowerAccess } from "../model/access-losses";
 import { seriesMembersQuery } from "../model/queries";
 import { AccessFailure } from "./access-failure";
+import { AccessOutdated } from "./access-outdated";
 import { AccessPerson } from "./access-person";
 import { ACCESS_LEVELS, GroupAccess } from "./group-access";
 import { NarrowAccessQuestion } from "./narrow-access-question";
 
 const STRINGS = SERIES_STRINGS.access;
+
+interface Question {
+  groupAccess: NarrowerAccess;
+  /** The one that the person saw, so that a change made since then is not overwritten. */
+  version: number;
+}
 
 type Change = ReturnType<typeof useAccessChange>;
 
@@ -52,19 +59,25 @@ const AccessSettings = ({
   series,
   members,
   isLoadingMembers,
+  hasLoadFailed,
   change,
 }: {
   workspaceId: string;
   series: Schema<"SeriesSummary">;
   members: Schema<"SeriesMemberSummary">[];
   isLoadingMembers: boolean;
+  /** Then `members` are the ones from before. */
+  hasLoadFailed: boolean;
   change: Change;
 }) => {
   const { data: account } = useQuery(sessionQuery);
   const refresh = useRefreshAccess(workspaceId, series.id);
   // Kept after an answer, so that the question does not go empty while it closes.
-  const [question, setQuestion] = useState<NarrowerAccess>();
+  const [question, setQuestion] = useState<Question>();
   const [isAsking, setIsAsking] = useState(false);
+  // The names that were confirmed. After the change nobody in the new list has anything to lose.
+  const [confirmedMembers, setConfirmedMembers] =
+    useState<Schema<"SeriesMemberSummary">[]>();
   const groupSelect = useRef<HTMLButtonElement>(null);
   const { can_manage: canManage, group_access: groupAccess } = series;
   const savedGroupAccess = pendingGroupAccess(change);
@@ -82,12 +95,13 @@ const AccessSettings = ({
 
     if (isNarrower(next, groupAccess)) {
       change.reset();
-      setQuestion(next);
+      setQuestion({ groupAccess: next, version: series.version });
+      setConfirmedMembers(undefined);
       setIsAsking(true);
       // Someone may have joined the space, or got a role, since the dialog was opened.
       void refresh();
     } else {
-      save({ groupAccess: next });
+      save({ groupAccess: next, version: series.version });
     }
   };
 
@@ -116,14 +130,25 @@ const AccessSettings = ({
           }}
         />
       )}
+      {hasLoadFailed && !isAsking && (
+        <AccessOutdated
+          onRetry={() => {
+            void refresh();
+          }}
+        />
+      )}
       {!members.some(({ direct_role: role }) => role === "owner") && (
-        <p className="m-0 text-sm">{STRINGS.ownerAway(series.owner.name)}</p>
+        <p className="m-0 text-sm">
+          {STRINGS.ownerAway(series.owner.name)}
+          {groupAccess !== "none" && ` ${STRINGS.spaceOwnersEdit}`}
+        </p>
       )}
       <GroupAccess
         ref={groupSelect}
         groupAccess={savedGroupAccess ?? groupAccess}
         canManage={canManage}
         isPending={savedGroupAccess !== undefined}
+        isDisabled={change.isPending && savedGroupAccess === undefined}
         onChange={chooseGroupAccess}
       />
       <section>
@@ -143,6 +168,10 @@ const AccessSettings = ({
               isSelf={member.account_id === account?.id}
               canManage={canManage}
               pendingRole={pendingRoleOf(change, member.account_id)}
+              isDisabled={
+                change.isPending &&
+                pendingRoleOf(change, member.account_id) === undefined
+              }
               onChange={(role) => {
                 save({ member, role });
               }}
@@ -152,23 +181,28 @@ const AccessSettings = ({
       </section>
       {question !== undefined && (
         <NarrowAccessQuestion
-          groupAccess={question}
-          members={members}
+          groupAccess={question.groupAccess}
+          members={confirmedMembers ?? members}
           isLoadingMembers={isLoadingMembers}
+          hasLoadFailed={hasLoadFailed}
           isOpen={isAsking}
           isPending={change.isPending}
           error={change.error}
           onSubmit={() => {
-            change.mutate(
-              { groupAccess: question },
-              {
-                onSuccess: () => {
-                  setIsAsking(false);
-                },
+            setConfirmedMembers(members);
+            change.mutate(question, {
+              onSuccess: () => {
+                setIsAsking(false);
               },
-            );
+              onError: () => {
+                setConfirmedMembers(undefined);
+              },
+            });
           }}
           onReload={loadAgain}
+          onLoadAgain={() => {
+            void refresh();
+          }}
           onClose={() => {
             change.reset();
             setIsAsking(false);
@@ -191,7 +225,7 @@ export const AccessDialog = ({
   series: Schema<"SeriesSummary">;
 }) => {
   const [isOpen, setIsOpen] = useState(false);
-  const change = useAccessChange(workspaceId, series);
+  const change = useAccessChange(workspaceId, series.id);
   const members = useQuery({
     ...seriesMembersQuery(workspaceId, series.id),
     enabled: isOpen,
@@ -230,6 +264,7 @@ export const AccessDialog = ({
             series={series}
             members={members.data}
             isLoadingMembers={members.isFetching}
+            hasLoadFailed={members.isRefetchError}
             change={change}
           />
         )}
