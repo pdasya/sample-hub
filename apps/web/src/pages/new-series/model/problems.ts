@@ -1,14 +1,15 @@
 import type { Schema } from "@shared/api";
 
 import { NEW_SERIES_STRINGS } from "../config/strings";
-import { MAX_TEXT_LENGTH, NO_STEPS, type SeriesDraft } from "./draft";
+import { MAX_TEXT_LENGTH, type SeriesDraft } from "./draft";
+import { findRepeatedNames, type StepPlanDraft } from "./step-plan";
 
-const { basics, formula, parameters } = NEW_SERIES_STRINGS;
+const { basics, formula, parameters, steps } = NEW_SERIES_STRINGS;
 
 export enum SeriesField {
   Name = "name",
   Formula = "formula",
-  StepPlan = "step_template_id",
+  StepPlan = "steps",
 }
 
 export enum ParameterField {
@@ -22,6 +23,8 @@ export type Problems = ReadonlyMap<string, string>;
 
 export const parameterField = (key: string, field: ParameterField) =>
   `parameters.${key}.${field}`;
+
+export const stepNameField = (key: string) => `steps.${key}.name`;
 
 enum FormulaProblem {
   UnknownElement = "formula_unknown_element",
@@ -76,6 +79,10 @@ const PARAMETER_TEXTS: Record<ParameterField, string> = {
 const isParameterField = (part: unknown): part is ParameterField =>
   Object.values<unknown>(ParameterField).includes(part);
 
+enum StepProblem {
+  RepeatedName = "repeated_step",
+}
+
 /** Undefined for a detail that belongs to none of the fields. */
 const placeDetail = (
   detail: Schema<"ErrorDetail">,
@@ -88,8 +95,18 @@ const placeDetail = (
       return [field, basics.nameInvalid];
     case SeriesField.Formula:
       return [field, formulaText(detail, draft.formula)];
-    case SeriesField.StepPlan:
-      return [field, basics.stepsDeleted];
+    case SeriesField.StepPlan: {
+      const step = draft.stepPlan.steps[Number(index)];
+
+      return step !== undefined && part === "name"
+        ? [
+            stepNameField(step.key),
+            detail.code === StepProblem.RepeatedName
+              ? steps.nameRepeated
+              : steps.nameInvalid,
+          ]
+        : undefined;
+    }
     default: {
       const parameter =
         field === "parameters" ? draft.parameters[Number(index)] : undefined;
@@ -118,11 +135,35 @@ export const readProblems = (
 
 const isTooLong = (text: string) => [...text.trim()].length > MAX_TEXT_LENGTH;
 
+const findStepProblems = ({
+  source,
+  steps: list,
+}: StepPlanDraft): [field: string, text: string][] => {
+  if (source === "" && list.length === 0) {
+    return [[SeriesField.StepPlan, steps.sourceMissing]];
+  }
+
+  return [
+    ...findRepeatedNames(list).map((key): [string, string] => [
+      stepNameField(key),
+      steps.nameRepeated,
+    ]),
+    ...list
+      .filter(({ name }) => name.trim() === "" || isTooLong(name))
+      .map(({ key, name }): [string, string] => [
+        stepNameField(key),
+        name.trim() === "" ? steps.nameMissing : steps.nameInvalid,
+      ]),
+  ];
+};
+
 /** What can be told without the API. It reads the formula, so that there is one reader. */
-export const findProblems = (
-  { name, formula: typedFormula, stepPlan, parameters: list }: SeriesDraft,
-  templates: readonly Schema<"StepTemplateSummary">[],
-): Problems => {
+export const findProblems = ({
+  name,
+  formula: typedFormula,
+  stepPlan,
+  parameters: list,
+}: SeriesDraft): Problems => {
   const problems = new Map<string, string>();
 
   if (name.trim() === "") {
@@ -135,9 +176,6 @@ export const findProblems = (
     problems.set(SeriesField.Formula, formula.invalid);
   }
 
-  if (stepPlan !== NO_STEPS && !templates.some(({ id }) => id === stepPlan)) {
-    problems.set(SeriesField.StepPlan, basics.stepsMissing);
-  }
   const names = new Set<string>();
 
   for (const { key, name: typedName, quantity } of list) {
@@ -159,6 +197,10 @@ export const findProblems = (
         parameters.quantityMissing,
       );
     }
+  }
+
+  for (const [field, text] of findStepProblems(stepPlan)) {
+    problems.set(field, text);
   }
 
   return problems;

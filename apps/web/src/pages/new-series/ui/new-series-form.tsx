@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { type SubmitEvent, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 
@@ -11,45 +10,43 @@ import { ChangeFailedAlert } from "@shared/ui/change-failed-alert";
 import { NEW_SERIES_STRINGS } from "../config/strings";
 import {
   type ChangeDraft,
-  defaultStepPlan,
   type SeriesDraft,
   toNewSeries,
 } from "../model/draft";
-import {
-  findProblems,
-  type Problems,
-  readProblems,
-  SeriesField,
-} from "../model/problems";
-import { stepTemplatesQuery, useCreateSeries } from "../model/requests";
+import { findProblems, type Problems, readProblems } from "../model/problems";
+import { useCreateSeries } from "../model/requests";
+import { isPlanEdited, startDefaultPlan } from "../model/step-plan";
 import { BasicsPanel } from "./basics-panel";
 import { ParametersPanel } from "./parameters-panel";
+import { StepsPanel } from "./steps-panel";
 
 const STRINGS = NEW_SERIES_STRINGS;
 
-const isDraftTyped = (draft: SeriesDraft, firstStepPlan: string) =>
+const isDraftTyped = (draft: SeriesDraft, firstSource: string) =>
   draft.name.trim() !== "" ||
   draft.formula.trim() !== "" ||
-  draft.stepPlan !== firstStepPlan ||
+  draft.stepPlan.source !== firstSource ||
+  isPlanEdited(draft.stepPlan) ||
   draft.parameters.length > 0;
 
 export const NewSeriesForm = ({
   workspace,
   templates,
   quantities,
+  stepTypes,
 }: {
   workspace: Schema<"WorkspaceSummary">;
   templates: readonly Schema<"StepTemplateSummary">[];
   quantities: readonly Schema<"QuantitySummary">[];
+  stepTypes: readonly Schema<"StepTypeSummary">[];
 }) => {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const form = useRef<HTMLFormElement>(null);
   const submitButton = useRef<HTMLButtonElement>(null);
   const create = useCreateSeries(workspace.id);
   const seriesPath = workspacePaths(workspace.id).series;
 
-  const [firstStepPlan] = useState(() => defaultStepPlan(templates));
+  const [firstStepPlan] = useState(() => startDefaultPlan(templates));
   const [draft, setDraft] = useState<SeriesDraft>({
     name: "",
     formula: "",
@@ -58,7 +55,7 @@ export const NewSeriesForm = ({
   });
   const [problems, setProblems] = useState<Problems>(new Map());
   const [refusals, setRefusals] = useState(0);
-  const markSaved = useUnsavedInput(isDraftTyped(draft, firstStepPlan));
+  const markSaved = useUnsavedInput(isDraftTyped(draft, firstStepPlan.source));
 
   // Once the errors are drawn. Correcting one field does not move the focus to the next.
   useEffect(() => {
@@ -84,7 +81,7 @@ export const NewSeriesForm = ({
     if (create.isPending) {
       return;
     }
-    const found = findProblems(draft, templates);
+    const found = findProblems(draft);
 
     if (found.size > 0) {
       create.reset();
@@ -108,13 +105,6 @@ export const NewSeriesForm = ({
         }
         create.reset();
         refuse(refused);
-
-        if (refused.has(SeriesField.StepPlan)) {
-          setDraft((shown) => ({ ...shown, stepPlan: "" }));
-          void queryClient.invalidateQueries({
-            queryKey: stepTemplatesQuery(workspace.id).queryKey,
-          });
-        }
       },
     });
   };
@@ -130,7 +120,6 @@ export const NewSeriesForm = ({
       <fieldset disabled={create.isPending} className="contents">
         <BasicsPanel
           draft={draft}
-          templates={templates}
           isPersonal={workspace.is_personal}
           problems={problems}
           onChange={change}
@@ -138,6 +127,13 @@ export const NewSeriesForm = ({
         <ParametersPanel
           parameters={draft.parameters}
           quantities={quantities}
+          problems={problems}
+          onChange={change}
+        />
+        <StepsPanel
+          plan={draft.stepPlan}
+          templates={templates}
+          stepTypes={stepTypes}
           problems={problems}
           onChange={change}
         />

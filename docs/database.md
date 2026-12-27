@@ -308,8 +308,8 @@ What a repeated step does to later ones is not stored yet, see [#73](https://git
 
 One row is one step in the plan of one series. Together the rows are the plan. Deleted together with the series. A step with attempts or skipped by a sample cannot be deleted, only hidden. The API cannot change its type.
 
-- `step_type_id` is a built-in type or one of the same workspace. The database does not check that. Every service that adds a step filters with `is_usable_in()` (`shared/access/step_types.py`), or it would show a type of another workspace.
-- `name` starts as the one of the template step, or of the type if the step does not come from a template, and can be changed. It is unique among the visible steps of the series, whatever the letter case.
+- `step_type_id` is a built-in type or one of the same workspace. The database does not check that. Every service that adds steps calls `check_types_and_names()` (`shared/step_plans.py`), or it would show a type of another workspace.
+- `name` is chosen by a person. The web app suggests the one of the template step, or of the type if the step does not come from a template. It is unique among the visible steps of the series, whatever the letter case.
 - `done_on` is what the step is done on: the whole batch (`synthesis`), the whole `sample`, or a piece, named by its `kind`. It cannot change once the step has attempts. A measurement on powder of the whole batch is done on the `synthesis`, so that it is recorded once for all its samples. `powder` is for a powder that is a piece of one sample.
 - `position` gives the order of the columns, the smallest first. Two steps can have the same one, so lists sort by `position` and `id`. It says nothing about what has to be done first.
 - `is_optional` means that the step does not count in the percentage.
@@ -317,11 +317,11 @@ One row is one step in the plan of one series. Together the rows are the plan. D
 
 ### `step_requirements`
 
-One row says that `required_step_id` has to be done before `step_id`, both of the same series. Deleted together with either of the two steps. Whoever deletes a step names the requirements that go with it in the event. The database refuses a step that requires itself, but not a longer circle, which the service has to refuse, see [#48](https://github.com/pdasya/sample-hub/issues/48).
+One row says that `required_step_id` has to be done before `step_id`, both of the same series. Deleted together with either of the two steps. Whoever deletes a step names the requirements that go with it in the event. The database refuses a step that requires itself, but not a longer circle. The API refuses that when a series is created (`check_no_circle()` in `shared/step_plans.py`), and whatever changes requirements later has to do the same.
 
 ### `step_templates`
 
-One row is a set of steps that a new series can start with. The series gets copies of the steps and does not remember the template, so a changed template does not change existing series. Every workspace has templates of its own and can change everything in them. Deleted together with the workspace.
+One row is a set of steps that a new series can start with. The web app copies the steps into the form for a new series, and the series does not remember the template, so a changed template does not change existing series. Every workspace has templates of its own and can change everything in them. Deleted together with the workspace.
 
 - `workspace_id` is the workspace that the template belongs to. Empty means a ready template: the original that every new workspace gets a copy of. Nobody sees or uses an original itself. A trigger on `workspaces` makes the copies, so no way of adding a workspace can forget them. A copy is like any other template of the workspace, so a migration that changes a ready template reaches only workspaces that are added later.
 - `code` is the permanent name of a ready template, such as `crystals`. Templates of a workspace have none. The API may not write this column, so it cannot add a ready template.
@@ -331,14 +331,14 @@ One row is a set of steps that a new series can start with. The series gets copi
 
 ### `template_steps`
 
-One row is one step of a template. Deleted together with the template. A change of the steps replaces all rows of the template, and the event has the old and the new list. `name`, `done_on`, `position` and `is_optional` are copied to `series_steps` and mean the same there. The names of the steps of one template differ, whatever the letter case. A step type that a template uses cannot be deleted.
+One row is one step of a template. Deleted together with the template. A change of the steps replaces all rows of the template, and the event has the old and the new list. `name`, `done_on`, `position` and `is_optional` mean the same as in `series_steps`. The names of the steps of one template differ, whatever the letter case. A step type that a template uses cannot be deleted.
 
-- `step_type_id` is a built-in type or one of the same workspace, as in `series_steps`. The database does not check that. The service that saves a template does, because creating a series copies the type without asking whose it is.
+- `step_type_id` is a built-in type or one of the same workspace, as in `series_steps`. The database does not check that. The service that saves a template does.
 - `is_extra` means that a new series gets the step only if a person adds its type. The row says how the step fits into this set: a Hall measurement is done on a crystal after the annealing in one, and on a bar after pressing in another. A template has at most one extra step of a type.
 
 ### `template_requirements`
 
-One row says that `required_step_id` has to be done before `step_id`, both of the same template, as in `step_requirements`. Deleted together with either of the two steps. If a series does not get the required step because it is an extra one, the requirement is left out. The API refuses a usual step that waits for an extra one, and a circle. For the ready templates a test checks both.
+One row says that `required_step_id` has to be done before `step_id`, both of the same template, as in `step_requirements`. Deleted together with either of the two steps. If a series does not get the required step because it is an extra one, the web app takes what that one requires instead. The API refuses a usual step that waits for an extra one, and a circle. For the ready templates a test checks both.
 
 ### `skipped_steps`
 

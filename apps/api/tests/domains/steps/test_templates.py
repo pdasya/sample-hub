@@ -183,45 +183,6 @@ async def test_a_ready_template_can_be_copied_changed_and_deleted(
     assert names.all() == ["Crystals", "Sintered samples"]
 
 
-async def test_changing_or_deleting_a_template_does_not_reach_its_series(
-    client: AsyncClient, workspace: Workspace, body: Json
-) -> None:
-    template = (await client.post(path_of(workspace), json=body)).json()
-    series_path = f"/api/workspaces/{workspace.id}/series"
-    series = (
-        await client.post(
-            series_path,
-            json={
-                "name": "Invented Series",
-                "formula": None,
-                "parameters": [],
-                "step_template_id": template["id"],
-            },
-        )
-    ).json()
-    names = {item["id"]: item["name"] for item in series["steps"]}
-    assert [
-        (item["name"], item["is_optional"], {names[id_] for id_ in item["required_step_ids"]})
-        for item in series["steps"]
-    ] == [
-        ("Synthesis", False, set()),
-        ("Hall", True, {"Annealing"}),
-        ("Annealing", False, {"Synthesis"}),
-        ("Second annealing", False, {"Annealing", "Synthesis"}),
-    ]
-
-    steps = [body["steps"][0]]
-    changed = await client.put(
-        path_of(workspace, template), json={**body, "steps": steps, "version": 1}
-    )
-    after_change = (await client.get(f"{series_path}/{series['id']}")).json()
-    await client.delete(path_of(workspace, template), params={"version": 2})
-    after_deletion = (await client.get(f"{series_path}/{series['id']}")).json()
-
-    assert (changed.json()["version"], as_sent(changed.json())["steps"]) == (2, steps)
-    assert after_change == after_deletion == series
-
-
 async def test_the_event_of_a_change_has_the_old_and_the_new_steps(
     client: AsyncClient, session: AsyncSession, workspace: Workspace, body: Json
 ) -> None:

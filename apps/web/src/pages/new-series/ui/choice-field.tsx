@@ -1,5 +1,6 @@
 import { type ReactNode, useId } from "react";
 
+import { cn } from "@shared/lib/utils";
 import { FieldError } from "@shared/ui/field";
 import {
   Select,
@@ -12,6 +13,7 @@ import {
 /** A list to choose from, with its label and, if nothing fitting was chosen, what to correct. */
 export const ChoiceField = ({
   label,
+  labelClassName,
   placeholder,
   value,
   choices,
@@ -20,6 +22,8 @@ export const ChoiceField = ({
   onChange,
 }: {
   label: string;
+  /** For a label that a heading above the column repeats. */
+  labelClassName?: string;
   placeholder?: string;
   /** Empty until something is chosen. */
   value: string;
@@ -34,7 +38,11 @@ export const ChoiceField = ({
 
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <label id={labelId} htmlFor={id} className="text-[13px] font-medium">
+      <label
+        id={labelId}
+        htmlFor={id}
+        className={cn("text-[13px] font-medium", labelClassName)}
+      >
         {label}
       </label>
       <Select value={value} onValueChange={onChange} disabled={isDisabled}>

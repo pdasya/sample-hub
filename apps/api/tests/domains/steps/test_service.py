@@ -47,7 +47,14 @@ async def ids(engine: AsyncEngine) -> tuple[UUID, UUID, UUID]:
 
 
 def plan(name: str, type_id: UUID, *, is_default: bool = False) -> service.TemplatePlan:
-    step = service.PlannedStep(type_id, name, DoneOn.SAMPLE, False, False, [])
+    step = service.PlannedTemplateStep(
+        step_type_id=type_id,
+        name=name,
+        done_on=DoneOn.SAMPLE,
+        is_optional=False,
+        is_extra=False,
+        required_steps=[],
+    )
     return service.TemplatePlan(name, is_default, [step])
 
 
