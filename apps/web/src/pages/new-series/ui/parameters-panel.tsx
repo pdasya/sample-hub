@@ -12,10 +12,12 @@ import {
   type ParameterChange,
   type ParameterDraft,
 } from "../model/draft";
+import { NO_VALUES, ValuesField } from "../model/parameter-values";
 import {
   ParameterField,
   parameterField,
   type Problems,
+  valuesField,
 } from "../model/problems";
 import { ParameterRow } from "./parameter-row";
 
@@ -45,7 +47,13 @@ export const ParametersPanel = ({
       {
         parameters: [
           ...parameters,
-          { key: String(addedCount.current), name: "", quantity: "", unit: "" },
+          {
+            key: String(addedCount.current),
+            name: "",
+            quantity: "",
+            unit: "",
+            values: NO_VALUES,
+          },
         ],
       },
       [],
@@ -57,6 +65,12 @@ export const ParametersPanel = ({
     parameters
       .map(({ key }) => parameterField(key, ParameterField.Name))
       .filter((field) => problems.get(field) === STRINGS.nameRepeated);
+
+  /** A value can be wrong because of another one, and all together can be too many. */
+  const allValues = () =>
+    parameters.flatMap(({ key }) =>
+      Object.values(ValuesField).map((field) => valuesField(key, field)),
+    );
 
   const replace = (key: string, part: ParameterChange) => {
     onChange(
@@ -70,6 +84,7 @@ export const ParametersPanel = ({
           .filter((field) => part[field] !== undefined)
           .map((field) => parameterField(key, field)),
         ...(part.name === undefined ? [] : repeatedNames()),
+        ...(part.values === undefined ? [] : allValues()),
       ],
     );
   };
@@ -82,6 +97,7 @@ export const ParametersPanel = ({
           parameterField(key, field),
         ),
         ...repeatedNames(),
+        ...allValues(),
       ],
     );
     addButton.current?.focus();

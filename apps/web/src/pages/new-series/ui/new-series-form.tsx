@@ -1,4 +1,11 @@
-import { type SubmitEvent, useEffect, useRef, useState } from "react";
+import {
+  type SubmitEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Link, useNavigate } from "react-router";
 
 import { readDetails, type Schema } from "@shared/api";
@@ -15,9 +22,12 @@ import {
 } from "../model/draft";
 import { findProblems, type Problems, readProblems } from "../model/problems";
 import { useCreateSeries } from "../model/requests";
+import { buildGrid, NO_SAMPLES } from "../model/sample-grid";
 import { isPlanEdited, startDefaultPlan } from "../model/step-plan";
+import { useTakenLabels } from "../model/taken-labels";
 import { BasicsPanel } from "./basics-panel";
 import { ParametersPanel } from "./parameters-panel";
+import { SamplesPanel } from "./samples-panel";
 import { StepsPanel } from "./steps-panel";
 
 const STRINGS = NEW_SERIES_STRINGS;
@@ -52,7 +62,14 @@ export const NewSeriesForm = ({
     formula: "",
     stepPlan: firstStepPlan,
     parameters: [],
+    samples: NO_SAMPLES,
   });
+  const { parameters, samples } = draft;
+  const grid = useMemo(
+    () => buildGrid({ parameters, samples }),
+    [parameters, samples],
+  );
+  const { takenLabels, remember } = useTakenLabels(workspace.id, samples, grid);
   const [problems, setProblems] = useState<Problems>(new Map());
   const [refusals, setRefusals] = useState(0);
   const markSaved = useUnsavedInput(isDraftTyped(draft, firstStepPlan.source));
@@ -62,13 +79,13 @@ export const NewSeriesForm = ({
     form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [refusals]);
 
-  const change: ChangeDraft = (part, corrected) => {
+  const change: ChangeDraft = useCallback((part, corrected) => {
     setDraft((shown) => ({ ...shown, ...part }));
     setProblems(
       (shown) =>
         new Map([...shown].filter(([field]) => !corrected.includes(field))),
     );
-  };
+  }, []);
 
   const refuse = (found: Problems) => {
     setProblems(found);
@@ -83,7 +100,8 @@ export const NewSeriesForm = ({
     }
     const found = findProblems(draft);
 
-    if (found.size > 0) {
+    // The field of the IDs already says which are taken.
+    if (found.size > 0 || takenLabels.length > 0) {
       create.reset();
       refuse(found);
 
@@ -93,12 +111,14 @@ export const NewSeriesForm = ({
     // The fields are locked until the answer arrives, and one of them may have the focus.
     submitButton.current?.focus();
     create.mutate(toNewSeries(draft), {
-      onSuccess: () => {
+      onSuccess: ({ id }) => {
         markSaved();
-        void navigate(seriesPath);
+        void navigate(workspacePaths(workspace.id).oneSeries(id));
       },
       onError: (error) => {
-        const refused = readProblems(readDetails(error), draft);
+        const refused = remember(error)
+          ? new Map<string, string>()
+          : readProblems(readDetails(error), draft);
 
         if (refused === undefined) {
           return;
@@ -130,6 +150,14 @@ export const NewSeriesForm = ({
           problems={problems}
           onChange={change}
         />
+        <SamplesPanel
+          parameters={parameters}
+          samples={samples}
+          grid={grid}
+          takenLabels={takenLabels}
+          problems={problems}
+          onChange={change}
+        />
         <StepsPanel
           plan={draft.stepPlan}
           templates={templates}
@@ -151,7 +179,11 @@ export const NewSeriesForm = ({
           aria-disabled={create.isPending}
           className="aria-disabled:opacity-50"
         >
-          {create.isPending ? STRINGS.submitting : STRINGS.submit}
+          {create.isPending
+            ? STRINGS.submitting
+            : grid.sampleCount === 0
+              ? STRINGS.submit
+              : STRINGS.submitWithSamples(grid.sampleCount)}
         </Button>
       </div>
     </form>

@@ -6,18 +6,20 @@ import { Button } from "@shared/ui/button";
 import { Field } from "@shared/ui/field";
 
 import { NEW_SERIES_STRINGS } from "../config/strings";
-import type { ParameterChange, ParameterDraft } from "../model/draft";
+import {
+  NO_UNIT,
+  type ParameterChange,
+  type ParameterDraft,
+} from "../model/draft";
 import {
   ParameterField,
   parameterField,
   type Problems,
 } from "../model/problems";
 import { ChoiceField } from "./choice-field";
+import { ValuesFields } from "./values-fields";
 
 const STRINGS = NEW_SERIES_STRINGS.parameters;
-
-/** The symbol of the API for a plain number. */
-const NO_UNIT = "1";
 
 export const ParameterRow = ({
   number,
@@ -109,6 +111,14 @@ export const ParameterRow = ({
       >
         <XIcon aria-hidden="true" />
       </Button>
+      <ValuesFields
+        parameterKey={parameter.key}
+        values={parameter.values}
+        problems={problems}
+        onChange={(values) => {
+          onChange({ values });
+        }}
+      />
     </div>
   );
 };
