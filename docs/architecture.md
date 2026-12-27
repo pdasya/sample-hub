@@ -169,8 +169,8 @@ Google is the only one, with OpenID Connect. ORCID is not offered, because it do
 
   | Samples × steps | Opening | Opening, slow | Scrolling     | Scrolling, slow |
   | --------------- | ------- | ------------- | ------------- | --------------- |
-  | 100 × 9         | 0.13 s  | 0.37 s        | 17 ms, 27 ms  | 17 ms, 157 ms   |
-  | 500 × 20        | 0.58 s  | 2.5 s         | 17 ms, 201 ms | 17 ms, 226 ms   |
+  | 100 × 9         | 0.19 s  | 0.42 s        | 17 ms, 29 ms  | 17 ms, 18 ms    |
+  | 500 × 20        | 0.59 s  | 2.5 s         | 17 ms, 147 ms | 18 ms, 205 ms   |
 
 - **Known limits.** The API does not compress its answers; that belongs to the proxy of the server, see [#119](https://github.com/pdasya/sample-hub/issues/119). The answer is put together from several queries, so a change that is saved in between can be in one part of it and not yet in another until it is loaded again. The percentages always count exactly the samples in the answer, and a parameter that is removed meanwhile is missing instead of looking empty.
 

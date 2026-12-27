@@ -24,6 +24,8 @@ export const SERIES_STRINGS = localized({
     unknownValue: "Not known",
     optional: "Optional",
     percent: (percent: number) => `${String(percent)} %`,
+    /** After the percentage of a step, for screen readers. */
+    done: "done",
     noPercent: "No sample needs this step",
     statuses: {
       done: "Done",

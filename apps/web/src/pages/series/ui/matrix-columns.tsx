@@ -22,7 +22,8 @@ const HEADER = "sticky top-0 z-10 border-b bg-card px-2 py-2 font-medium";
 const CELL = "border-b border-(--color-zinc-100) bg-card group-hover:bg-muted";
 const FIRST_COLUMN = "sticky left-0 border-r pl-4 text-left";
 // Put together once, because a large series has ten thousand cells.
-const SAMPLE_CELL = cn(CELL, FIRST_COLUMN, "py-1 pr-3 font-medium");
+// Above the marks of a dropped sample, which `opacity` lifts, and below the header.
+const SAMPLE_CELL = cn(CELL, FIRST_COLUMN, "z-1 py-1 pr-3 font-medium");
 const VALUE_CELL = cn(
   CELL,
   "px-2 py-1 text-right font-mono text-xs whitespace-nowrap text-(--color-zinc-700)",
@@ -75,7 +76,10 @@ const StepHeader = ({
           <span className="sr-only">{SERIES_STRINGS.noPercent}</span>
         </>
       ) : (
-        SERIES_STRINGS.percent(percent)
+        <>
+          {SERIES_STRINGS.percent(percent)}
+          <span className="sr-only"> {SERIES_STRINGS.done}</span>
+        </>
       )}
     </span>
   </ColumnHeader>

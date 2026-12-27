@@ -31,9 +31,10 @@ export const MatrixTable = ({
     <div
       role="region"
       aria-label={SERIES_STRINGS.matrix}
-      // Lets the arrow keys scroll it.
+      // `relative` clips the texts for screen readers, which would stretch the page otherwise.
+      // The tab index lets the arrow keys scroll the table.
       tabIndex={0}
-      className="max-h-[max(24rem,calc(100dvh-13rem))] w-fit max-w-full overflow-auto rounded-xl border bg-card text-card-foreground shadow-card print:max-h-none print:overflow-visible"
+      className="relative max-h-[max(24rem,calc(100dvh-13rem))] w-fit max-w-full overflow-auto rounded-xl border bg-card text-card-foreground shadow-card print:max-h-none print:overflow-visible"
     >
       <table className="border-separate border-spacing-0 text-[13px]">
         <thead>

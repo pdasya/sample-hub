@@ -197,9 +197,13 @@ const findRow = async (label: string) => {
 };
 
 const cellTexts = (row: Awaited<ReturnType<typeof findRow>>) =>
-  row
-    .getAllByRole("cell")
-    .map((cell) => within(cell).getByText(/\w/u).textContent);
+  row.getAllByRole("cell").map((cell) => {
+    const mark = within(cell).queryByRole("img");
+
+    return mark === null
+      ? within(cell).getByText(/\w/u).textContent
+      : mark.getAttribute("aria-label");
+  });
 
 test("a card of the list opens the matrix of its series", async () => {
   await open(paths.series);
@@ -238,7 +242,9 @@ test("the columns name the unit and the percentage from the API, without hidden 
 
   expect(headers).toHaveLength(5);
   expect(headers.slice(0, 3)).toEqual([STRINGS.sample, "x", "T_ann, °C"]);
-  expect(headers[3]).toBe(`${WEIGHING.name}${STRINGS.percent(77)}`);
+  expect(headers[3]).toBe(
+    `${WEIGHING.name}${STRINGS.percent(77)} ${STRINGS.done}`,
+  );
   expect(headers[4]).toContain(`${XRD.name}${STRINGS.optional}`);
   expect(headers[4]).toContain(STRINGS.noPercent);
   expect(
@@ -259,7 +265,9 @@ test("a dropped sample stays in the matrix with its reason", async () => {
   expect(row.getByRole("rowheader").textContent).toContain(
     `${STRINGS.dropped}: Invented: the crystals cracked`,
   );
-  expect(row.getByText(STRINGS.statuses.in_progress)).toBeTruthy();
+  expect(
+    row.getByRole("img", { name: STRINGS.statuses.in_progress }),
+  ).toBeTruthy();
 });
 
 test("a series without samples says so", async () => {

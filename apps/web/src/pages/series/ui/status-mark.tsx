@@ -29,7 +29,7 @@ const MARKS: Record<CellStatus, { sign: string; className: string }> = {
 const MARK =
   "inline-flex h-6.5 w-7.5 items-center justify-center rounded-md border align-middle text-xs font-semibold";
 
-/** Signs instead of SVG icons, because a large series has ten thousand of them. */
+/** One element with a sign, not an SVG icon, because a large series has ten thousand of them. */
 export const StatusMark = ({
   status,
   isDropped = false,
@@ -40,9 +40,12 @@ export const StatusMark = ({
   const { sign, className } = MARKS[status];
 
   return (
-    <span className={`${MARK} ${className} ${isDropped ? "opacity-50" : ""}`}>
-      <span aria-hidden="true">{sign}</span>
-      <span className="sr-only">{SERIES_STRINGS.statuses[status]}</span>
+    <span
+      role="img"
+      aria-label={SERIES_STRINGS.statuses[status]}
+      className={`${MARK} ${className} ${isDropped ? "opacity-50" : ""}`}
+    >
+      {sign}
     </span>
   );
 };
