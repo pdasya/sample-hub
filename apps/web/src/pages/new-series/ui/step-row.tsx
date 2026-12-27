@@ -1,4 +1,5 @@
-import { ArrowDownIcon, ArrowUpIcon, XIcon } from "lucide-react";
+import { useSortable } from "@dnd-kit/sortable";
+import { XIcon } from "lucide-react";
 import { useId } from "react";
 
 import type { Schema } from "@shared/api";
@@ -12,11 +13,12 @@ import { NEW_SERIES_STRINGS } from "../config/strings";
 import { type Problems, stepNameField } from "../model/problems";
 import type { StepChange, StepDraft } from "../model/step-plan";
 import { ChoiceField } from "./choice-field";
+import { StepHandle } from "./step-handle";
 
 const STRINGS = NEW_SERIES_STRINGS.steps;
 
 const COLUMNS =
-  "lg:grid-cols-[4.25rem_minmax(0,1.5fr)_7.5rem_minmax(0,0.8fr)_minmax(0,1.2fr)_4rem_2.5rem]";
+  "lg:grid-cols-[2rem_minmax(0,1.5fr)_7.5rem_minmax(0,0.8fr)_minmax(0,1.2fr)_4rem_2.5rem]";
 /** On a wide screen the headings above the columns say the same. */
 const LABEL = "text-[13px] font-medium lg:sr-only";
 
@@ -71,7 +73,7 @@ const Fact = ({
 
 export const StepRow = ({
   number,
-  isLast,
+  count,
   step,
   type,
   requiredNames,
@@ -82,7 +84,8 @@ export const StepRow = ({
   onRemove,
 }: {
   number: number;
-  isLast: boolean;
+  /** Of all steps. */
+  count: number;
   step: StepDraft;
   /** Undefined if the type is newer than the loaded ones. */
   type: Schema<"StepTypeSummary"> | undefined;
@@ -90,59 +93,51 @@ export const StepRow = ({
   problems: Problems;
   removeButtonRef: (button: HTMLButtonElement) => () => void;
   onChange: (part: StepChange) => void;
-  /** By this many places. */
-  onMove: (distance: -1 | 1) => void;
+  /** To this place, counted from 0. */
+  onMove: (place: number) => void;
   onRemove: () => void;
 }) => {
   const id = useId();
   const nameError = problems.get(stepNameField(step.key));
   const shownName = step.name.trim() || STRINGS.numbered(number);
-  const moves = [
-    {
-      distance: -1,
-      Icon: ArrowUpIcon,
-      label: STRINGS.moveUp(shownName),
-      isImpossible: number === 1,
-    },
-    {
-      distance: 1,
-      Icon: ArrowDownIcon,
-      label: STRINGS.moveDown(shownName),
-      isImpossible: isLast,
-    },
-  ] as const;
+  const {
+    setNodeRef,
+    setActivatorNodeRef,
+    listeners,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: step.key });
 
   return (
     <div
+      ref={setNodeRef}
       role="group"
       aria-label={STRINGS.row(number, step.name.trim())}
       aria-describedby={`${id}-result ${id}-requires`}
       className={cn(
-        "grid grid-cols-4 items-start gap-3 border-t py-4 lg:py-2",
+        "grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_2rem] items-start gap-3 border-t bg-card py-4 motion-reduce:transition-none! lg:py-2",
         COLUMNS,
+        isDragging && "relative z-10 shadow-lg",
       )}
+      style={{
+        transform:
+          transform === null
+            ? undefined
+            : `translateY(${String(Math.round(transform.y))}px)`,
+        transition,
+      }}
     >
       {/* As high as the fields, on a narrow screen below the line of their labels. */}
-      <div className="flex h-10 items-center gap-0.5 max-lg:mt-6.5">
-        {moves.map(({ distance, Icon, label, isImpossible }) => (
-          <Button
-            key={distance}
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={label}
-            // Not disabled: a step that has reached the end would lose the focus.
-            aria-disabled={isImpossible}
-            className="aria-disabled:opacity-30"
-            onClick={() => {
-              if (!isImpossible) {
-                onMove(distance);
-              }
-            }}
-          >
-            <Icon aria-hidden="true" />
-          </Button>
-        ))}
+      <div className="max-lg:mt-6.5">
+        <StepHandle
+          name={shownName}
+          place={number - 1}
+          count={count}
+          dragRef={setActivatorNodeRef}
+          dragListeners={listeners}
+          onMove={onMove}
+        />
       </div>
       <div className="flex min-w-0 flex-col gap-1.5 max-lg:col-span-3">
         <label htmlFor={`${id}-name`} className={LABEL}>
