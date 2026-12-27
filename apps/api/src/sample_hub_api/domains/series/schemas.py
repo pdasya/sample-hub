@@ -132,6 +132,7 @@ class SeriesMemberSummary(ResponseModel):
 
     account_id: UUID
     name: str
+    email: str
     role: Role | None
     direct_role: Role | None
     group_role: Role | None

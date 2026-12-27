@@ -8,12 +8,12 @@ import { Button } from "@shared/ui/button";
 import { DialogClose, DialogFooter } from "@shared/ui/dialog";
 import { Field } from "@shared/ui/field";
 import { RadioGroup, RadioGroupItem } from "@shared/ui/radio-group";
+import { RoleIcon } from "@shared/ui/role-icon";
 
 import { ROLES } from "../config/roles";
 import { MEMBERS_STRINGS } from "../config/strings";
 import type { useInvite } from "../model/changes";
 import { ChangeFailed } from "./change-failed";
-import { RoleIcon } from "./role-icon";
 
 const STRINGS = MEMBERS_STRINGS.invite;
 

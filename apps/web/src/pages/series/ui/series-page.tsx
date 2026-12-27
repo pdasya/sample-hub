@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 
-import { apiQuery, type Schema } from "@shared/api";
+import { type Schema, useWorkspace } from "@shared/api";
 import { workspacePaths } from "@shared/config";
 import { PageHeading } from "@shared/ui/layout";
 import {
@@ -11,6 +11,8 @@ import {
 } from "@shared/ui/screen-states";
 
 import { SERIES_STRINGS } from "../config/strings";
+import { matrixQuery } from "../model/queries";
+import { AccessDialog } from "./access-dialog";
 import { MatrixWithPanel } from "./matrix-with-panel";
 import { StatusLegend } from "./status-mark";
 
@@ -52,11 +54,9 @@ export const SeriesPage = () => {
     data: matrix,
     error,
     refetch,
-  } = useQuery(
-    apiQuery("/api/workspaces/{workspace_id}/series/{series_id}/matrix", {
-      params: { path: { workspace_id: workspaceId, series_id: seriesId } },
-    }),
-  );
+  } = useQuery(matrixQuery(workspaceId, seriesId));
+  // Nobody else can open a personal space.
+  const isShared = useWorkspace(workspaceId)?.is_personal === false;
   const formula = matrix?.series.formula ?? null;
 
   return (
@@ -82,6 +82,16 @@ export const SeriesPage = () => {
           )
         }
         {...(matrix && { subtitle: summary(matrix) })}
+        {...(matrix &&
+          isShared && {
+            actions: (
+              <AccessDialog
+                key={matrix.series.id}
+                workspaceId={workspaceId}
+                series={matrix.series}
+              />
+            ),
+          })}
       />
       {matrix !== undefined && <Matrix matrix={matrix} />}
       {matrix === undefined &&

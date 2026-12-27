@@ -4,6 +4,7 @@ import type { Schema } from "@shared/api";
 import { SHARED_STRINGS } from "@shared/config";
 import { Badge } from "@shared/ui/badge";
 import { Button } from "@shared/ui/button";
+import { RoleIcon } from "@shared/ui/role-icon";
 import {
   Select,
   SelectContent,
@@ -16,7 +17,7 @@ import { ROLES } from "../config/roles";
 import { MEMBERS_STRINGS } from "../config/strings";
 import { type MemberChange, useMemberChange } from "../model/changes";
 import type { NoticeControl } from "./notice";
-import { RoleHint, RoleIcon } from "./role-icon";
+import { RoleHint } from "./role-hint";
 
 const RoleSelect = ({
   ref,
