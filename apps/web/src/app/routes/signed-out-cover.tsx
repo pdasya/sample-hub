@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router";
 
 import { PATHS } from "@shared/config";
 import { returnState } from "@shared/lib/return-state";
+import { giveUpUnsavedInput } from "@shared/lib/unsaved-input";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -82,7 +83,17 @@ export const SignedOutCover = ({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <Button asChild variant="outline">
-            <Link to={PATHS.signIn} state={returnState(location)} replace>
+            <Link
+              to={PATHS.signIn}
+              state={returnState(location)}
+              replace
+              onClick={({ altKey, ctrlKey, metaKey, shiftKey }) => {
+                // With such a key the link opens elsewhere, and this page stays.
+                if (!altKey && !ctrlKey && !metaKey && !shiftKey) {
+                  giveUpUnsavedInput();
+                }
+              }}
+            >
               {STRINGS.discard}
             </Link>
           </Button>

@@ -41,6 +41,7 @@ const PERSONAL: Schema<"WorkspaceSummary"> = {
   name: null,
   version: 1,
   role: "owner",
+  can_edit: true,
   can_manage: false,
 };
 const START_PATH = "/api/password-resets";

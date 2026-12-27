@@ -30,7 +30,7 @@ export const NewWorkspaceForm = ({
   const name = useRef<HTMLInputElement>(null);
   const [isMissing, setIsMissing] = useState(false);
   const [isTyped, setIsTyped] = useState(false);
-  useUnsavedInput(isTyped);
+  const markSaved = useUnsavedInput(isTyped);
 
   const create = useMutation({
     mutationFn: (body: Schema<"WorkspaceName">) =>
@@ -77,6 +77,7 @@ export const NewWorkspaceForm = ({
                 workspace,
               ],
             );
+            markSaved();
             onCreated(workspace);
           },
         },

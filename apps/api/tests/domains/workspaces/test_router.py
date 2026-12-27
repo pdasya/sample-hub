@@ -42,6 +42,7 @@ async def test_only_the_owner_sees_a_personal_workspace(
             "name": None,
             "version": 1,
             "role": "owner",
+            "can_edit": True,
             "can_manage": False,
         }
     ]
@@ -83,6 +84,7 @@ async def test_whoever_creates_a_workspace_is_its_owner_and_only_member(
         "name": "Invented Group",
         "version": 1,
         "role": "owner",
+        "can_edit": True,
         "can_manage": True,
     }
     listed = (await client.get("/api/workspaces")).json()

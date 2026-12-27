@@ -13,7 +13,8 @@ class WorkspaceSummary(ResponseModel):
 
     `name` is null exactly for a personal workspace: the web app names it in its language.
     `can_manage` says whether this person may rename it, invite people and change its members, so
-    that the web app shows the buttons for it. Never for a personal workspace.
+    that the web app shows the buttons for it. Never for a personal workspace. `can_edit` says
+    whether they may add data, such as a new series.
     """
 
     id: UUID
@@ -21,6 +22,7 @@ class WorkspaceSummary(ResponseModel):
     name: str | None
     version: int
     role: Role
+    can_edit: bool
     can_manage: bool
 
 

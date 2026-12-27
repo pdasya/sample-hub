@@ -46,6 +46,7 @@ const PERSONAL: Schema<"WorkspaceSummary"> = {
   name: null,
   version: 1,
   role: "owner",
+  can_edit: true,
   can_manage: false,
 };
 const HOME = workspacePaths(PERSONAL.id).home;
