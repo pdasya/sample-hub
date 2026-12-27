@@ -94,11 +94,11 @@ test("a screen that fails shows the error state without the message, and the nav
   await expectErrorWithoutMessage();
 
   fireEvent.click(
-    screen.getByRole("link", { name: APP_STRINGS.screens.series }),
+    screen.getByRole("link", { name: APP_STRINGS.screens.samples }),
   );
 
   expect(
-    await screen.findByRole("heading", { name: APP_STRINGS.screens.series }),
+    await screen.findByRole("heading", { name: APP_STRINGS.screens.samples }),
   ).toBeTruthy();
   expect(screen.queryByRole("alert")).toBeNull();
 });

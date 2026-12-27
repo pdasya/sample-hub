@@ -7,6 +7,7 @@ import { MembersPage } from "@pages/members";
 import { NotBuiltPage } from "@pages/not-built";
 import { NotFoundPage } from "@pages/not-found";
 import { PasswordResetPage } from "@pages/password-reset";
+import { SeriesListPage } from "@pages/series-list";
 import { SignInPage } from "@pages/sign-in";
 import { SignUpPage } from "@pages/sign-up";
 import { UnexpectedErrorPage } from "@pages/unexpected-error";
@@ -73,7 +74,7 @@ export const router = createBrowserRouter([
               },
               {
                 path: WORKSPACE_PATTERNS.series,
-                element: <NotBuiltPage title={screens.series} />,
+                element: <SeriesListPage />,
               },
               {
                 path: WORKSPACE_PATTERNS.members,

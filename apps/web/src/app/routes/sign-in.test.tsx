@@ -86,10 +86,14 @@ const answer = async (request: Request): Promise<Response> => {
     return refusal(401, ApiErrorCode.NotSignedIn);
   }
 
+  const path = new URL(request.url).pathname;
+
+  if (path.endsWith("/series")) {
+    return Response.json([]);
+  }
+
   return Response.json(
-    new URL(request.url).pathname === "/api/workspaces"
-      ? [PERSONAL]
-      : server.account,
+    path === "/api/workspaces" ? [PERSONAL] : server.account,
   );
 };
 

@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Fragment, type ReactNode } from "react";
 import { Navigate, Outlet, useParams } from "react-router";
 
-import type { Schema } from "@shared/api";
+import { type Schema, workspacesQuery } from "@shared/api";
 import { workspacePaths } from "@shared/config";
 import {
   ErrorState,
@@ -10,8 +10,6 @@ import {
   LoadingState,
   NoAccessState,
 } from "@shared/ui/screen-states";
-
-import { workspacesQuery } from "../layout/open-workspace";
 
 const WithWorkspaces = ({
   children,
