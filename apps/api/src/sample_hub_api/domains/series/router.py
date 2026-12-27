@@ -335,11 +335,12 @@ async def list_series_members(
         SeriesMemberSummary(
             account_id=account_id,
             name=name,
+            email=email,
             role=_role(role),
             direct_role=_role(direct_role),
             group_role=_role(group_role),
         )
-        for account_id, name, role, direct_role, group_role in (
+        for account_id, name, email, role, direct_role, group_role in (
             await series_access.list_members(session, access.series_id)
         )
     ]

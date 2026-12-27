@@ -25,12 +25,17 @@ class OwnerRoleError(Exception):
 
 async def list_members(
     session: AsyncSession, series_id: UUID
-) -> Sequence[Row[UUID, str, str | None, str | None, str | None]]:
+) -> Sequence[Row[UUID, str, str, str | None, str | None, str | None]]:
     """Everyone in the workspace, also those to whom the series is closed."""
     roles = series_roles()
     query = (
         select(
-            roles.c.account_id, Account.name, roles.c.role, roles.c.direct_role, roles.c.group_role
+            roles.c.account_id,
+            Account.name,
+            Account.email,
+            roles.c.role,
+            roles.c.direct_role,
+            roles.c.group_role,
         )
         .join(Account, Account.id == roles.c.account_id)
         .where(roles.c.series_id == series_id)

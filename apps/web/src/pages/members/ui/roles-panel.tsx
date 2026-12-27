@@ -1,9 +1,9 @@
 import { SHARED_STRINGS } from "@shared/config";
 import { Panel } from "@shared/ui/layout";
+import { RoleIcon } from "@shared/ui/role-icon";
 
 import { ROLES } from "../config/roles";
 import { MEMBERS_STRINGS } from "../config/strings";
-import { RoleIcon } from "./role-icon";
 
 export const RolesPanel = () => (
   <Panel title={MEMBERS_STRINGS.roles}>

@@ -6,7 +6,7 @@ import { Button } from "@shared/ui/button";
 import { MEMBERS_STRINGS } from "../config/strings";
 import { useInvite, useWithdrawal } from "../model/changes";
 import type { NoticeControl } from "./notice";
-import { RoleHint } from "./role-icon";
+import { RoleHint } from "./role-hint";
 
 const { invitations: STRINGS, done } = MEMBERS_STRINGS;
 

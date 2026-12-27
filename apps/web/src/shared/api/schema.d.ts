@@ -1699,6 +1699,8 @@ export interface components {
             account_id: string;
             /** Name */
             name: string;
+            /** Email */
+            email: string;
             role: components["schemas"]["Role"] | null;
             direct_role: components["schemas"]["Role"] | null;
             group_role: components["schemas"]["Role"] | null;

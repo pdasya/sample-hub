@@ -229,6 +229,7 @@ async def test_a_role_is_given_changed_and_removed(
     assert after_giving == {
         "account_id": str(person.id),
         "name": person.name,
+        "email": person.email,
         "role": "editor",
         "direct_role": "editor",
         "group_role": "viewer",
