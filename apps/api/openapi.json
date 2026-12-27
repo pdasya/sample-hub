@@ -1449,6 +1449,60 @@
         }
       }
     },
+    "/api/workspaces/{workspace_id}/series/{series_id}/matrix": {
+      "get": {
+        "tags": [
+          "series"
+        ],
+        "summary": "Get Series Matrix",
+        "description": "The whole series at once, for the matrix, the grid and the export: every sample with its\nstatus at every step, and the percentages of the samples, the steps and the series.",
+        "operationId": "get_series_matrix",
+        "parameters": [
+          {
+            "name": "series_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Series Id"
+            }
+          },
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeriesMatrix"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/workspaces/{workspace_id}/series/{series_id}/parameters": {
       "post": {
         "tags": [
@@ -2295,6 +2349,48 @@
         ],
         "title": "Answer"
       },
+      "CellStatus": {
+        "type": "string",
+        "enum": [
+          "to_do",
+          "in_progress",
+          "done",
+          "redo",
+          "skipped"
+        ],
+        "title": "CellStatus"
+      },
+      "CompletionSummary": {
+        "properties": {
+          "done": {
+            "type": "integer",
+            "title": "Done"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "done",
+          "total",
+          "percent"
+        ],
+        "title": "CompletionSummary",
+        "description": "`done` of `total` steps, counted for each sample. Skipped steps and dropped samples do not\ncount. `percent` is rounded, but 100 only when everything is done, and null if nothing counts."
+      },
       "CreatedSampleSummary": {
         "properties": {
           "id": {
@@ -2803,6 +2899,125 @@
         ],
         "title": "LinkAccountStep",
         "description": "`email` already has an account, which first has to be signed in to.\n\n`has_password` is false if that account signs in only with another service."
+      },
+      "MatrixCellSummary": {
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/CellStatus"
+          },
+          "waits_for": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waits For"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "waits_for"
+        ],
+        "title": "MatrixCellSummary",
+        "description": "`waits_for` has the steps that have to be done before this one can be. An empty list means\nthat it can be done now, begun or not. Null means that nothing is left to do: the step is done\nor skipped, or the sample is dropped."
+      },
+      "MatrixSampleSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "composition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Composition"
+          },
+          "drop_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drop Reason"
+          },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/SampleValue"
+            },
+            "type": "array",
+            "title": "Values"
+          },
+          "completion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CompletionSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/MatrixCellSummary"
+            },
+            "type": "array",
+            "title": "Cells"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "composition",
+          "drop_reason",
+          "values",
+          "completion",
+          "cells"
+        ],
+        "title": "MatrixSampleSummary",
+        "description": "`label` is the sample ID that people write on the container, and `composition` the nominal\none. A parameter that is missing in `values` is not known for this sample. A dropped sample has\na `drop_reason` and its `completion` is null; for any other `drop_reason` is null. `cells` has\none cell for each of `steps` of the matrix, in the same order."
+      },
+      "MatrixStepSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "completion": {
+            "$ref": "#/components/schemas/CompletionSummary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "completion"
+        ],
+        "title": "MatrixStepSummary",
+        "description": "`id` is one of `steps` of the series. An optional step has a number here, but does not count\nin the one of the series or of a sample."
       },
       "NewInvitation": {
         "properties": {
@@ -3414,6 +3629,39 @@
         ],
         "title": "SeriesChange",
         "description": "`version` is the one of the series that the change was made for."
+      },
+      "SeriesMatrix": {
+        "properties": {
+          "series": {
+            "$ref": "#/components/schemas/SeriesSummary"
+          },
+          "completion": {
+            "$ref": "#/components/schemas/CompletionSummary"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/MatrixStepSummary"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "samples": {
+            "items": {
+              "$ref": "#/components/schemas/MatrixSampleSummary"
+            },
+            "type": "array",
+            "title": "Samples"
+          }
+        },
+        "type": "object",
+        "required": [
+          "series",
+          "completion",
+          "steps",
+          "samples"
+        ],
+        "title": "SeriesMatrix",
+        "description": "`steps` are the columns, without the hidden steps that `series` also has. `samples` are in\nthe order in which they were created, with the dropped ones."
       },
       "SeriesMemberSummary": {
         "properties": {

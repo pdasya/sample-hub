@@ -10,17 +10,22 @@ from fastapi import APIRouter, HTTPException
 from fastapi.exceptions import RequestValidationError
 
 from sample_hub_api.domains.series import access as series_access
+from sample_hub_api.domains.series import matrix as series_matrix
 from sample_hub_api.domains.series import samples as series_samples
 from sample_hub_api.domains.series import service
 from sample_hub_api.domains.series.schemas import (
     AddedParameter,
+    CompletionSummary,
     CreatedSampleSummary,
     GroupAccessChange,
+    MatrixSampleSummary,
+    MatrixStepSummary,
     NewParameter,
     NewSamples,
     NewSeries,
     ParameterRenaming,
     SeriesChange,
+    SeriesMatrix,
     SeriesMemberSummary,
     SeriesOwner,
     SeriesParameterSummary,
@@ -91,6 +96,28 @@ async def get_series(
     """404 with `not_found` also for a series that is closed to this person."""
     with _refusals():
         return await _load(session, account, access.workspace, access.series_id)
+
+
+@router.get("/{series_id}/matrix")
+async def get_series_matrix(
+    access: OpenSeries, account: SignedInAccount, session: DatabaseSession
+) -> SeriesMatrix:
+    """The whole series at once, for the matrix, the grid and the export: every sample with its
+    status at every step, and the percentages of the samples, the steps and the series.
+    """
+    with _refusals():
+        matrix = await series_matrix.load_matrix(
+            session, account.id, access.workspace.id, access.series_id
+        )
+    return SeriesMatrix(
+        series=_summary(matrix.series, access.workspace),
+        completion=CompletionSummary.of(matrix.completion),
+        steps=[
+            MatrixStepSummary(id=step.id, completion=CompletionSummary.of(step.completion))
+            for step in matrix.steps
+        ],
+        samples=[MatrixSampleSummary.of(row) for row in matrix.rows],
+    )
 
 
 @router.patch("/{series_id}")

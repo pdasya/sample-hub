@@ -2,6 +2,7 @@
 
 import re
 import unicodedata
+from collections.abc import Mapping
 from decimal import Decimal
 from math import prod
 from typing import Annotated, Literal, Self
@@ -18,6 +19,7 @@ from pydantic import (
 )
 from pydantic_core import PydanticCustomError
 
+from sample_hub_api.domains.series.matrix import MatrixRow
 from sample_hub_api.domains.series.samples import MAX_NEW_SAMPLES, CreatedSample, LabelPattern
 from sample_hub_api.domains.series.service import MAX_PARAMETERS
 from sample_hub_api.shared.access.roles import Role
@@ -25,6 +27,8 @@ from sample_hub_api.shared.db.quantities import UNIT_SYMBOL_MAX_LENGTH
 from sample_hub_api.shared.db.samples import FORMULA_MAX_LENGTH, LABEL_MAX_LENGTH, GroupAccess
 from sample_hub_api.shared.db.steps import DoneOn
 from sample_hub_api.shared.formula import FormulaError, FormulaProblem, check_formula
+from sample_hub_api.shared.progress.cells import CellStatus
+from sample_hub_api.shared.progress.series import Completion
 from sample_hub_api.shared.schemas import NameText, ResponseModel, check_one_line
 from sample_hub_api.shared.step_plans import (
     MAX_STEPS,
@@ -392,6 +396,13 @@ class SampleValue(ResponseModel):
     parameter_id: UUID
     value: str
 
+    @classmethod
+    def list_of(cls, values: Mapping[UUID, Decimal]) -> list[Self]:
+        return [
+            cls(parameter_id=parameter_id, value=f"{value:f}")
+            for parameter_id, value in values.items()
+        ]
+
 
 class CreatedSampleSummary(ResponseModel):
     """`label` is the sample ID that people write on the container."""
@@ -402,11 +413,82 @@ class CreatedSampleSummary(ResponseModel):
 
     @classmethod
     def of(cls, sample: CreatedSample) -> Self:
+        return cls(id=sample.id, label=sample.label, values=SampleValue.list_of(sample.values))
+
+
+class CompletionSummary(ResponseModel):
+    """`done` of `total` steps, counted for each sample. Skipped steps and dropped samples do not
+    count. `percent` is rounded, but 100 only when everything is done, and null if nothing counts.
+    """
+
+    done: int
+    total: int
+    percent: int | None
+
+    @classmethod
+    def of(cls, completion: Completion) -> Self:
+        return cls(done=completion.done, total=completion.total, percent=completion.percent)
+
+
+class MatrixCellSummary(ResponseModel):
+    """`waits_for` has the steps that have to be done before this one can be. An empty list means
+    that it can be done now, begun or not. Null means that nothing is left to do: the step is done
+    or skipped, or the sample is dropped.
+    """
+
+    status: CellStatus
+    waits_for: list[UUID] | None
+
+
+class MatrixStepSummary(ResponseModel):
+    """`id` is one of `steps` of the series. An optional step has a number here, but does not count
+    in the one of the series or of a sample.
+    """
+
+    id: UUID
+    completion: CompletionSummary
+
+
+class MatrixSampleSummary(ResponseModel):
+    """`label` is the sample ID that people write on the container, and `composition` the nominal
+    one. A parameter that is missing in `values` is not known for this sample. A dropped sample has
+    a `drop_reason` and its `completion` is null; for any other `drop_reason` is null. `cells` has
+    one cell for each of `steps` of the matrix, in the same order.
+    """
+
+    id: UUID
+    label: str
+    composition: str | None
+    drop_reason: str | None
+    values: list[SampleValue]
+    completion: CompletionSummary | None
+    cells: list[MatrixCellSummary]
+
+    @classmethod
+    def of(cls, row: MatrixRow) -> Self:
         return cls(
-            id=sample.id,
-            label=sample.label,
-            values=[
-                SampleValue(parameter_id=parameter_id, value=f"{value:f}")
-                for parameter_id, value in sample.values.items()
+            id=row.sample.id,
+            label=row.sample.label,
+            composition=row.sample.composition,
+            drop_reason=row.sample.drop_reason,
+            values=SampleValue.list_of(row.values),
+            completion=CompletionSummary.of(row.completion) if row.completion else None,
+            cells=[
+                MatrixCellSummary(
+                    status=cell.status,
+                    waits_for=None if cell.waits_for is None else list(cell.waits_for),
+                )
+                for cell in row.cells
             ],
         )
+
+
+class SeriesMatrix(ResponseModel):
+    """`steps` are the columns, without the hidden steps that `series` also has. `samples` are in
+    the order in which they were created, with the dropped ones.
+    """
+
+    series: SeriesSummary
+    completion: CompletionSummary
+    steps: list[MatrixStepSummary]
+    samples: list[MatrixSampleSummary]
