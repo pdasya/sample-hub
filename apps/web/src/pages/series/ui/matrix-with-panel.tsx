@@ -48,7 +48,7 @@ export const MatrixWithPanel = ({
   }, []);
 
   const focusCell = () => {
-    // Not the button that was clicked: a matrix that was loaded again can have new ones.
+    // Found by its mark, because loading the matrix again can remove the button that was clicked.
     frame.current
       ?.querySelector<HTMLButtonElement>("button[aria-current]")
       ?.focus({ preventScroll: true });
