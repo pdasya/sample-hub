@@ -4,6 +4,7 @@ import { PROVIDERS } from "@features/external-sign-in";
 import { AnswerPage, FinishPage } from "@pages/external-sign-in";
 import { InvitationPage } from "@pages/invitation";
 import { MembersPage } from "@pages/members";
+import { NewSamplesPage } from "@pages/new-samples";
 import { NewSeriesPage } from "@pages/new-series";
 import { NotBuiltPage } from "@pages/not-built";
 import { NotFoundPage } from "@pages/not-found";
@@ -85,6 +86,10 @@ export const router = createBrowserRouter([
               {
                 path: WORKSPACE_PATTERNS.oneSeries(":seriesId"),
                 element: <SeriesPage />,
+              },
+              {
+                path: WORKSPACE_PATTERNS.newSamples(":seriesId"),
+                element: <NewSamplesPage />,
               },
               {
                 path: WORKSPACE_PATTERNS.members,

@@ -1,23 +1,15 @@
 import { XIcon } from "lucide-react";
 import { useId } from "react";
 
+import { NO_UNIT, type Problems, ValuesFields } from "@features/sample-grid";
 import type { Schema } from "@shared/api";
 import { Button } from "@shared/ui/button";
 import { Field } from "@shared/ui/field";
 
 import { NEW_SERIES_STRINGS } from "../config/strings";
-import {
-  NO_UNIT,
-  type ParameterChange,
-  type ParameterDraft,
-} from "../model/draft";
-import {
-  ParameterField,
-  parameterField,
-  type Problems,
-} from "../model/problems";
+import type { ParameterChange, ParameterDraft } from "../model/draft";
+import { ParameterField, parameterField } from "../model/problems";
 import { ChoiceField } from "./choice-field";
-import { ValuesFields } from "./values-fields";
 
 const STRINGS = NEW_SERIES_STRINGS.parameters;
 

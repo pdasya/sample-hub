@@ -1,8 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
+import { PlusIcon } from "lucide-react";
 import { Link, useParams } from "react-router";
 
 import { apiQuery, type Schema } from "@shared/api";
 import { workspacePaths } from "@shared/config";
+import { Button } from "@shared/ui/button";
 import { PageHeading } from "@shared/ui/layout";
 import {
   EmptyState,
@@ -82,6 +84,16 @@ export const SeriesPage = () => {
           )
         }
         {...(matrix && { subtitle: summary(matrix) })}
+        {...(matrix?.series.can_edit === true && {
+          actions: (
+            <Button asChild variant="outline">
+              <Link to={workspacePaths(workspaceId).newSamples(seriesId)}>
+                <PlusIcon aria-hidden="true" />
+                {SERIES_STRINGS.addSamples}
+              </Link>
+            </Button>
+          ),
+        })}
       />
       {matrix !== undefined && <Matrix matrix={matrix} />}
       {matrix === undefined &&

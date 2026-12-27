@@ -8,6 +8,14 @@ import {
 } from "react";
 import { Link, useNavigate } from "react-router";
 
+import {
+  buildGrid,
+  NO_SAMPLES,
+  type Problems,
+  SamplesPanel,
+  toggleCombination,
+  useTakenLabels,
+} from "@features/sample-grid";
 import { readDetails, type Schema } from "@shared/api";
 import { workspacePaths } from "@shared/config";
 import { useUnsavedInput } from "@shared/lib/unsaved-input";
@@ -20,14 +28,11 @@ import {
   type SeriesDraft,
   toNewSeries,
 } from "../model/draft";
-import { findProblems, type Problems, readProblems } from "../model/problems";
+import { findProblems, readProblems } from "../model/problems";
 import { useCreateSeries } from "../model/requests";
-import { buildGrid, NO_SAMPLES, toggleCombination } from "../model/sample-grid";
 import { isPlanEdited, startDefaultPlan } from "../model/step-plan";
-import { useTakenLabels } from "../model/taken-labels";
 import { BasicsPanel } from "./basics-panel";
 import { ParametersPanel } from "./parameters-panel";
-import { SamplesPanel } from "./samples-panel";
 import { StepsPanel } from "./steps-panel";
 
 const STRINGS = NEW_SERIES_STRINGS;
@@ -163,6 +168,7 @@ export const NewSeriesForm = ({
           grid={grid}
           takenLabels={takenLabels}
           problems={problems}
+          emptyText={STRINGS.noSamples}
           onChange={change}
           onToggle={toggle}
         />

@@ -1,13 +1,14 @@
 import { PlusIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
+import type { Problems } from "@features/sample-grid";
 import type { Schema } from "@shared/api";
 import { Button } from "@shared/ui/button";
 import { Panel } from "@shared/ui/layout";
 
 import { NEW_SERIES_STRINGS } from "../config/strings";
 import type { ChangeDraft } from "../model/draft";
-import { type Problems, SeriesField, stepNameField } from "../model/problems";
+import { SeriesField, stepNameField } from "../model/problems";
 import {
   addStep,
   changeStep,

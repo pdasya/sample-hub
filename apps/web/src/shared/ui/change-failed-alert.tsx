@@ -54,6 +54,8 @@ export const ChangeFailedAlert = ({
           texts={STRINGS.editConflict}
           action={
             <Button
+              // Inside a form it would send the refused change again.
+              type="button"
               variant="outline"
               size="sm"
               className="mt-2"

@@ -11,6 +11,7 @@ import {
 import { RouterProvider } from "react-router/dom";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { SAMPLE_GRID_STRINGS } from "@features/sample-grid/config/strings";
 import { NEW_SERIES_STRINGS } from "@pages/new-series/config/strings";
 import { SERIES_LIST_STRINGS } from "@pages/series-list/config/strings";
 import { ApiErrorCode, createQueryClient, type Schema } from "@shared/api";
@@ -33,14 +34,13 @@ const {
   basics,
   formula,
   parameters,
-  samples,
   steps,
   submit,
   submitWithSamples,
-  values,
   cancel,
   viewer,
 } = NEW_SERIES_STRINGS;
+const { samples, values } = SAMPLE_GRID_STRINGS;
 const { leave } = APP_STRINGS.unsaved;
 
 const ME: Schema<"CurrentAccount"> = {
@@ -435,7 +435,7 @@ const cells = () =>
 
 test("samples are counted while values are typed, left out and created", async () => {
   type(await openForm(), "Invented");
-  expect(screen.getByText(samples.empty)).toBeTruthy();
+  expect(screen.getByText(NEW_SERIES_STRINGS.noSamples)).toBeTruthy();
   const x = addParameter(1);
   type(x.getByLabelText(parameters.name), "x");
   await choose(choiceIn(x, parameters.quantity), "Number");
