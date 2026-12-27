@@ -2,7 +2,12 @@ import type { Schema } from "@shared/api";
 
 import { NEW_SERIES_STRINGS } from "../config/strings";
 import { MAX_TEXT_LENGTH, type SeriesDraft } from "./draft";
-import { type ValuesDraft, ValuesField, ValuesMode } from "./parameter-values";
+import {
+  MAX_COMBINATIONS,
+  type ValuesDraft,
+  ValuesField,
+  ValuesMode,
+} from "./parameter-values";
 import {
   buildGrid,
   GridState,
@@ -247,7 +252,7 @@ const findSampleProblems = (
         .slice(-1)
         .map(({ parameter }) => [
           firstValuesField(parameter.key, parameter.values),
-          samples.tooMany(grid.total),
+          samples.tooMany(grid.total, MAX_COMBINATIONS),
         ]);
     case GridState.Ready: {
       const pattern = draft.samples.labelPattern;

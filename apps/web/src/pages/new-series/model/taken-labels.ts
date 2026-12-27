@@ -80,6 +80,8 @@ export const useTakenLabels = (
       if (labels.length === 0) {
         return false;
       }
+      // An answer from before would say that they are free.
+      void queryClient.cancelQueries({ queryKey: query.queryKey });
       queryClient.setQueryData(query.queryKey, labels);
 
       return true;

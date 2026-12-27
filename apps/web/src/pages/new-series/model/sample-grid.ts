@@ -16,7 +16,10 @@ export interface SamplesDraft {
   /** With `#` for each digit of the number, such as `ABC-###`. */
   labelPattern: string;
   firstNumber: string;
-  /** The keys of combinations that get no sample. Some may no longer be in the grid. */
+  /**
+   * The keys of combinations that get no sample. One stays when a parameter gets its first value, and
+   * then stands for all combinations that contain it. Some may no longer be in the grid.
+   */
   leftOut: ReadonlySet<string>;
 }
 
@@ -38,8 +41,9 @@ export interface Combination {
   key: string;
   /** For each parameter of the grid, the place of its value. */
   indexes: readonly number[];
-  /** Null if it is left out: then it takes no number. */
-  number: number | null;
+  isLeftOut: boolean;
+  /** Undefined if it is left out, or while the first number cannot be read. */
+  number: number | undefined;
 }
 
 export enum GridState {
@@ -85,13 +89,41 @@ export const padNumber = (pattern: string, number: number) =>
 /** Undefined while the pattern has no place for the number. */
 export const labelOf = (pattern: string, number: number) =>
   hasOneNumberPlace(pattern)
-    ? pattern.trim().replace(/#+/, () => padNumber(pattern, number))
+    ? // As the API stores it.
+      pattern
+        .trim()
+        .normalize("NFC")
+        .replace(/#+/, () => padNumber(pattern, number))
     : undefined;
 
 const keyPart = ({ parameter }: GridParameter, value: string) => {
   const decimal = readDecimal(value);
 
   return `${parameter.key}=${decimal === undefined ? value : canonical(decimal)}`;
+};
+
+const SEPARATOR = "|";
+
+/** `x=0.1` for the parameter x. */
+const parameterOf = (part: string) => part.slice(0, part.indexOf("="));
+
+/** Whether a combination contains one that is left out. */
+const matchLeftOut = (leftOut: ReadonlySet<string>) => {
+  // Mostly one entry: which parameters had values when the combinations were left out.
+  const sets = new Map(
+    [...leftOut].map((key) => {
+      const names = key.split(SEPARATOR).map(parameterOf);
+
+      return [names.join(SEPARATOR), new Set(names)];
+    }),
+  );
+
+  return (parts: readonly string[]) =>
+    [...sets.values()].some((names) =>
+      leftOut.has(
+        parts.filter((part) => names.has(parameterOf(part))).join(SEPARATOR),
+      ),
+    );
 };
 
 const stateOf = (
@@ -125,10 +157,7 @@ const combine = (parameters: readonly GridParameter[]) => {
     );
   }
 
-  return combinations.map(({ parts, indexes }) => ({
-    key: parts.join("|"),
-    indexes,
-  }));
+  return combinations;
 };
 
 export const buildGrid = ({
@@ -150,22 +179,55 @@ export const buildGrid = ({
     parameters.length === 0 ? 0 : 1,
   );
   const state = stateOf(read, parameters, total);
-  const firstNumber = readFirstNumber(samples.firstNumber) ?? 1;
+  const firstNumber = readFirstNumber(samples.firstNumber);
+  const isIn = matchLeftOut(samples.leftOut);
   let sampleCount = 0;
   const combinations: Combination[] = [];
 
-  for (const combination of state === GridState.Ready
+  for (const { parts, indexes } of state === GridState.Ready
     ? combine(parameters)
     : []) {
-    const isLeftOut = samples.leftOut.has(combination.key);
+    const isLeftOut = isIn(parts);
     combinations.push({
-      ...combination,
-      number: isLeftOut ? null : firstNumber + sampleCount,
+      key: parts.join(SEPARATOR),
+      indexes,
+      isLeftOut,
+      number:
+        isLeftOut || firstNumber === undefined
+          ? undefined
+          : firstNumber + sampleCount,
     });
     sampleCount += isLeftOut ? 0 : 1;
   }
 
   return { state, parameters, read, total, combinations, sampleCount };
+};
+
+/** Leaves the combination out, or brings it back. */
+export const toggleCombination = (
+  draft: Pick<SeriesDraft, "parameters" | "samples">,
+  key: string,
+): SamplesDraft => {
+  const { combinations } = buildGrid(draft);
+  const { leftOut } = draft.samples;
+  const shownKeys = new Set(combinations.map((one) => one.key));
+  // Combinations with a value that is being typed again are not in the grid right now.
+  const parts = combinations.map((one) => one.key.split(SEPARATOR));
+  const isShown = (kept: string) => {
+    const wanted = kept.split(SEPARATOR);
+
+    return parts.some((shown) => wanted.every((part) => shown.includes(part)));
+  };
+
+  return {
+    ...draft.samples,
+    leftOut: new Set([
+      ...[...leftOut].filter((kept) => !shownKeys.has(kept) && !isShown(kept)),
+      ...combinations
+        .filter((one) => one.isLeftOut !== (one.key === key))
+        .map((one) => one.key),
+    ]),
+  };
 };
 
 /** Undefined for a series that starts without samples. */
@@ -186,7 +248,7 @@ export const toFirstSamples = ({
           values: [...values],
         })),
         left_out: grid.combinations
-          .filter(({ number }) => number === null)
+          .filter(({ isLeftOut }) => isLeftOut)
           .map(({ indexes }) => [...indexes]),
       };
 };

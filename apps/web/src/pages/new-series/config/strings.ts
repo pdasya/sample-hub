@@ -89,8 +89,8 @@ export const NEW_SERIES_STRINGS = localized({
       empty:
         "Enter values of a parameter, and the samples appear here. A series can also start without samples.",
       unfinished: (name: string, problem: string) => `${name}: ${problem}`,
-      tooMany: (count: number) =>
-        `The values give ${String(count)} samples together. At most 1000 can be created at once.`,
+      tooMany: (count: number, limit: number) =>
+        `The values give ${String(count)} samples together. At most ${String(limit)} can be created at once.`,
       labelPattern: "Sample IDs",
       labelHelp:
         "Each # is a digit of the number: ABC-### gives ABC-001, ABC-002 and so on.",
@@ -108,6 +108,8 @@ export const NEW_SERIES_STRINGS = localized({
         count === 1 ? "1 sample" : `${String(count)} samples`,
       labels: (first: string, last: string) =>
         first === last ? first : `${first} to ${last}`,
+      takenCount: (count: number) =>
+        count === 1 ? "1 ID taken" : `${String(count)} IDs taken`,
       leftOut: (count: number) => `${String(count)} left out`,
       unknown: (names: readonly string[]) =>
         `Without values, and so not known for these samples: ${names.join(", ")}.`,

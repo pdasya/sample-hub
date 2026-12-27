@@ -417,7 +417,7 @@ const addValues = async (number: number, name: string, typed: string) => {
 const idsField = () => screen.getByLabelText(samples.labelPattern);
 
 const cells = () =>
-  within(screen.getByRole("table"))
+  within(screen.getByRole("grid"))
     .getAllByRole("button")
     .map(({ textContent }) => textContent);
 
@@ -469,12 +469,28 @@ test("every further parameter has tables of its own", async () => {
   await addValues(3, "z", "8 9");
 
   const second = within(
-    screen.getByRole("table", { name: samples.value("z", "9") }),
+    screen.getByRole("grid", { name: samples.value("z", "9") }),
   );
 
   expect(
     second.getAllByRole("button").map(({ textContent }) => textContent),
   ).toEqual(["2", "6", "4", "8"]);
+
+  // One tab stop for all of them, and the arrow keys lead from table to table.
+  const all = screen
+    .getAllByRole("grid")
+    .flatMap((grid) => within(grid).getAllByRole("button"));
+  expect(all.filter(({ tabIndex }) => tabIndex === 0)).toEqual(all.slice(0, 1));
+  const [, , last = document.body] = all;
+  act(() => {
+    last.focus();
+  });
+  fireEvent.keyDown(last, { key: "ArrowDown" });
+  const below = document.activeElement ?? document.body;
+  expect(below.textContent).toBe("2");
+  expect(below).toHaveProperty("tabIndex", 0);
+  fireEvent.keyDown(below, { key: "ArrowRight" });
+  expect(document.activeElement?.textContent).toBe("6");
 });
 
 test("taken IDs are shown before saving and stop it", async () => {

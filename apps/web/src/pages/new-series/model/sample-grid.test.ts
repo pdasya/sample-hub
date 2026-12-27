@@ -15,6 +15,7 @@ import {
   NO_SAMPLES,
   type SamplesDraft,
   toFirstSamples,
+  toggleCombination,
 } from "./sample-grid";
 
 const STRINGS = NEW_SERIES_STRINGS.values;
@@ -99,7 +100,7 @@ test("a combination that is left out takes no number and stays out when values a
 
   expect(buildGrid(draft).combinations.map(({ number }) => number)).toEqual([
     7,
-    null,
+    undefined,
     8,
   ]);
   expect(toFirstSamples(draft)).toEqual({
@@ -108,6 +109,38 @@ test("a combination that is left out takes no number and stays out when values a
     parameters: [{ parameter: 0, values: ["0", "1.0", "2"] }],
     left_out: [[1]],
   });
+});
+
+test("what is left out stays out when another parameter gets values", () => {
+  const draft = draftOf([list("1 2"), range("")]);
+  const samples = toggleCombination(draft, "p0=1");
+  const wider = draftOf([list("1 2"), list("5 6")], samples);
+  const leftOut = (one: typeof draft) =>
+    buildGrid(one)
+      .combinations.filter(({ isLeftOut }) => isLeftOut)
+      .map(({ key }) => key);
+
+  expect(leftOut(wider)).toEqual(["p0=1|p1=5", "p0=1|p1=6"]);
+
+  // One of the two comes back, the other does not.
+  const narrower = toggleCombination(wider, "p0=1|p1=5");
+  expect(leftOut(draftOf([list("1 2"), list("5 6")], narrower))).toEqual([
+    "p0=1|p1=6",
+  ]);
+
+  // The value 6 is being typed again, and something else is left out meanwhile.
+  const meanwhile = toggleCombination(
+    draftOf([list("1 2"), list("5")], narrower),
+    "p0=2|p1=5",
+  );
+  expect(leftOut(draftOf([list("1 2"), list("5 6")], meanwhile))).toEqual([
+    "p0=1|p1=6",
+    "p0=2|p1=5",
+  ]);
+});
+
+test("an ID is written with combined letters, as the API stores it", () => {
+  expect(labelOf("e\u0301-#", 1)).toBe("\u00E9-1");
 });
 
 test("nothing is sent without values or if all combinations are left out", () => {

@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { type KeyboardEvent, memo, useState } from "react";
 
 import { cn } from "@shared/lib/utils";
 
@@ -31,21 +31,62 @@ const describe = (
     })
     .join(", ");
 
+/** The cell that an arrow key leads to, also in the next table. */
+const findNeighbour = (
+  { key }: KeyboardEvent,
+  frame: HTMLElement,
+  cell: HTMLTableCellElement,
+) => {
+  const rows = [...frame.querySelectorAll<HTMLTableRowElement>("tbody tr")];
+  const row = rows.findIndex((one) => one.contains(cell));
+
+  switch (key) {
+    case "ArrowLeft":
+      return cell.previousElementSibling;
+    case "ArrowRight":
+      return cell.nextElementSibling;
+    case "ArrowUp":
+      return rows[row - 1]?.cells[cell.cellIndex];
+    case "ArrowDown":
+      return rows[row + 1]?.cells[cell.cellIndex];
+    default:
+      return undefined;
+  }
+};
+
+const moveFocus = (event: KeyboardEvent<HTMLElement>) => {
+  const cell =
+    event.target instanceof Element ? event.target.closest("td") : null;
+  const button =
+    cell &&
+    findNeighbour(event, event.currentTarget, cell)?.querySelector("button");
+
+  if (button) {
+    event.preventDefault();
+    button.focus();
+  }
+};
+
 const Cell = ({
-  combination: { key, indexes, number },
+  combination: { key, indexes, isLeftOut, number },
+  isTabStop,
   parameters,
   labelPattern,
   takenLabels,
+  onFocus,
   onToggle,
 }: {
   combination: Combination;
+  isTabStop: boolean;
   parameters: readonly GridParameter[];
   labelPattern: string;
   takenLabels: ReadonlySet<string>;
+  onFocus: (key: string) => void;
   onToggle: (key: string) => void;
 }) => {
   const values = describe(parameters, indexes);
-  const label = number === null ? undefined : labelOf(labelPattern, number);
+  const label =
+    number === undefined ? undefined : labelOf(labelPattern, number);
   const isTaken = label !== undefined && takenLabels.has(label);
   const text =
     label === undefined
@@ -56,21 +97,26 @@ const Cell = ({
     <td className="p-0">
       <button
         type="button"
-        aria-pressed={number !== null}
+        tabIndex={isTabStop ? 0 : -1}
+        aria-pressed={!isLeftOut}
         aria-label={text}
         title={text}
         className={cn(
-          "block h-7 w-full min-w-9 rounded-md border px-1 font-mono text-[11px] font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50",
-          number === null
+          "block h-7 w-full min-w-9 scroll-mt-8 scroll-ml-32 rounded-md border px-1 font-mono text-[11px] font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50",
+          isLeftOut
             ? "border-dashed border-(--color-zinc-400) bg-background"
             : "border-primary bg-primary text-primary-foreground",
-          isTaken && "border-destructive bg-background text-destructive",
+          isTaken &&
+            "border-destructive bg-background text-destructive line-through",
         )}
+        onFocus={() => {
+          onFocus(key);
+        }}
         onClick={() => {
           onToggle(key);
         }}
       >
-        {number !== null && padNumber(labelPattern, number)}
+        {number !== undefined && padNumber(labelPattern, number)}
       </button>
     </td>
   );
@@ -91,6 +137,10 @@ export const CombinationTables = memo(
     takenLabels: ReadonlySet<string>;
     onToggle: (key: string) => void;
   }) => {
+    // One tab stop for all cells, or the way to the rest of the form would be up to 1000 keys long.
+    const [focusedKey, setFocusedKey] = useState<string>();
+    const tabStop =
+      combinations.find(({ key }) => key === focusedKey) ?? combinations[0];
     const [columns, rows, ...others] = parameters;
 
     if (columns === undefined) {
@@ -105,7 +155,10 @@ export const CombinationTables = memo(
 
     return (
       // Not higher than the window, so that the numbers and the fields can be seen together.
-      <div className="mt-4 flex max-h-112 flex-col gap-4 overflow-auto pb-1">
+      <div
+        onKeyDown={moveFocus}
+        className="mt-4 flex max-h-112 flex-col gap-4 overflow-auto pb-1"
+      >
         {Array.from({ length: tableCount }, (_, table) => {
           const title = describe(
             others,
@@ -114,7 +167,8 @@ export const CombinationTables = memo(
 
           return (
             <table
-              key={title}
+              key={table}
+              role="grid"
               aria-label={title === "" ? STRINGS.title : title}
               className="w-max border-separate border-spacing-[3px]"
             >
@@ -164,6 +218,8 @@ export const CombinationTables = memo(
                           <Cell
                             key={value}
                             combination={combination}
+                            isTabStop={combination === tabStop}
+                            onFocus={setFocusedKey}
                             parameters={parameters}
                             labelPattern={labelPattern}
                             takenLabels={takenLabels}

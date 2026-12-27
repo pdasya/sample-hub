@@ -22,7 +22,7 @@ import {
 } from "../model/draft";
 import { findProblems, type Problems, readProblems } from "../model/problems";
 import { useCreateSeries } from "../model/requests";
-import { buildGrid, NO_SAMPLES } from "../model/sample-grid";
+import { buildGrid, NO_SAMPLES, toggleCombination } from "../model/sample-grid";
 import { isPlanEdited, startDefaultPlan } from "../model/step-plan";
 import { useTakenLabels } from "../model/taken-labels";
 import { BasicsPanel } from "./basics-panel";
@@ -85,6 +85,13 @@ export const NewSeriesForm = ({
       (shown) =>
         new Map([...shown].filter(([field]) => !corrected.includes(field))),
     );
+  }, []);
+
+  const toggle = useCallback((key: string) => {
+    setDraft((shown) => ({
+      ...shown,
+      samples: toggleCombination(shown, key),
+    }));
   }, []);
 
   const refuse = (found: Problems) => {
@@ -157,6 +164,7 @@ export const NewSeriesForm = ({
           takenLabels={takenLabels}
           problems={problems}
           onChange={change}
+          onToggle={toggle}
         />
         <StepsPanel
           plan={draft.stepPlan}

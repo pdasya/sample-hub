@@ -1,10 +1,11 @@
-import { useCallback, useMemo } from "react";
+import { useDeferredValue, useMemo } from "react";
 
 import { Field } from "@shared/ui/field";
 import { Panel } from "@shared/ui/layout";
 
 import { NEW_SERIES_STRINGS } from "../config/strings";
 import type { ChangeDraft, ParameterDraft } from "../model/draft";
+import { MAX_COMBINATIONS } from "../model/parameter-values";
 import { type Problems, SeriesField } from "../model/problems";
 import {
   GridState,
@@ -25,6 +26,7 @@ const shownName = (parameters: readonly ParameterDraft[], index: number) =>
 const summary = (
   { combinations, sampleCount }: SampleGrid,
   { labelPattern, firstNumber }: SamplesDraft,
+  takenCount: number,
 ) => {
   const start = readFirstNumber(firstNumber);
   const first = start === undefined ? undefined : labelOf(labelPattern, start);
@@ -38,6 +40,7 @@ const summary = (
     first === undefined || last === undefined || sampleCount === 0
       ? STRINGS.count(sampleCount)
       : `${STRINGS.count(sampleCount)}, ${STRINGS.labels(first, last)}`,
+    ...(takenCount > 0 ? [STRINGS.takenCount(takenCount)] : []),
     ...(leftOut > 0 ? [STRINGS.leftOut(leftOut)] : []),
   ].join(" · ");
 };
@@ -57,7 +60,7 @@ const Notes = ({
       notes.push(STRINGS.empty);
       break;
     case GridState.TooMany:
-      notes.push(STRINGS.tooMany(grid.total));
+      notes.push(STRINGS.tooMany(grid.total, MAX_COMBINATIONS));
       break;
     case GridState.Unfinished:
       notes.push(
@@ -83,8 +86,8 @@ const Notes = ({
     }
   }
 
-  return notes.map((note) => (
-    <p key={note} className="mt-4 mb-0 text-(--color-zinc-600)">
+  return notes.map((note, index) => (
+    <p key={index} className="mt-4 mb-0 text-(--color-zinc-600)">
       {note}
     </p>
   ));
@@ -97,6 +100,7 @@ export const SamplesPanel = ({
   takenLabels,
   problems,
   onChange,
+  onToggle,
 }: {
   parameters: readonly ParameterDraft[];
   samples: SamplesDraft;
@@ -104,18 +108,21 @@ export const SamplesPanel = ({
   takenLabels: readonly string[];
   problems: Problems;
   onChange: ChangeDraft;
+  /** With the key of a combination. Stays the same function. */
+  onToggle: (key: string) => void;
 }) => {
   const taken = useMemo(() => new Set(takenLabels), [takenLabels]);
-  const toggle = useCallback(
-    (key: string) => {
-      const leftOut = new Set(samples.leftOut);
-
-      if (!leftOut.delete(key)) {
-        leftOut.add(key);
-      }
-      onChange({ samples: { ...samples, leftOut } }, []);
-    },
-    [samples, onChange],
+  // Up to 1000 cells are drawn after the typed letter, not before it.
+  const shown = useDeferredValue(
+    useMemo(
+      () => ({
+        parameters: grid.parameters,
+        combinations: grid.combinations,
+        labelPattern: samples.labelPattern,
+        takenLabels: taken,
+      }),
+      [grid, samples.labelPattern, taken],
+    ),
   );
   const isReady = grid.state === GridState.Ready;
 
@@ -126,7 +133,7 @@ export const SamplesPanel = ({
       action={
         // Always there, because a new element with this role is not read out.
         <span role="status" className="text-[13px] font-medium">
-          {isReady && summary(grid, samples)}
+          {isReady && summary(grid, samples, takenLabels.length)}
         </span>
       }
     >
@@ -182,15 +189,7 @@ export const SamplesPanel = ({
         </>
       )}
       <Notes parameters={parameters} grid={grid} />
-      {isReady && (
-        <CombinationTables
-          parameters={grid.parameters}
-          combinations={grid.combinations}
-          labelPattern={samples.labelPattern}
-          takenLabels={taken}
-          onToggle={toggle}
-        />
-      )}
+      {isReady && <CombinationTables {...shown} onToggle={onToggle} />}
     </Panel>
   );
 };
