@@ -1,7 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { useParams } from "react-router";
+import { PlusIcon } from "lucide-react";
+import { Link, useParams } from "react-router";
 
 import { apiQuery, type Schema, sessionQuery, useWorkspace } from "@shared/api";
+import { workspacePaths } from "@shared/config";
+import { Button } from "@shared/ui/button";
 import { PageHeading } from "@shared/ui/layout";
 import {
   EmptyState,
@@ -12,11 +15,26 @@ import {
 import { SERIES_LIST_STRINGS } from "../config/strings";
 import { SeriesCard } from "./series-card";
 
+const NewSeriesButton = ({
+  workspace: { id, can_edit: canEdit },
+}: {
+  workspace: Schema<"WorkspaceSummary">;
+}) =>
+  canEdit && (
+    <Button asChild>
+      <Link to={workspacePaths(id).newSeries}>
+        <PlusIcon aria-hidden="true" />
+        {SERIES_LIST_STRINGS.newSeries}
+      </Link>
+    </Button>
+  );
+
 const SeriesList = ({
-  workspace: { id, is_personal: isPersonal },
+  workspace,
 }: {
   workspace: Schema<"WorkspaceSummary">;
 }) => {
+  const { id, is_personal: isPersonal } = workspace;
   const { data: account } = useQuery(sessionQuery);
   const {
     data: series,
@@ -48,6 +66,7 @@ const SeriesList = ({
         {...(isPersonal
           ? SERIES_LIST_STRINGS.empty
           : SERIES_LIST_STRINGS.emptyShared)}
+        action={<NewSeriesButton workspace={workspace} />}
       />
     );
   }
@@ -75,6 +94,7 @@ export const SeriesListPage = () => {
       <PageHeading
         title={SERIES_LIST_STRINGS.title}
         subtitle={SERIES_LIST_STRINGS.subtitle}
+        actions={workspace && <NewSeriesButton workspace={workspace} />}
       />
       {workspace === undefined ? (
         <LoadingState />

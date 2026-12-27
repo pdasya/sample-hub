@@ -22,6 +22,7 @@ export const workspacePaths = <Id extends string>(workspaceId: Id) => {
   return {
     home,
     series: `${home}/series`,
+    newSeries: `${home}/series/new`,
     members: `${home}/members`,
     samples: `${home}/samples`,
     compare: `${home}/compare`,

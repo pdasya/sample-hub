@@ -5,6 +5,7 @@ export const SERIES_LIST_STRINGS = localized({
   en: {
     title: "Series",
     subtitle: "Each series is a set of samples with its own plan of steps.",
+    newSeries: "New series",
     empty: {
       title: "No series yet",
       explanation:

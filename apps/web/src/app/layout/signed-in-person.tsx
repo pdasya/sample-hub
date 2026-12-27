@@ -1,15 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LoaderCircleIcon, LogOutIcon } from "lucide-react";
-import type { ComponentProps } from "react";
+import { type ComponentProps, useState } from "react";
 import { useNavigate } from "react-router";
 
 import { apiRequest, sessionQuery } from "@shared/api";
 import { PATHS } from "@shared/config";
-import { giveUpUnsavedInput } from "@shared/lib/unsaved-input";
+import { giveUpUnsavedInput, hasUnsavedInput } from "@shared/lib/unsaved-input";
 import { Button } from "@shared/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@shared/ui/tooltip";
 
 import { APP_STRINGS } from "../config/strings";
+import { LeaveQuestion } from "./leave-question";
 
 /**
  * The tooltip repeats the name of the button, which a screen reader would read out twice. Radix adds
@@ -23,6 +24,7 @@ export const SignedInPerson = () => {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { data: account } = useQuery(sessionQuery);
+  const [isAsking, setIsAsking] = useState(false);
   const signOut = useMutation({
     mutationFn: () => apiRequest("delete", "/api/session"),
     onSuccess: async () => {
@@ -57,7 +59,13 @@ export const SignedInPerson = () => {
               aria-label={buttonName}
               aria-disabled={signOut.isPending}
               onClick={() => {
-                if (!signOut.isPending) {
+                if (signOut.isPending) {
+                  return;
+                }
+
+                if (hasUnsavedInput()) {
+                  setIsAsking(true);
+                } else {
                   signOut.mutate();
                 }
               }}
@@ -75,6 +83,17 @@ export const SignedInPerson = () => {
           <TooltipContent>{buttonName}</TooltipContent>
         </Tooltip>
       </div>
+      <LeaveQuestion
+        texts={APP_STRINGS.unsaved.signOut}
+        isOpen={isAsking}
+        onStay={() => {
+          setIsAsking(false);
+        }}
+        onLeave={() => {
+          setIsAsking(false);
+          signOut.mutate();
+        }}
+      />
       {signOut.isError && (
         <p role="alert" className="m-0 px-2 text-xs text-destructive">
           {APP_STRINGS.signOutFailed}

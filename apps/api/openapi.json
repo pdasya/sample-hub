@@ -4067,6 +4067,10 @@
           "role": {
             "$ref": "#/components/schemas/Role"
           },
+          "can_edit": {
+            "type": "boolean",
+            "title": "Can Edit"
+          },
           "can_manage": {
             "type": "boolean",
             "title": "Can Manage"
@@ -4079,10 +4083,11 @@
           "name",
           "version",
           "role",
+          "can_edit",
           "can_manage"
         ],
         "title": "WorkspaceSummary",
-        "description": "`role` is the one of the person who asks. In their personal workspace they are the owner.\n\n`name` is null exactly for a personal workspace: the web app names it in its language.\n`can_manage` says whether this person may rename it, invite people and change its members, so\nthat the web app shows the buttons for it. Never for a personal workspace."
+        "description": "`role` is the one of the person who asks. In their personal workspace they are the owner.\n\n`name` is null exactly for a personal workspace: the web app names it in its language.\n`can_manage` says whether this person may rename it, invite people and change its members, so\nthat the web app shows the buttons for it. Never for a personal workspace. `can_edit` says\nwhether they may add data, such as a new series."
       }
     }
   }

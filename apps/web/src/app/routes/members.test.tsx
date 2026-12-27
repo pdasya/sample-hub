@@ -40,6 +40,7 @@ const PERSONAL: Workspace = {
   name: null,
   version: 1,
   role: "owner",
+  can_edit: true,
   can_manage: false,
 };
 const GROUP: Workspace = {
@@ -48,6 +49,7 @@ const GROUP: Workspace = {
   name: "Invented Group",
   version: 1,
   role: "owner",
+  can_edit: true,
   can_manage: true,
 };
 const ME: Member = {
