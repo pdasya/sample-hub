@@ -7,11 +7,11 @@ from itertools import product
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, select
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import Text, cast, func, select
+from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from sample_hub_api.domains.series.service import lock_series
+from sample_hub_api.domains.series.service import NewSeries, add_series, lock_series
 from sample_hub_api.shared.access.series import find_series_role, open_series_ids
 from sample_hub_api.shared.db.quantities import Unit
 from sample_hub_api.shared.db.samples import (
@@ -78,6 +78,18 @@ class LabelPattern:
 
 
 @dataclass(frozen=True, slots=True)
+class FirstSamples:
+    """The samples of a series that does not exist yet. `values` has the index of a parameter of the
+    series with its values.
+    """
+
+    values: Sequence[tuple[int, Sequence[Decimal]]]
+    left_out: Collection[tuple[int, ...]]
+    label_pattern: LabelPattern
+    first_number: int
+
+
+@dataclass(frozen=True, slots=True)
 class CreatedSample:
     id: UUID
     label: str
@@ -89,6 +101,47 @@ class _SharedFields:
     storage_place: str | None = None
     responsible_id: UUID | None = None
     tags: Sequence[str] = ()
+
+
+async def create_series(
+    session: AsyncSession,
+    actor_id: UUID,
+    workspace_id: UUID,
+    new: NewSeries,
+    samples: FirstSamples | None,
+) -> UUID:
+    """With all its samples, or neither the series nor any of them."""
+    series_id, parameter_ids = await add_series(session, actor_id, workspace_id, new)
+    if samples is not None:
+        await _add_samples(
+            session,
+            actor_id,
+            workspace_id,
+            series_id,
+            parameters=[
+                GridParameter(parameter_ids[index], values) for index, values in samples.values
+            ],
+            left_out=samples.left_out,
+            label_pattern=samples.label_pattern,
+            first_number=samples.first_number,
+        )
+    await session.commit()
+    return series_id
+
+
+async def find_taken_labels(
+    session: AsyncSession, workspace_id: UUID, labels: Sequence[str]
+) -> list[str]:
+    """Those of `labels` that samples of the workspace have, whatever the letter case, in the same
+    order. Also from series that the person does not see, because no other sample can have them.
+    """
+    # Not named `label`: inside the subquery that would be the column of the samples.
+    wanted = func.unnest(cast(labels, ARRAY(Text))).column_valued("wanted")
+    taken = select(Sample.id).where(
+        Sample.workspace_id == workspace_id, func.lower(Sample.label) == func.lower(wanted)
+    )
+    found = set(await session.scalars(select(wanted).where(taken.exists())))
+    return [label for label in labels if label in found]
 
 
 async def create_samples(
@@ -109,6 +162,33 @@ async def create_samples(
     or none.
     """
     await lock_series(session, actor_id, workspace_id, series_id, version)
+    created = await _add_samples(
+        session,
+        actor_id,
+        workspace_id,
+        series_id,
+        parameters=parameters,
+        left_out=left_out,
+        label_pattern=label_pattern,
+        first_number=first_number,
+        copy_from_sample_id=copy_from_sample_id,
+    )
+    await session.commit()
+    return created
+
+
+async def _add_samples(
+    session: AsyncSession,
+    actor_id: UUID,
+    workspace_id: UUID,
+    series_id: UUID,
+    *,
+    parameters: Sequence[GridParameter],
+    left_out: Collection[tuple[int, ...]],
+    label_pattern: LabelPattern,
+    first_number: int,
+    copy_from_sample_id: UUID | None = None,
+) -> list[CreatedSample]:
     await _check_values(session, series_id, parameters)
     shared = _SharedFields()
     if copy_from_sample_id is not None:
@@ -145,9 +225,7 @@ async def create_samples(
     stored: dict[UUID, dict[UUID, Decimal]] = {sample.id: {} for sample in samples}
     for value in values:
         stored[value.sample_id][value.parameter_id] = value.value
-    created = [CreatedSample(sample.id, sample.label, stored[sample.id]) for sample in samples]
-    await session.commit()
-    return created
+    return [CreatedSample(sample.id, sample.label, stored[sample.id]) for sample in samples]
 
 
 async def _check_values(

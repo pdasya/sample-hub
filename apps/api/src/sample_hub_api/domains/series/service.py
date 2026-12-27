@@ -76,6 +76,14 @@ class NewParameter:
 
 
 @dataclass(frozen=True, slots=True)
+class NewSeries:
+    name: str
+    formula: str | None
+    parameters: Sequence[NewParameter]
+    steps: Sequence[PlannedStep]
+
+
+@dataclass(frozen=True, slots=True)
 class ParameterDetails:
     """A parameter with the code of its quantity and the symbol of its unit."""
 
@@ -154,21 +162,16 @@ async def get_series(
     return found[0]
 
 
-async def create_series(
-    session: AsyncSession,
-    actor_id: UUID,
-    workspace_id: UUID,
-    *,
-    name: str,
-    formula: str | None,
-    parameters: Sequence[NewParameter],
-    steps: Sequence[PlannedStep],
-) -> UUID:
-    """The person who creates a series is its owner. The whole workspace sees it."""
+async def add_series(
+    session: AsyncSession, actor_id: UUID, workspace_id: UUID, new: NewSeries
+) -> tuple[UUID, list[UUID]]:
+    """The IDs of the series and of its parameters. The person who creates a series is its owner.
+    The whole workspace sees it. The caller commits.
+    """
     series = Series(
         workspace_id=workspace_id,
-        name=name,
-        formula=formula,
+        name=new.name,
+        formula=new.formula,
         owner_id=actor_id,
         group_access=GroupAccess.VIEW,
     )
@@ -181,26 +184,27 @@ async def create_series(
             old=None,
             new={
                 "workspace_id": workspace_id,
-                "name": name,
-                "formula": formula,
+                "name": new.name,
+                "formula": new.formula,
                 "owner_id": actor_id,
                 "group_access": series.group_access,
             },
         )
     ]
+    parameters = []
     mismatches = []
-    for index, parameter in enumerate(parameters):
+    for index, parameter in enumerate(new.parameters):
         try:
-            changes.append(await _insert_parameter(session, series.id, parameter))
+            parameters.append(await _insert_parameter(session, series.id, parameter))
         except UnitMismatchError:
             mismatches.append(index)
     if mismatches:
         raise ParameterUnitsError(mismatches)  # without a commit nothing is saved
-    await check_types_and_names(session, workspace_id, steps)
-    changes += await _insert_steps(session, series.id, steps)
+    changes += parameters
+    await check_types_and_names(session, workspace_id, new.steps)
+    changes += await _insert_steps(session, series.id, new.steps)
     record_event(session, actor_id=actor_id, action="series.created", changes=changes)
-    await session.commit()
-    return series.id
+    return series.id, [parameter.id for parameter in parameters]
 
 
 async def change_series(

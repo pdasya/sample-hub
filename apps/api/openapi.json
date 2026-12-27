@@ -1285,7 +1285,7 @@
           "series"
         ],
         "summary": "Create Series",
-        "description": "The person who creates a series is its owner. Every member of the workspace sees it, and\nnobody else changes it, until the owner decides otherwise. Names of series can repeat.",
+        "description": "The person who creates a series is its owner. Every member of the workspace sees it, and\nnobody else changes it, until the owner decides otherwise. Names of series can repeat.\n\nIts first samples can be created with it. If one of them cannot, the series is not created\neither, as with 409 and `labels_taken` if samples of the workspace have some of the IDs.",
         "operationId": "create_series",
         "parameters": [
           {
@@ -2094,6 +2094,90 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/workspaces/{workspace_id}/taken-sample-labels": {
+      "get": {
+        "tags": [
+          "series"
+        ],
+        "summary": "List Taken Sample Labels",
+        "description": "Which of `count` new sample IDs, numbered from `first_number` on, samples of the workspace\nalready have, whatever the letter case. They can belong to a series that this person does not\nsee. For showing them before saving: someone else can still take another one until then.",
+        "operationId": "list_taken_sample_labels",
+        "parameters": [
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workspace Id"
+            }
+          },
+          {
+            "name": "label_pattern",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 90,
+              "description": "As in the request that creates the samples.",
+              "title": "Label Pattern"
+            },
+            "description": "As in the request that creates the samples."
+          },
+          {
+            "name": "count",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Count"
+            }
+          },
+          {
+            "name": "first_number",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 999999,
+              "minimum": 0,
+              "default": 1,
+              "title": "First Number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "Response List Taken Sample Labels"
+                }
+              }
+            }
           },
           "default": {
             "description": "Any error",
@@ -2959,13 +3043,56 @@
         "title": "ExternalSignInStarted",
         "description": "The browser goes to `authorization_url`, a page of the other service."
       },
+      "FirstSamples": {
+        "properties": {
+          "label_pattern": {
+            "type": "string",
+            "maxLength": 90,
+            "minLength": 1,
+            "title": "Label Pattern",
+            "description": "The sample IDs, with `#` for each digit of the number: `ABC-###` gives `ABC-001`. A longer number takes more digits. A pattern without exactly one place for the number is refused with `label_number`, and an invisible or special character with `label_character` and its `position`."
+          },
+          "first_number": {
+            "type": "integer",
+            "maximum": 999999.0,
+            "minimum": 0.0,
+            "title": "First Number",
+            "default": 1
+          },
+          "parameters": {
+            "items": {
+              "$ref": "#/components/schemas/NewParameterValues"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Parameters",
+            "description": "One sample is created for each combination of the values. The last parameter changes first. A parameter of the series that is missing here stays unknown in the new samples. One that the series does not have is refused with `unknown_parameter`, one that is named twice with `repeated_parameter`, and more than 1000 combinations with `too_many_samples`."
+          },
+          "left_out": {
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Left Out",
+            "description": "Combinations without a sample. Each is the index of a value for every parameter of the request, counted from 0: `[19, 3]` is the 20th value of the first and the 4th of the second. They take no number. A combination that does not exist is refused with `unknown_combination`, and leaving out all of them with `no_samples`.",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label_pattern",
+          "parameters"
+        ],
+        "title": "FirstSamples",
+        "description": "The samples that are created together with their series."
+      },
       "GridParameterValues": {
         "properties": {
-          "parameter_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Parameter Id"
-          },
           "values": {
             "items": {
               "type": "string",
@@ -2976,17 +3103,21 @@
             "maxItems": 1000,
             "minItems": 1,
             "title": "Values",
-            "description": "In the unit of the parameter, as text with a decimal point. The decimal places are kept: `0.10` stays `0.10`."
+            "description": "In the unit of the parameter, as text with a decimal point. The decimal places are kept: `0.10` stays `0.10`, but both are the same value. One that occurs twice is refused with `repeated_value`, and one that is too large or too small to calculate with, with `value_out_of_range`."
+          },
+          "parameter_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Parameter Id"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "parameter_id",
-          "values"
+          "values",
+          "parameter_id"
         ],
-        "title": "GridParameterValues",
-        "description": "0.1 and 0.10 are the same value. One that occurs twice is refused with `repeated_value`, and\none that is too large or too small to calculate with, with `value_out_of_range`."
+        "title": "GridParameterValues"
       },
       "GroupAccess": {
         "type": "string",
@@ -3377,6 +3508,35 @@
         ],
         "title": "NewParameter"
       },
+      "NewParameterValues": {
+        "properties": {
+          "values": {
+            "items": {
+              "type": "string",
+              "maxLength": 50,
+              "pattern": "^[+-]?[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]{1,3})?$"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Values",
+            "description": "In the unit of the parameter, as text with a decimal point. The decimal places are kept: `0.10` stays `0.10`, but both are the same value. One that occurs twice is refused with `repeated_value`, and one that is too large or too small to calculate with, with `value_out_of_range`."
+          },
+          "parameter": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Parameter",
+            "description": "The index in the `parameters` of the new series, counted from 0."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "values",
+          "parameter"
+        ],
+        "title": "NewParameterValues"
+      },
       "NewPassword": {
         "properties": {
           "code": {
@@ -3507,6 +3667,17 @@
             "maxItems": 50,
             "title": "Steps",
             "description": "In the order of the columns, which says nothing about what has to be done first. Can be empty. To start with a template, send its steps without the extra ones that the person did not add. The series does not remember the template."
+          },
+          "samples": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FirstSamples"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for a series that starts without samples."
           }
         },
         "additionalProperties": false,

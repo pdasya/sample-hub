@@ -184,6 +184,182 @@ class SeriesText(BaseModel):
     formula: Annotated[FormulaText | None, FormulaField]
 
 
+# The same characters as in LABEL_CHARACTERS_CHECK, which the database refuses.
+_HIDDEN_CHARACTER = re.compile("[\u00a0\u00ad\u2000-\u206f\u2212\u3000\ufeff]")
+_NUMBER_PLACE = re.compile("#+")
+MAX_FIRST_NUMBER = 999_999
+# Leaves room for a number with more digits than the pattern has places.
+LABEL_PATTERN_MAX_LENGTH = LABEL_MAX_LENGTH - 10
+
+
+def _check_label_pattern(pattern: str) -> str:
+    # Before normalizing, so that the position is the one in the typed text.
+    hidden = _HIDDEN_CHARACTER.search(check_one_line(pattern))
+    if hidden:
+        raise PydanticCustomError(
+            "label_character",
+            "This space, dash or invisible character is not allowed in a sample ID",
+            {"position": hidden.start()},
+        )
+    if len(_NUMBER_PLACE.findall(pattern)) != 1:
+        raise PydanticCustomError("label_number", "The pattern needs one place for the number")
+    pattern = unicodedata.normalize("NFC", pattern)
+    if len(pattern) > LABEL_PATTERN_MAX_LENGTH:  # a few characters become two or three
+        raise PydanticCustomError("string_too_long", "The pattern is too long")
+    return pattern
+
+
+LabelPatternText = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=LABEL_PATTERN_MAX_LENGTH),
+    AfterValidator(_check_label_pattern),
+]
+
+
+def split_label_pattern(pattern: str) -> LabelPattern:
+    before, place, after = re.split("(#+)", pattern)
+    return LabelPattern(before, len(place), after)
+
+
+# Text, because a JSON number would lose the decimal places: 0.10 would become 0.1. The exponent is
+# short, so that no value is too large to calculate with.
+ValueText = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        max_length=50,
+        pattern=r"^[+-]?[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]{1,3})?$",
+    ),
+]
+
+
+def _check_values(values: list[str]) -> list[str]:
+    if len({Decimal(value) for value in values}) < len(values):
+        raise PydanticCustomError("repeated_value", "The parameter has the same value twice")
+    return values
+
+
+class GridValues(BaseModel):
+    """The values of one parameter."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    values: Annotated[
+        list[ValueText],
+        AfterValidator(_check_values),
+        Field(
+            min_length=1,
+            max_length=MAX_NEW_SAMPLES,
+            description="In the unit of the parameter, as text with a decimal point. The decimal "
+            "places are kept: `0.10` stays `0.10`, but both are the same value. One that occurs "
+            "twice is refused with `repeated_value`, and one that is too large or too small to "
+            "calculate with, with `value_out_of_range`.",
+        ),
+    ]
+
+    @property
+    def parameter_key(self) -> UUID | int:
+        """What names the parameter in the request."""
+        raise NotImplementedError
+
+
+class GridParameterValues(GridValues):
+    parameter_id: UUID
+
+    @property
+    def parameter_key(self) -> UUID:
+        return self.parameter_id
+
+
+class NewParameterValues(GridValues):
+    parameter: Annotated[
+        int,
+        Field(ge=0, description="The index in the `parameters` of the new series, counted from 0."),
+    ]
+
+    @property
+    def parameter_key(self) -> int:
+        return self.parameter
+
+
+class SampleGrid[Values: GridValues](BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    label_pattern: Annotated[
+        LabelPatternText,
+        Field(
+            description="The sample IDs, with `#` for each digit of the number: `ABC-###` gives "
+            "`ABC-001`. A longer number takes more digits. A pattern without exactly one place for "
+            "the number is refused with `label_number`, and an invisible or special character with "
+            "`label_character` and its `position`."
+        ),
+    ]
+    first_number: Annotated[int, Field(ge=0, le=MAX_FIRST_NUMBER)] = 1
+    parameters: Annotated[
+        list[Values],
+        Field(
+            max_length=MAX_PARAMETERS,
+            description="One sample is created for each combination of the values. The last "
+            "parameter changes first. A parameter of the series that is missing here stays "
+            "unknown in the new samples. One that the series does not have is refused with "
+            "`unknown_parameter`, one that is named twice with `repeated_parameter`, and more than "
+            f"{MAX_NEW_SAMPLES} combinations with `too_many_samples`.",
+        ),
+    ]
+    left_out: Annotated[
+        list[list[int]],
+        Field(
+            max_length=MAX_NEW_SAMPLES,
+            description="Combinations without a sample. Each is the index of a value for every "
+            "parameter of the request, counted from 0: `[19, 3]` is the 20th value of the first "
+            "and the 4th of the second. They take no number. A combination that does not exist is "
+            "refused with `unknown_combination`, and leaving out all of them with `no_samples`.",
+        ),
+    ] = []
+
+    @field_validator("parameters")
+    @classmethod
+    def _check_grid(cls, parameters: list[Values]) -> list[Values]:
+        if len({parameter.parameter_key for parameter in parameters}) < len(parameters):
+            raise PydanticCustomError("repeated_parameter", "A parameter is named twice")
+        if prod(len(parameter.values) for parameter in parameters) > MAX_NEW_SAMPLES:
+            raise PydanticCustomError("too_many_samples", "There are too many combinations")
+        return parameters
+
+    @field_validator("left_out")
+    @classmethod
+    def _check_left_out(cls, left_out: list[list[int]], info: ValidationInfo) -> list[list[int]]:
+        if "parameters" not in info.data:  # wrong itself, which is reported already
+            return left_out
+        counts = [len(parameter.values) for parameter in info.data["parameters"]]
+        for indexes in left_out:
+            if len(indexes) != len(counts) or not all(
+                0 <= index < count for index, count in zip(indexes, counts, strict=True)
+            ):
+                raise PydanticCustomError("unknown_combination", "There is no such combination")
+        if len({tuple(indexes) for indexes in left_out}) == prod(counts):
+            raise PydanticCustomError("no_samples", "All combinations are left out")
+        return left_out
+
+    def split_label_pattern(self) -> LabelPattern:
+        return split_label_pattern(self.label_pattern)
+
+
+class FirstSamples(SampleGrid[NewParameterValues]):
+    """The samples that are created together with their series."""
+
+
+def _check_parameters_exist(
+    samples: FirstSamples | None, info: ValidationInfo
+) -> FirstSamples | None:
+    if samples is None or "parameters" not in info.data:  # wrong itself, which is reported already
+        return samples
+    count = len(info.data["parameters"])
+    if any(parameter.parameter >= count for parameter in samples.parameters):
+        raise PydanticCustomError("unknown_parameter", "The new series has no such parameter")
+    return samples
+
+
 class NewSeries(SeriesText):
     """Two parameters with the same name are refused with the code `repeated_name`.
 
@@ -208,6 +384,11 @@ class NewSeries(SeriesText):
         AfterValidator(check_required_steps_exist),
         AfterValidator(check_no_circle),
     ]
+    samples: Annotated[
+        FirstSamples | None,
+        AfterValidator(_check_parameters_exist),
+        Field(description="Null for a series that starts without samples."),
+    ] = None
 
 
 class SeriesChange(SeriesText):
@@ -249,111 +430,9 @@ class SeriesRoleChange(BaseModel):
     previous_role: Literal[Role.EDITOR, Role.VIEWER] | None
 
 
-# The same characters as in LABEL_CHARACTERS_CHECK, which the database refuses.
-_HIDDEN_CHARACTER = re.compile("[\u00a0\u00ad\u2000-\u206f\u2212\u3000\ufeff]")
-_NUMBER_PLACE = re.compile("#+")
-MAX_FIRST_NUMBER = 999_999
-# Leaves room for a number with more digits than the pattern has places.
-LABEL_PATTERN_MAX_LENGTH = LABEL_MAX_LENGTH - 10
-
-
-def _check_label_pattern(pattern: str) -> str:
-    # Before normalizing, so that the position is the one in the typed text.
-    hidden = _HIDDEN_CHARACTER.search(check_one_line(pattern))
-    if hidden:
-        raise PydanticCustomError(
-            "label_character",
-            "This space, dash or invisible character is not allowed in a sample ID",
-            {"position": hidden.start()},
-        )
-    if len(_NUMBER_PLACE.findall(pattern)) != 1:
-        raise PydanticCustomError("label_number", "The pattern needs one place for the number")
-    pattern = unicodedata.normalize("NFC", pattern)
-    if len(pattern) > LABEL_PATTERN_MAX_LENGTH:  # a few characters become two or three
-        raise PydanticCustomError("string_too_long", "The pattern is too long")
-    return pattern
-
-
-LabelPatternText = Annotated[
-    str,
-    StringConstraints(strip_whitespace=True, min_length=1, max_length=LABEL_PATTERN_MAX_LENGTH),
-    AfterValidator(_check_label_pattern),
-]
-
-# Text, because a JSON number would lose the decimal places: 0.10 would become 0.1. The exponent is
-# short, so that no value is too large to calculate with.
-ValueText = Annotated[
-    str,
-    StringConstraints(
-        strip_whitespace=True,
-        max_length=50,
-        pattern=r"^[+-]?[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]{1,3})?$",
-    ),
-]
-
-
-def _check_values(values: list[str]) -> list[str]:
-    if len({Decimal(value) for value in values}) < len(values):
-        raise PydanticCustomError("repeated_value", "The parameter has the same value twice")
-    return values
-
-
-class GridParameterValues(BaseModel):
-    """0.1 and 0.10 are the same value. One that occurs twice is refused with `repeated_value`, and
-    one that is too large or too small to calculate with, with `value_out_of_range`.
-    """
-
-    model_config = ConfigDict(extra="forbid")
-
-    parameter_id: UUID
-    values: Annotated[
-        list[ValueText],
-        AfterValidator(_check_values),
-        Field(
-            min_length=1,
-            max_length=MAX_NEW_SAMPLES,
-            description="In the unit of the parameter, as text with a decimal point. The decimal "
-            "places are kept: `0.10` stays `0.10`.",
-        ),
-    ]
-
-
-class NewSamples(BaseModel):
+class NewSamples(SampleGrid[GridParameterValues]):
     """`version` is the one of the series."""
 
-    model_config = ConfigDict(extra="forbid")
-
-    label_pattern: Annotated[
-        LabelPatternText,
-        Field(
-            description="The sample IDs, with `#` for each digit of the number: `ABC-###` gives "
-            "`ABC-001`. A longer number takes more digits. A pattern without exactly one place for "
-            "the number is refused with `label_number`, and an invisible or special character with "
-            "`label_character` and its `position`."
-        ),
-    ]
-    first_number: Annotated[int, Field(ge=0, le=MAX_FIRST_NUMBER)] = 1
-    parameters: Annotated[
-        list[GridParameterValues],
-        Field(
-            max_length=MAX_PARAMETERS,
-            description="One sample is created for each combination of the values. The last "
-            "parameter changes first. A parameter of the series that is missing here stays "
-            "unknown in the new samples. One that the series does not have is refused with "
-            "`unknown_parameter`, one that is named twice with `repeated_parameter`, and more than "
-            f"{MAX_NEW_SAMPLES} combinations with `too_many_samples`.",
-        ),
-    ]
-    left_out: Annotated[
-        list[list[int]],
-        Field(
-            max_length=MAX_NEW_SAMPLES,
-            description="Combinations without a sample. Each is the index of a value for every "
-            "parameter of the request, counted from 0: `[19, 3]` is the 20th value of the first "
-            "and the 4th of the second. They take no number. A combination that does not exist is "
-            "refused with `unknown_combination`, and leaving out all of them with `no_samples`.",
-        ),
-    ] = []
     copy_from_sample_id: Annotated[
         UUID | None,
         Field(
@@ -364,34 +443,6 @@ class NewSamples(BaseModel):
         ),
     ] = None
     version: int
-
-    @field_validator("parameters")
-    @classmethod
-    def _check_grid(cls, parameters: list[GridParameterValues]) -> list[GridParameterValues]:
-        if len({parameter.parameter_id for parameter in parameters}) < len(parameters):
-            raise PydanticCustomError("repeated_parameter", "A parameter is named twice")
-        if prod(len(parameter.values) for parameter in parameters) > MAX_NEW_SAMPLES:
-            raise PydanticCustomError("too_many_samples", "There are too many combinations")
-        return parameters
-
-    @field_validator("left_out")
-    @classmethod
-    def _check_left_out(cls, left_out: list[list[int]], info: ValidationInfo) -> list[list[int]]:
-        if "parameters" not in info.data:  # wrong itself, which is reported already
-            return left_out
-        counts = [len(parameter.values) for parameter in info.data["parameters"]]
-        for indexes in left_out:
-            if len(indexes) != len(counts) or not all(
-                0 <= index < count for index, count in zip(indexes, counts, strict=True)
-            ):
-                raise PydanticCustomError("unknown_combination", "There is no such combination")
-        if len({tuple(indexes) for indexes in left_out}) == prod(counts):
-            raise PydanticCustomError("no_samples", "All combinations are left out")
-        return left_out
-
-    def split_label_pattern(self) -> LabelPattern:
-        before, place, after = re.split("(#+)", self.label_pattern)
-        return LabelPattern(before, len(place), after)
 
 
 class SampleValue(ResponseModel):

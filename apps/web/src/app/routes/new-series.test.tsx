@@ -29,8 +29,18 @@ vi.hoisted(() => {
   });
 });
 
-const { basics, formula, parameters, steps, submit, cancel, viewer } =
-  NEW_SERIES_STRINGS;
+const {
+  basics,
+  formula,
+  parameters,
+  samples,
+  steps,
+  submit,
+  submitWithSamples,
+  values,
+  cancel,
+  viewer,
+} = NEW_SERIES_STRINGS;
 const { leave } = APP_STRINGS.unsaved;
 
 const ME: Schema<"CurrentAccount"> = {
@@ -131,6 +141,8 @@ const server = {
   series: [] as Schema<"SeriesSummary">[],
   refusal: undefined as (() => Response) | undefined,
   received: [] as Schema<"NewSeries">[],
+  /** IDs of samples that exist. */
+  labels: [] as string[],
 };
 
 const createSeries = (body: Schema<"NewSeries">) => {
@@ -156,10 +168,31 @@ const createSeries = (body: Schema<"NewSeries">) => {
   return Response.json(created, { status: 201 });
 };
 
+const matrixOf = (series: Schema<"SeriesSummary">): Schema<"SeriesMatrix"> => ({
+  series,
+  completion: { done: 0, total: 0, percent: null },
+  steps: [],
+  samples: [],
+});
+
+const takenLabels = (query: URLSearchParams) => {
+  const [before = "", after = ""] = (query.get("label_pattern") ?? "").split(
+    "###",
+  );
+
+  return Array.from({ length: Number(query.get("count")) }, (_, index) =>
+    String(Number(query.get("first_number")) + index).padStart(3, "0"),
+  )
+    .map((number) => `${before}${number}${after}`)
+    .filter((label) => server.labels.includes(label));
+};
+
 const answer = async (request: Request) => {
   if (request.method === "POST") {
     return createSeries((await request.json()) as Schema<"NewSeries">);
   }
+  const { pathname, searchParams } = new URL(request.url);
+  const [created] = server.series;
   const answers: Record<string, unknown> = {
     "/api/session": ME,
     "/api/workspaces": [server.workspace],
@@ -167,9 +200,15 @@ const answer = async (request: Request) => {
     [`/api/workspaces/${GROUP.id}/step-templates`]: server.templates,
     [`/api/workspaces/${GROUP.id}/step-types`]: TYPES,
     [`/api/workspaces/${GROUP.id}/series`]: server.series,
+    [`/api/workspaces/${GROUP.id}/taken-sample-labels`]:
+      takenLabels(searchParams),
+    ...(created && {
+      [`/api/workspaces/${GROUP.id}/series/${created.id}/matrix`]:
+        matrixOf(created),
+    }),
   };
 
-  return Response.json(answers[new URL(request.url).pathname]);
+  return Response.json(answers[pathname]);
 };
 
 const refuseWith = (...details: Partial<Schema<"ErrorDetail">>[]) => {
@@ -197,6 +236,7 @@ beforeEach(() => {
     series: [],
     refusal: undefined,
     received: [],
+    labels: [],
   });
   vi.stubGlobal("fetch", answer);
   vi.stubGlobal("matchMedia", () => new EventTarget());
@@ -302,7 +342,7 @@ const errorOf = (field: HTMLElement) =>
 const findQuestion = () =>
   screen.findByRole("alertdialog", { name: leave.title });
 
-test("a series with parameters is created and stands in the list", async () => {
+test("a series with parameters is created and opens", async () => {
   const name = await openForm();
   type(name, "  Invented alloys ");
   type(screen.getByLabelText(basics.formula), "Bi2-xSbxTe3");
@@ -319,7 +359,9 @@ test("a series with parameters is created and stands in the list", async () => {
   expect(
     await screen.findByRole("heading", { name: "Invented alloys" }),
   ).toBeTruthy();
-  expect(router.state.location.pathname).toBe(PATHS.series);
+  expect(router.state.location.pathname).toBe(
+    PATHS.oneSeries(server.series[0]?.id ?? ""),
+  );
   expect(screen.queryByRole("alertdialog")).toBeNull();
   expect(server.received).toEqual([
     {
@@ -371,6 +413,199 @@ test("missing and repeated values are named next to their fields and not sent", 
   // The other one of the two gets a new name.
   type(first.getByLabelText(parameters.name), "y");
   expect(errorOf(repeated)).toBeUndefined();
+});
+
+/** A parameter with a list of values. */
+const addValues = async (number: number, name: string, typed: string) => {
+  const row = addParameter(number);
+  type(row.getByLabelText(parameters.name), name);
+  await choose(choiceIn(row, parameters.quantity), "Number");
+  fireEvent.click(row.getByRole("radio", { name: values.modes.list }));
+  type(row.getByLabelText(values.list), typed);
+
+  return row;
+};
+
+const idsField = () => screen.getByLabelText(samples.labelPattern);
+
+const cells = () =>
+  within(screen.getByRole("grid"))
+    .getAllByRole("button")
+    .map(({ textContent }) => textContent);
+
+test("samples are counted while values are typed, left out and created", async () => {
+  type(await openForm(), "Invented");
+  expect(screen.getByText(samples.empty)).toBeTruthy();
+  const x = addParameter(1);
+  type(x.getByLabelText(parameters.name), "x");
+  await choose(choiceIn(x, parameters.quantity), "Number");
+  type(x.getByLabelText(values.from), "0");
+  type(x.getByLabelText(values.to), "0.02");
+  expect(
+    screen.getByText(samples.unfinished("x", values.stepMissing)),
+  ).toBeTruthy();
+  type(x.getByLabelText(values.step), "0.01");
+  await addValues(2, "y", "5 7");
+  expect(screen.getByText(samples.count(6))).toBeTruthy();
+
+  type(idsField(), "INV-###");
+  type(screen.getByLabelText(samples.firstNumber), "11");
+  expect(
+    screen.getByText(
+      `${samples.count(6)}, ${samples.labels("INV-011", "INV-016")}`,
+    ),
+  ).toBeTruthy();
+  // Each row has the values of x, and the last parameter changes first.
+  expect(cells()).toEqual(["011", "013", "015", "012", "014", "016"]);
+
+  press(samples.cell("x = 0.01, y = 5", "INV-013"));
+  expect(cells()).toEqual(["011", "", "014", "012", "013", "015"]);
+  press(submitWithSamples(5));
+
+  await screen.findByRole("heading", { name: "Invented" });
+  expect(server.received[0]?.samples).toEqual({
+    label_pattern: "INV-###",
+    first_number: 11,
+    parameters: [
+      { parameter: 0, values: ["0.00", "0.01", "0.02"] },
+      { parameter: 1, values: ["5", "7"] },
+    ],
+    left_out: [[1, 0]],
+  });
+});
+
+test("every further parameter has tables of its own", async () => {
+  await openForm();
+  await addValues(1, "x", "1 2");
+  await addValues(2, "y", "1 2");
+  await addValues(3, "z", "8 9");
+
+  const second = within(
+    screen.getByRole("grid", { name: samples.value("z", "9") }),
+  );
+
+  expect(
+    second.getAllByRole("button").map(({ textContent }) => textContent),
+  ).toEqual(["2", "6", "4", "8"]);
+
+  // One tab stop for all of them, and the arrow keys lead from table to table.
+  const all = screen
+    .getAllByRole("grid")
+    .flatMap((grid) => within(grid).getAllByRole("button"));
+  expect(all.filter(({ tabIndex }) => tabIndex === 0)).toEqual(all.slice(0, 1));
+  const [, , last = document.body] = all;
+  act(() => {
+    last.focus();
+  });
+  fireEvent.keyDown(last, { key: "ArrowDown" });
+  const below = document.activeElement ?? document.body;
+  expect(below.textContent).toBe("2");
+  expect(below).toHaveProperty("tabIndex", 0);
+  fireEvent.keyDown(below, { key: "ArrowRight" });
+  expect(document.activeElement?.textContent).toBe("6");
+});
+
+test("taken IDs are shown before saving and stop it", async () => {
+  server.labels = ["INV-002"];
+  type(await openForm(), "Invented");
+  await addValues(1, "x", "1 2 3");
+  const ids = idsField();
+  type(ids, "INV-###");
+
+  await waitFor(() => {
+    expect(errorOf(ids)).toBe(samples.taken(["INV-002"], 0));
+  });
+  expect(
+    screen.getByRole("button", { name: samples.cellTaken("x = 2", "INV-002") }),
+  ).toBeTruthy();
+  press(submitWithSamples(3));
+  expect(document.activeElement).toBe(ids);
+  expect(server.received).toEqual([]);
+
+  type(screen.getByLabelText(samples.firstNumber), "3");
+  expect(errorOf(ids)).toBeUndefined();
+  press(submitWithSamples(3));
+  await screen.findByRole("heading", { name: "Invented" });
+});
+
+test("IDs that someone takes meanwhile are named after saving was refused", async () => {
+  type(await openForm(), "Invented");
+  await addValues(1, "x", "1 2");
+  const ids = idsField();
+  type(ids, "INV-###");
+  server.refusal = () => {
+    server.labels = ["INV-001"];
+
+    return Response.json(
+      {
+        code: ApiErrorCode.LabelsTaken,
+        message: "for developers",
+        details: [
+          {
+            location: ["body", "samples", "label_pattern"],
+            code: "label_taken",
+            message: "for developers",
+            position: null,
+            label: "INV-001",
+          },
+        ],
+      },
+      { status: 409 },
+    );
+  };
+
+  press(submitWithSamples(2));
+
+  await waitFor(() => {
+    expect(errorOf(ids)).toBe(samples.taken(["INV-001"], 0));
+  });
+  expect(document.activeElement).toBe(ids);
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("samples need IDs with a place for the number, and finished values", async () => {
+  type(await openForm(), "Invented");
+  const x = await addValues(1, "x", "1 2");
+  const ids = idsField();
+  press(submitWithSamples(2));
+  expect(errorOf(ids)).toBe(samples.labelMissing);
+
+  type(ids, "INV");
+  type(screen.getByLabelText(samples.firstNumber), "-1");
+  press(submitWithSamples(2));
+  expect(errorOf(ids)).toBe(samples.labelNumber);
+  expect(errorOf(screen.getByLabelText(samples.firstNumber))).toBe(
+    samples.firstNumberInvalid,
+  );
+
+  const list = x.getByLabelText(values.list);
+  type(list, "0,5");
+  send();
+  expect(errorOf(list)).toBe(values.listComma);
+  expect(server.received).toEqual([]);
+});
+
+test("a value that the API refuses is marked at its parameter", async () => {
+  type(await openForm(), "Invented");
+  addParameter(1);
+  const first = within(
+    screen.getByRole("group", { name: parameters.numbered(1) }),
+  );
+  type(first.getByLabelText(parameters.name), "without values");
+  await choose(choiceIn(first, parameters.quantity), "Number");
+  const x = await addValues(2, "x", "1 2");
+  expect(screen.getByText(samples.unknown(["without values"]))).toBeTruthy();
+  type(idsField(), "INV-###");
+  refuseWith({
+    location: ["body", "samples", "parameters", 0, "values", 1],
+    code: "value_out_of_range",
+  });
+
+  press(submitWithSamples(2));
+
+  await waitFor(() => {
+    expect(errorOf(x.getByLabelText(values.list))).toBe(values.outOfRange);
+  });
 });
 
 test("a removed parameter is not sent", async () => {

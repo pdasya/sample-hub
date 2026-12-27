@@ -4,9 +4,10 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from decimal import Decimal
 from http import HTTPStatus
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from fastapi.exceptions import RequestValidationError
 
 from sample_hub_api.domains.series import access as series_access
@@ -15,10 +16,13 @@ from sample_hub_api.domains.series import matrix as series_matrix
 from sample_hub_api.domains.series import samples as series_samples
 from sample_hub_api.domains.series import service
 from sample_hub_api.domains.series.schemas import (
+    MAX_FIRST_NUMBER,
     AddedParameter,
     CompletionSummary,
     CreatedSampleSummary,
+    FirstSamples,
     GroupAccessChange,
+    LabelPatternText,
     MatrixCellDetails,
     MatrixSampleSummary,
     MatrixStepSummary,
@@ -34,6 +38,7 @@ from sample_hub_api.domains.series.schemas import (
     SeriesRoleChange,
     SeriesStepSummary,
     SeriesSummary,
+    split_label_pattern,
 )
 from sample_hub_api.shared.access.roles import Action, Role, may
 from sample_hub_api.shared.db.accounts import Account
@@ -49,6 +54,26 @@ from sample_hub_api.shared.quantities import UnitMismatchError
 from sample_hub_api.shared.step_plans import PlannedStep
 
 router = APIRouter(prefix="/workspaces/{workspace_id}/series", tags=["series"])
+labels_router = APIRouter(prefix="/workspaces/{workspace_id}/taken-sample-labels", tags=["series"])
+
+
+@labels_router.get("")
+async def list_taken_sample_labels(
+    access: EditableWorkspace,
+    session: DatabaseSession,
+    label_pattern: Annotated[
+        LabelPatternText, Query(description="As in the request that creates the samples.")
+    ],
+    count: Annotated[int, Query(ge=1, le=series_samples.MAX_NEW_SAMPLES)],
+    first_number: Annotated[int, Query(ge=0, le=MAX_FIRST_NUMBER)] = 1,
+) -> list[str]:
+    """Which of `count` new sample IDs, numbered from `first_number` on, samples of the workspace
+    already have, whatever the letter case. They can belong to a series that this person does not
+    see. For showing them before saving: someone else can still take another one until then.
+    """
+    pattern = split_label_pattern(label_pattern)
+    labels = [pattern.label(number) for number in range(first_number, first_number + count)]
+    return await series_samples.find_taken_labels(session, access.workspace.id, labels)
 
 
 @router.get("")
@@ -68,25 +93,31 @@ async def create_series(
 ) -> SeriesSummary:
     """The person who creates a series is its owner. Every member of the workspace sees it, and
     nobody else changes it, until the owner decides otherwise. Names of series can repeat.
+
+    Its first samples can be created with it. If one of them cannot, the series is not created
+    either, as with 409 and `labels_taken` if samples of the workspace have some of the IDs.
     """
-    with _refusals(), step_refusals():
-        series_id = await service.create_series(
+    with _refusals(), step_refusals(), _sample_refusals("samples"):
+        series_id = await series_samples.create_series(
             session,
             actor.id,
             access.workspace.id,
-            name=body.name,
-            formula=body.formula,
-            parameters=[_new_parameter(parameter) for parameter in body.parameters],
-            steps=[
-                PlannedStep(
-                    step_type_id=step.step_type_id,
-                    name=step.name,
-                    done_on=step.done_on,
-                    is_optional=step.is_optional,
-                    required_steps=step.required_steps,
-                )
-                for step in body.steps
-            ],
+            service.NewSeries(
+                name=body.name,
+                formula=body.formula,
+                parameters=[_new_parameter(parameter) for parameter in body.parameters],
+                steps=[
+                    PlannedStep(
+                        step_type_id=step.step_type_id,
+                        name=step.name,
+                        done_on=step.done_on,
+                        is_optional=step.is_optional,
+                        required_steps=step.required_steps,
+                    )
+                    for step in body.steps
+                ],
+            ),
+            None if body.samples is None else _first_samples(body.samples),
         )
         return await _load(session, actor, access.workspace, series_id)
 
@@ -403,6 +434,18 @@ def _new_parameter(body: NewParameter) -> service.NewParameter:
     return service.NewParameter(name=body.name, quantity=body.quantity, unit=body.unit)
 
 
+def _first_samples(samples: FirstSamples) -> series_samples.FirstSamples:
+    return series_samples.FirstSamples(
+        values=[
+            (parameter.parameter, [Decimal(value) for value in parameter.values])
+            for parameter in samples.parameters
+        ],
+        left_out={tuple(indexes) for indexes in samples.left_out},
+        label_pattern=samples.split_label_pattern(),
+        first_number=samples.first_number,
+    )
+
+
 def _wrong_fields(
     code: str, message: str, *places: tuple[str | int, ...]
 ) -> RequestValidationError:
@@ -421,20 +464,21 @@ def _unit_mismatch(*parents: tuple[str | int, ...]) -> RequestValidationError:
 
 
 @contextmanager
-def _sample_refusals() -> Iterator[None]:
+def _sample_refusals(*parents: str | int) -> Iterator[None]:
+    """`parents` lead to the samples in the body."""
     try:
         yield
     except series_samples.UnknownParametersError as error:
         raise _wrong_fields(
             "unknown_parameter",
             "The series has no such parameter",
-            *(("parameters", index, "parameter_id") for index in error.indexes),
+            *((*parents, "parameters", index, "parameter_id") for index in error.indexes),
         ) from error
     except series_samples.ValueRangeError as error:
         raise _wrong_fields(
             "value_out_of_range",
             "The value is too large or too small",
-            *(("parameters", index, "values", value) for index, value in error.places),
+            *((*parents, "parameters", index, "values", value) for index, value in error.places),
         ) from error
     except series_samples.SourceSampleNotFoundError as error:
         raise _wrong_fields(
@@ -447,7 +491,7 @@ def _sample_refusals() -> Iterator[None]:
             "Samples of the workspace have these IDs",
             details=[
                 ErrorDetail(
-                    location=["body", "label_pattern"],
+                    location=["body", *parents, "label_pattern"],
                     code="label_taken",
                     message="A sample has this ID",
                     label=label,

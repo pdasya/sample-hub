@@ -23,7 +23,8 @@ from enum import Enum, auto
 from sqlalchemy import func, inspect, make_url, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from sample_hub_api.domains.series.service import NewParameter, create_series
+from sample_hub_api.domains.series.samples import create_series
+from sample_hub_api.domains.series.service import NewParameter, NewSeries
 from sample_hub_api.domains.workspaces.service import create_workspace
 from sample_hub_api.shared.access.roles import Role
 from sample_hub_api.shared.auth.accounts import create_account
@@ -444,11 +445,9 @@ async def _fill_series(
         session,
         owner.id,
         workspace.id,
-        name=name,
-        formula=formula,
-        parameters=parameters,
-        # Added below, because a new series has no hidden steps.
-        steps=[],
+        # The steps are added below, because a new series has no hidden ones.
+        NewSeries(name=name, formula=formula, parameters=parameters, steps=[]),
+        samples=None,
     )
     filling = _Filling(
         session=session,

@@ -233,3 +233,29 @@ async def test_only_one_of_two_series_gets_the_same_ids_at_once(engine: AsyncEng
     assert ["INV-001"] in results
     async with AsyncSession(engine) as session:
         assert (await session.scalars(select(Sample.label))).all() == ["INV-001"]
+
+
+async def test_a_series_is_not_created_without_its_samples(engine: AsyncEngine) -> None:
+    async with AsyncSession(engine, expire_on_commit=False) as session:
+        person, series = await make_person_with_series(session)
+        await make_sample(session, series, label="INV-001")
+        await session.commit()
+
+    async with AsyncSession(engine) as session:
+        with pytest.raises(samples.LabelsTakenError):
+            await samples.create_series(
+                session,
+                person.id,
+                series.workspace_id,
+                service.NewSeries(name="Invented", formula=None, parameters=[], steps=[]),
+                samples.FirstSamples(
+                    values=[],
+                    left_out=set(),
+                    label_pattern=samples.LabelPattern("INV-", 3, ""),
+                    first_number=1,
+                ),
+            )
+
+    async with AsyncSession(engine) as session:
+        assert (await session.scalars(select(Series.id))).all() == [series.id]
+        assert (await session.scalars(select(Event))).all() == []

@@ -553,6 +553,9 @@ export interface paths {
          * Create Series
          * @description The person who creates a series is its owner. Every member of the workspace sees it, and
          *     nobody else changes it, until the owner decides otherwise. Names of series can repeat.
+         *
+         *     Its first samples can be created with it. If one of them cannot, the series is not created
+         *     either, as with 409 and `labels_taken` if samples of the workspace have some of the IDs.
          */
         post: operations["create_series"];
         delete?: never;
@@ -764,6 +767,28 @@ export interface paths {
          *     of the series.
          */
         delete: operations["remove_series_role"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspace_id}/taken-sample-labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Taken Sample Labels
+         * @description Which of `count` new sample IDs, numbered from `first_number` on, samples of the workspace
+         *     already have, whatever the letter case. They can belong to a series that this person does not
+         *     see. For showing them before saving: someone else can still take another one until then.
+         */
+        get: operations["list_taken_sample_labels"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1122,21 +1147,44 @@ export interface components {
             authorization_url: string;
         };
         /**
-         * GridParameterValues
-         * @description 0.1 and 0.10 are the same value. One that occurs twice is refused with `repeated_value`, and
-         *     one that is too large or too small to calculate with, with `value_out_of_range`.
+         * FirstSamples
+         * @description The samples that are created together with their series.
          */
+        FirstSamples: {
+            /**
+             * Label Pattern
+             * @description The sample IDs, with `#` for each digit of the number: `ABC-###` gives `ABC-001`. A longer number takes more digits. A pattern without exactly one place for the number is refused with `label_number`, and an invisible or special character with `label_character` and its `position`.
+             */
+            label_pattern: string;
+            /**
+             * First Number
+             * @default 1
+             */
+            first_number?: number;
+            /**
+             * Parameters
+             * @description One sample is created for each combination of the values. The last parameter changes first. A parameter of the series that is missing here stays unknown in the new samples. One that the series does not have is refused with `unknown_parameter`, one that is named twice with `repeated_parameter`, and more than 1000 combinations with `too_many_samples`.
+             */
+            parameters: components["schemas"]["NewParameterValues"][];
+            /**
+             * Left Out
+             * @description Combinations without a sample. Each is the index of a value for every parameter of the request, counted from 0: `[19, 3]` is the 20th value of the first and the 4th of the second. They take no number. A combination that does not exist is refused with `unknown_combination`, and leaving out all of them with `no_samples`.
+             * @default []
+             */
+            left_out?: number[][];
+        };
+        /** GridParameterValues */
         GridParameterValues: {
+            /**
+             * Values
+             * @description In the unit of the parameter, as text with a decimal point. The decimal places are kept: `0.10` stays `0.10`, but both are the same value. One that occurs twice is refused with `repeated_value`, and one that is too large or too small to calculate with, with `value_out_of_range`.
+             */
+            values: string[];
             /**
              * Parameter Id
              * Format: uuid
              */
             parameter_id: string;
-            /**
-             * Values
-             * @description In the unit of the parameter, as text with a decimal point. The decimal places are kept: `0.10` stays `0.10`.
-             */
-            values: string[];
         };
         /**
          * GroupAccess
@@ -1303,6 +1351,19 @@ export interface components {
              */
             unit: string;
         };
+        /** NewParameterValues */
+        NewParameterValues: {
+            /**
+             * Values
+             * @description In the unit of the parameter, as text with a decimal point. The decimal places are kept: `0.10` stays `0.10`, but both are the same value. One that occurs twice is refused with `repeated_value`, and one that is too large or too small to calculate with, with `value_out_of_range`.
+             */
+            values: string[];
+            /**
+             * Parameter
+             * @description The index in the `parameters` of the new series, counted from 0.
+             */
+            parameter: number;
+        };
         /**
          * NewPassword
          * @description The rules for the password are the ones of `SignUpRequest`.
@@ -1375,6 +1436,8 @@ export interface components {
              * @description In the order of the columns, which says nothing about what has to be done first. Can be empty. To start with a template, send its steps without the extra ones that the person did not add. The series does not remember the template.
              */
             steps: components["schemas"]["NewStep"][];
+            /** @description Null for a series that starts without samples. */
+            samples?: components["schemas"]["FirstSamples"] | null;
         };
         /** NewStep */
         NewStep: {
@@ -3343,6 +3406,42 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_taken_sample_labels: {
+        parameters: {
+            query: {
+                /** @description As in the request that creates the samples. */
+                label_pattern: string;
+                count: number;
+                first_number?: number;
+            };
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
             };
             /** @description Any error */
             default: {
