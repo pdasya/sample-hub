@@ -1,23 +1,19 @@
+import {
+  type GridParameterDraft,
+  type SamplesDraft,
+  toSampleRequest,
+} from "@features/sample-grid";
 import type { Schema } from "@shared/api";
 
-import type { ValuesDraft } from "./parameter-values";
-import { type SamplesDraft, toFirstSamples } from "./sample-grid";
 import { type StepPlanDraft, toNewSteps } from "./step-plan";
 
 export const MAX_PARAMETERS = 50;
 export const MAX_TEXT_LENGTH = 200;
-/** The symbol of the API for a plain number. */
-export const NO_UNIT = "1";
 
-export interface ParameterDraft {
-  /** Stays the same when parameters before it are removed. */
-  key: string;
-  name: string;
+/** The values are for the samples that are created with the series. */
+export interface ParameterDraft extends GridParameterDraft {
   /** Empty until it is chosen, and the unit with it. */
   quantity: string;
-  unit: string;
-  /** For the samples that are created with the series. */
-  values: ValuesDraft;
 }
 
 export type ParameterChange = Partial<Omit<ParameterDraft, "key">>;
@@ -43,7 +39,10 @@ export const toNewSeries = ({
   parameters,
   samples,
 }: SeriesDraft): Schema<"NewSeries"> => {
-  const firstSamples = toFirstSamples({ parameters, samples });
+  const firstSamples = toSampleRequest(
+    { parameters, samples },
+    ({ index }) => ({ parameter: index }),
+  );
 
   return {
     name: name.trim(),

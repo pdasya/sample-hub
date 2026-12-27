@@ -25,6 +25,8 @@ export const workspacePaths = <Id extends string>(workspaceId: Id) => {
     newSeries: `${home}/series/new`,
     oneSeries: <SeriesId extends string>(seriesId: SeriesId) =>
       `${home}/series/${seriesId}` as const,
+    newSamples: <SeriesId extends string>(seriesId: SeriesId) =>
+      `${home}/series/${seriesId}/samples/new` as const,
     members: `${home}/members`,
     samples: `${home}/samples`,
     compare: `${home}/compare`,

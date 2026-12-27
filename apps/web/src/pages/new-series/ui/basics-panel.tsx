@@ -1,9 +1,10 @@
+import type { Problems } from "@features/sample-grid";
 import { Field } from "@shared/ui/field";
 import { Panel } from "@shared/ui/layout";
 
 import { NEW_SERIES_STRINGS } from "../config/strings";
 import type { ChangeDraft, SeriesDraft } from "../model/draft";
-import { type Problems, SeriesField } from "../model/problems";
+import { SeriesField } from "../model/problems";
 
 const STRINGS = NEW_SERIES_STRINGS.basics;
 

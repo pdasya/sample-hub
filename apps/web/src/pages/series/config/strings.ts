@@ -10,6 +10,7 @@ export const SERIES_STRINGS = localized({
     title: "Series",
     breadcrumb: "Breadcrumb",
     allSeries: "Series",
+    addSamples: "Add samples",
     sampleCount: (count: number) =>
       count === 1 ? "1 sample" : `${String(count)} samples`,
     droppedCount: (count: number) => `${String(count)} dropped`,

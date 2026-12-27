@@ -3,16 +3,16 @@ import { useId } from "react";
 import { Field } from "@shared/ui/field";
 import { ToggleGroup, ToggleGroupItem } from "@shared/ui/toggle-group";
 
-import { NEW_SERIES_STRINGS } from "../config/strings";
+import { SAMPLE_GRID_STRINGS } from "../config/strings";
 import {
   readValues,
   type ValuesDraft,
   ValuesField,
   ValuesMode,
 } from "../model/parameter-values";
-import { type Problems, valuesField } from "../model/problems";
+import { type Problems, valuesField } from "../model/sample-problems";
 
-const STRINGS = NEW_SERIES_STRINGS.values;
+const STRINGS = SAMPLE_GRID_STRINGS.values;
 
 const FIELDS = {
   [ValuesMode.Range]: [ValuesField.From, ValuesField.To, ValuesField.Step],

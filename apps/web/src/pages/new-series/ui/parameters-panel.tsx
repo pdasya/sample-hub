@@ -1,6 +1,12 @@
 import { PlusIcon } from "lucide-react";
 import { useRef } from "react";
 
+import {
+  NO_VALUES,
+  type Problems,
+  ValuesField,
+  valuesField,
+} from "@features/sample-grid";
 import type { Schema } from "@shared/api";
 import { Button } from "@shared/ui/button";
 import { Panel } from "@shared/ui/layout";
@@ -12,13 +18,7 @@ import {
   type ParameterChange,
   type ParameterDraft,
 } from "../model/draft";
-import { NO_VALUES, ValuesField } from "../model/parameter-values";
-import {
-  ParameterField,
-  parameterField,
-  type Problems,
-  valuesField,
-} from "../model/problems";
+import { ParameterField, parameterField } from "../model/problems";
 import { ParameterRow } from "./parameter-row";
 
 const STRINGS = NEW_SERIES_STRINGS.parameters;

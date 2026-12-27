@@ -1,16 +1,26 @@
-import type { Schema } from "@shared/api";
-
 import { canonical, readDecimal } from "./decimal";
-import type { ParameterDraft, SeriesDraft } from "./draft";
 import {
   MAX_COMBINATIONS,
   type ReadValues,
   readValues,
+  type ValuesDraft,
 } from "./parameter-values";
 
 const MAX_FIRST_NUMBER = 999_999;
 /** The API leaves room for a number with more digits than places. */
 const MAX_PATTERN_LENGTH = 90;
+
+/** The symbol of the API for a plain number. */
+export const NO_UNIT = "1";
+
+export interface GridParameterDraft {
+  /** Stays the same when other parameters come or go. */
+  key: string;
+  name: string;
+  /** Empty until it is chosen. */
+  unit: string;
+  values: ValuesDraft;
+}
 
 export interface SamplesDraft {
   /** With `#` for each digit of the number, such as `ABC-###`. */
@@ -29,8 +39,14 @@ export const NO_SAMPLES: SamplesDraft = {
   leftOut: new Set(),
 };
 
+/** What the preview is made of. */
+export interface GridDraft {
+  parameters: readonly GridParameterDraft[];
+  samples: SamplesDraft;
+}
+
 export interface GridParameter {
-  parameter: ParameterDraft;
+  parameter: GridParameterDraft;
   /** Its place among all parameters of the series. */
   index: number;
   values: readonly string[];
@@ -163,7 +179,7 @@ const combine = (parameters: readonly GridParameter[]) => {
 export const buildGrid = ({
   parameters: drafts,
   samples,
-}: Pick<SeriesDraft, "parameters" | "samples">): SampleGrid => {
+}: GridDraft): SampleGrid => {
   const read = new Map(
     drafts.map(({ key, values }) => [key, readValues(values)]),
   );
@@ -205,7 +221,7 @@ export const buildGrid = ({
 
 /** Leaves the combination out, or brings it back. */
 export const toggleCombination = (
-  draft: Pick<SeriesDraft, "parameters" | "samples">,
+  draft: GridDraft,
   key: string,
 ): SamplesDraft => {
   const { combinations } = buildGrid(draft);
@@ -230,12 +246,14 @@ export const toggleCombination = (
   };
 };
 
-/** Undefined for a series that starts without samples. */
-export const toFirstSamples = ({
-  parameters,
-  samples,
-}: Pick<SeriesDraft, "parameters" | "samples">):
-  Schema<"FirstSamples"> | undefined => {
+/**
+ * The samples as the API takes them, undefined if there are none. `placeOf` says which parameter
+ * the values belong to.
+ */
+export const toSampleRequest = <Place extends object>(
+  { parameters, samples }: GridDraft,
+  placeOf: (parameter: GridParameter) => Place,
+) => {
   const grid = buildGrid({ parameters, samples });
 
   return grid.sampleCount === 0
@@ -243,9 +261,9 @@ export const toFirstSamples = ({
     : {
         label_pattern: samples.labelPattern.trim(),
         first_number: readFirstNumber(samples.firstNumber) ?? 1,
-        parameters: grid.parameters.map(({ index, values }) => ({
-          parameter: index,
-          values: [...values],
+        parameters: grid.parameters.map((parameter) => ({
+          ...placeOf(parameter),
+          values: [...parameter.values],
         })),
         left_out: grid.combinations
           .filter(({ isLeftOut }) => isLeftOut)

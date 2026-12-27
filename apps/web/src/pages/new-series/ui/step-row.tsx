@@ -2,6 +2,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { XIcon } from "lucide-react";
 import { useId } from "react";
 
+import type { Problems } from "@features/sample-grid";
 import type { Schema } from "@shared/api";
 import { cn } from "@shared/lib/utils";
 import { Button } from "@shared/ui/button";
@@ -10,7 +11,7 @@ import { Input } from "@shared/ui/input";
 import { Switch } from "@shared/ui/switch";
 
 import { NEW_SERIES_STRINGS } from "../config/strings";
-import { type Problems, stepNameField } from "../model/problems";
+import { stepNameField } from "../model/problems";
 import type { StepChange, StepDraft } from "../model/step-plan";
 import { ChoiceField } from "./choice-field";
 import { StepHandle } from "./step-handle";

@@ -3,25 +3,24 @@ import { useDeferredValue, useMemo } from "react";
 import { Field } from "@shared/ui/field";
 import { Panel } from "@shared/ui/layout";
 
-import { NEW_SERIES_STRINGS } from "../config/strings";
-import type { ChangeDraft, ParameterDraft } from "../model/draft";
+import { SAMPLE_GRID_STRINGS } from "../config/strings";
 import { MAX_COMBINATIONS } from "../model/parameter-values";
-import { type Problems, SeriesField } from "../model/problems";
 import {
+  type GridParameterDraft,
   GridState,
   labelOf,
   readFirstNumber,
   type SampleGrid,
   type SamplesDraft,
 } from "../model/sample-grid";
+import { type Problems, SampleField } from "../model/sample-problems";
 import { CombinationTables } from "./combination-table";
 
-const STRINGS = NEW_SERIES_STRINGS.samples;
+const STRINGS = SAMPLE_GRID_STRINGS.samples;
 const SHOWN_LABELS = 3;
 
-const shownName = (parameters: readonly ParameterDraft[], index: number) =>
-  parameters[index]?.name.trim() ||
-  NEW_SERIES_STRINGS.parameters.numbered(index + 1);
+const shownName = (parameters: readonly GridParameterDraft[], index: number) =>
+  parameters[index]?.name.trim() || SAMPLE_GRID_STRINGS.parameter(index + 1);
 
 const summary = (
   { combinations, sampleCount }: SampleGrid,
@@ -49,15 +48,17 @@ const summary = (
 const Notes = ({
   parameters,
   grid,
+  emptyText,
 }: {
-  parameters: readonly ParameterDraft[];
+  parameters: readonly GridParameterDraft[];
   grid: SampleGrid;
+  emptyText: string;
 }) => {
   const notes = [];
 
   switch (grid.state) {
     case GridState.Empty:
-      notes.push(STRINGS.empty);
+      notes.push(emptyText);
       break;
     case GridState.TooMany:
       notes.push(STRINGS.tooMany(grid.total, MAX_COMBINATIONS));
@@ -98,16 +99,26 @@ export const SamplesPanel = ({
   samples,
   grid,
   takenLabels,
+  isUnchecked,
   problems,
+  emptyText,
   onChange,
   onToggle,
 }: {
-  parameters: readonly ParameterDraft[];
+  parameters: readonly GridParameterDraft[];
   samples: SamplesDraft;
   grid: SampleGrid;
   takenLabels: readonly string[];
+  /** It is not known whether the IDs are free. */
+  isUnchecked: boolean;
   problems: Problems;
-  onChange: ChangeDraft;
+  /** Shown until a parameter has values. */
+  emptyText: string;
+  /** `corrected` are the fields whose problem no longer has to be shown. */
+  onChange: (
+    part: { samples: SamplesDraft },
+    corrected: readonly string[],
+  ) => void;
   /** With the key of a combination. Stays the same function. */
   onToggle: (key: string) => void;
 }) => {
@@ -143,7 +154,7 @@ export const SamplesPanel = ({
             <Field
               label={STRINGS.labelPattern}
               error={
-                problems.get(SeriesField.LabelPattern) ??
+                problems.get(SampleField.LabelPattern) ??
                 (takenLabels.length > 0
                   ? STRINGS.taken(
                       takenLabels.slice(0, SHOWN_LABELS),
@@ -162,13 +173,13 @@ export const SamplesPanel = ({
               onChange={({ target }) => {
                 onChange(
                   { samples: { ...samples, labelPattern: target.value } },
-                  [SeriesField.LabelPattern],
+                  [SampleField.LabelPattern],
                 );
               }}
             />
             <Field
               label={STRINGS.firstNumber}
-              error={problems.get(SeriesField.FirstNumber)}
+              error={problems.get(SampleField.FirstNumber)}
               type="text"
               name="first-number"
               autoComplete="off"
@@ -178,7 +189,7 @@ export const SamplesPanel = ({
               onChange={({ target }) => {
                 onChange(
                   { samples: { ...samples, firstNumber: target.value } },
-                  [SeriesField.FirstNumber],
+                  [SampleField.FirstNumber],
                 );
               }}
             />
@@ -186,9 +197,14 @@ export const SamplesPanel = ({
           <p className="mt-2 mb-0 text-[13px] text-(--color-zinc-600)">
             {STRINGS.labelHelp}
           </p>
+          {isUnchecked && (
+            <p className="mt-2 mb-0 text-[13px] font-medium">
+              {STRINGS.unchecked}
+            </p>
+          )}
         </>
       )}
-      <Notes parameters={parameters} grid={grid} />
+      <Notes parameters={parameters} grid={grid} emptyText={emptyText} />
       {isReady && <CombinationTables {...shown} onToggle={onToggle} />}
     </Panel>
   );

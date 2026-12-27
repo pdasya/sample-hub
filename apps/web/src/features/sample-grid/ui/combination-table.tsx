@@ -2,16 +2,16 @@ import { type KeyboardEvent, memo, useState } from "react";
 
 import { cn } from "@shared/lib/utils";
 
-import { NEW_SERIES_STRINGS } from "../config/strings";
-import { NO_UNIT } from "../model/draft";
+import { SAMPLE_GRID_STRINGS } from "../config/strings";
 import {
   type Combination,
   type GridParameter,
   labelOf,
+  NO_UNIT,
   padNumber,
 } from "../model/sample-grid";
 
-const STRINGS = NEW_SERIES_STRINGS.samples;
+const STRINGS = SAMPLE_GRID_STRINGS.samples;
 
 const nameOf = ({ parameter: { name, unit } }: GridParameter) =>
   unit === "" || unit === NO_UNIT ? name.trim() : `${name.trim()}, ${unit}`;

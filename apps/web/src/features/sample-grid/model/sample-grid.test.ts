@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { NEW_SERIES_STRINGS } from "../config/strings";
+import { SAMPLE_GRID_STRINGS } from "../config/strings";
 import {
   NO_VALUES,
   readValues,
@@ -10,15 +10,16 @@ import {
 } from "./parameter-values";
 import {
   buildGrid,
+  type GridParameter,
   GridState,
   labelOf,
   NO_SAMPLES,
   type SamplesDraft,
-  toFirstSamples,
   toggleCombination,
+  toSampleRequest,
 } from "./sample-grid";
 
-const STRINGS = NEW_SERIES_STRINGS.values;
+const STRINGS = SAMPLE_GRID_STRINGS.values;
 
 const range = (from: string, to = "", step = ""): ValuesDraft => ({
   ...NO_VALUES,
@@ -33,6 +34,8 @@ const list = (text: string): ValuesDraft => ({
   list: text,
 });
 
+const byIndex = ({ index }: GridParameter) => ({ parameter: index });
+
 const draftOf = (
   values: readonly ValuesDraft[],
   samples: Partial<SamplesDraft> = {},
@@ -40,7 +43,6 @@ const draftOf = (
   parameters: values.map((one, index) => ({
     key: `p${String(index)}`,
     name: `invented ${String(index)}`,
-    quantity: "number",
     unit: "1",
     values: one,
   })),
@@ -103,7 +105,7 @@ test("a combination that is left out takes no number and stays out when values a
     undefined,
     8,
   ]);
-  expect(toFirstSamples(draft)).toEqual({
+  expect(toSampleRequest(draft, byIndex)).toEqual({
     label_pattern: "INV-###",
     first_number: 7,
     parameters: [{ parameter: 0, values: ["0", "1.0", "2"] }],
@@ -147,8 +149,10 @@ test("nothing is sent without values or if all combinations are left out", () =>
   const draft = draftOf([list("1")]);
   const leftOut = new Set(buildGrid(draft).combinations.map(({ key }) => key));
 
-  expect(toFirstSamples(draftOf([range("")]))).toBeUndefined();
-  expect(toFirstSamples(draftOf([list("1")], { leftOut }))).toBeUndefined();
+  expect(toSampleRequest(draftOf([range("")]), byIndex)).toBeUndefined();
+  expect(
+    toSampleRequest(draftOf([list("1")], { leftOut }), byIndex),
+  ).toBeUndefined();
 });
 
 test("too many combinations are counted but not listed", () => {

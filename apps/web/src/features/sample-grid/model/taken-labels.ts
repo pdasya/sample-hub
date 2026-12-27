@@ -66,10 +66,15 @@ export const useTakenLabels = (
     !isPatternTooLong(samples.labelPattern) &&
     readFirstNumber(samples.firstNumber) !== undefined;
   const isSettled = useSettled(wanted) === wanted;
-  const { data } = useQuery({ ...query, enabled: canAsk && isSettled });
+  const { data, isError } = useQuery({
+    ...query,
+    enabled: canAsk && isSettled,
+  });
 
   return {
     takenLabels: canAsk ? (data ?? NONE) : NONE,
+    /** The answer failed, for example for an editor of the series who only views the workspace. */
+    isUnchecked: canAsk && isError && data === undefined,
     /** False if saving was refused for another reason. */
     remember: (error: Error) => {
       const labels =

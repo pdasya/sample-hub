@@ -1,4 +1,4 @@
-import { NEW_SERIES_STRINGS } from "../config/strings";
+import { SAMPLE_GRID_STRINGS } from "../config/strings";
 import {
   canonical,
   compare,
@@ -7,7 +7,7 @@ import {
   readDecimal,
 } from "./decimal";
 
-const STRINGS = NEW_SERIES_STRINGS.values;
+const STRINGS = SAMPLE_GRID_STRINGS.values;
 
 /** Of one series at a time, those that are left out included. The API refuses more. */
 export const MAX_COMBINATIONS = 1000;
