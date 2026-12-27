@@ -21,7 +21,7 @@ from pydantic_core import PydanticCustomError
 
 from sample_hub_api.domains.series.matrix import MatrixRow
 from sample_hub_api.domains.series.samples import MAX_NEW_SAMPLES, CreatedSample, LabelPattern
-from sample_hub_api.domains.series.service import MAX_ADDED_STEPS, MAX_PARAMETERS
+from sample_hub_api.domains.series.service import MAX_PARAMETERS
 from sample_hub_api.shared.access.roles import Role
 from sample_hub_api.shared.db.quantities import UNIT_SYMBOL_MAX_LENGTH
 from sample_hub_api.shared.db.samples import FORMULA_MAX_LENGTH, LABEL_MAX_LENGTH, GroupAccess
@@ -30,6 +30,12 @@ from sample_hub_api.shared.formula import FormulaError, FormulaProblem, check_fo
 from sample_hub_api.shared.progress.cells import CellStatus
 from sample_hub_api.shared.progress.series import Completion
 from sample_hub_api.shared.schemas import NameText, ResponseModel, check_one_line
+from sample_hub_api.shared.step_plans import (
+    MAX_STEPS,
+    NewStep,
+    check_no_circle,
+    check_required_steps_exist,
+)
 
 
 def _check_formula(formula: str) -> str:
@@ -178,8 +184,8 @@ class SeriesText(BaseModel):
 class NewSeries(SeriesText):
     """Two parameters with the same name are refused with the code `repeated_name`.
 
-    Each wrong entry of `added_step_type_ids` is refused with `unknown_step_type`, or with
-    `repeated_step` if the series would have two steps with the same name.
+    A list of steps is refused with `unknown_step` if a step waits for one that is not in the list,
+    and with `circular_steps` if steps wait for each other, so that none of them could ever start.
     """
 
     parameters: Annotated[
@@ -187,24 +193,18 @@ class NewSeries(SeriesText):
         AfterValidator(_check_names),
         Field(max_length=MAX_PARAMETERS, description="Can be empty. All are equal."),
     ]
-    step_template_id: Annotated[
-        UUID | None,
+    steps: Annotated[
+        list[NewStep],
         Field(
-            description="The template from `/step-templates` of the workspace whose steps the "
-            "series starts with, or null for an empty list. Any other is refused, and the detail "
-            "of the error has the code `unknown_step_template`."
+            max_length=MAX_STEPS,
+            description="In the order of the columns, which says nothing about what has to be "
+            "done first. Can be empty. To start with a template, send its steps without the extra "
+            "ones that the person did not add. The series does not remember the template.",
         ),
+        # After the limit, because the time for a circle grows with the square of the length.
+        AfterValidator(check_required_steps_exist),
+        AfterValidator(check_no_circle),
     ]
-    added_step_type_ids: Annotated[
-        list[UUID],
-        Field(
-            max_length=MAX_ADDED_STEPS,
-            description="Types from `/step-types` of the workspace. A step of each is added at "
-            "the end, in this order. If the template has an extra step of the type, that one is "
-            "copied, and it waits for those of its required steps that the series has. Otherwise "
-            "the step is as its type says and waits for nothing.",
-        ),
-    ] = []
 
 
 class SeriesChange(SeriesText):

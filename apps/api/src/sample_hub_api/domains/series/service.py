@@ -1,9 +1,8 @@
 """Series, their parameters and their steps."""
 
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Literal
 from uuid import UUID
 
 from sqlalchemy import ColumnElement, and_, delete, func, select, update
@@ -11,8 +10,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from sample_hub_api.shared.access.roles import Action, Role, may
 from sample_hub_api.shared.access.series import find_series_role, series_roles
-from sample_hub_api.shared.access.step_templates import select_step_templates
-from sample_hub_api.shared.access.step_types import is_usable_in
 from sample_hub_api.shared.db.accounts import Account
 from sample_hub_api.shared.db.quantities import Quantity, Unit
 from sample_hub_api.shared.db.samples import (
@@ -22,14 +19,13 @@ from sample_hub_api.shared.db.samples import (
     Series,
     SeriesParameter,
 )
-from sample_hub_api.shared.db.step_templates import StepTemplate, TemplateStep
-from sample_hub_api.shared.db.steps import SeriesStep, StepRequirement, StepType
+from sample_hub_api.shared.db.steps import SeriesStep, StepRequirement
 from sample_hub_api.shared.events import Change, record_event
 from sample_hub_api.shared.quantities import UnitMismatchError, find_unit
+from sample_hub_api.shared.step_plans import PlannedStep, check_types_and_names
 
 # Far above real use. Every list of series holds all of them.
 MAX_PARAMETERS = 50
-MAX_ADDED_STEPS = 50
 
 # What the event of a new series keeps of its steps.
 STEP_FIELDS = ("series_id", "step_type_id", "name", "done_on", "position", "is_optional")
@@ -62,20 +58,6 @@ class ParameterUnitsError(Exception):
     def __init__(self, indexes: Sequence[int]) -> None:
         super().__init__(indexes)
         self.indexes = indexes
-
-
-class StepTemplateNotFoundError(Exception):
-    pass
-
-
-class AddedStepsError(Exception):
-    """`problems` says what is wrong with which of the added step types, by their index."""
-
-    def __init__(
-        self, problems: Mapping[int, Literal["unknown_step_type", "repeated_step"]]
-    ) -> None:
-        super().__init__(problems)
-        self.problems = problems
 
 
 class TooManyParametersError(Exception):
@@ -180,12 +162,9 @@ async def create_series(
     name: str,
     formula: str | None,
     parameters: Sequence[NewParameter],
-    step_template_id: UUID | None,
-    added_step_type_ids: Sequence[UUID],
+    steps: Sequence[PlannedStep],
 ) -> UUID:
-    """The person who creates a series is its owner. The whole workspace sees it. The
-    steps are copied from the template, so a later change of it does not reach the series.
-    """
+    """The person who creates a series is its owner. The whole workspace sees it."""
     series = Series(
         workspace_id=workspace_id,
         name=name,
@@ -217,9 +196,8 @@ async def create_series(
             mismatches.append(index)
     if mismatches:
         raise ParameterUnitsError(mismatches)  # without a commit nothing is saved
-    changes += await _insert_steps(
-        session, workspace_id, series.id, step_template_id, added_step_type_ids
-    )
+    await check_types_and_names(session, workspace_id, steps)
+    changes += await _insert_steps(session, series.id, steps)
     record_event(session, actor_id=actor_id, action="series.created", changes=changes)
     await session.commit()
     return series.id
@@ -453,94 +431,32 @@ async def _load_steps(session: AsyncSession, series_ids: Sequence[UUID]) -> list
 
 
 async def _insert_steps(
-    session: AsyncSession,
-    workspace_id: UUID,
-    series_id: UUID,
-    template_id: UUID | None,
-    added_type_ids: Sequence[UUID],
+    session: AsyncSession, series_id: UUID, steps: Sequence[PlannedStep]
 ) -> list[Change]:
-    template_steps = await _load_template_steps(session, workspace_id, template_id)
-    sources: list[TemplateStep | StepType] = [step for step in template_steps if not step.is_extra]
-    sources += await _find_added_steps(session, workspace_id, template_steps, added_type_ids)
-
-    steps = {
-        source.id: SeriesStep(
+    rows = [
+        SeriesStep(
             series_id=series_id,
-            step_type_id=source.step_type_id if isinstance(source, TemplateStep) else source.id,
-            name=source.name,
-            done_on=source.done_on,
+            step_type_id=step.step_type_id,
+            name=step.name,
+            done_on=step.done_on,
             position=position,
-            is_optional=isinstance(source, TemplateStep) and source.is_optional,
+            is_optional=step.is_optional,
         )
-        for position, source in enumerate(sources)
-    }
-    session.add_all(steps.values())
+        for position, step in enumerate(steps)
+    ]
+    session.add_all(rows)
     await session.flush()
     requirements = [
-        StepRequirement(
-            series_id=series_id,
-            step_id=steps[source.id].id,
-            required_step_id=steps[requirement.required_step_id].id,
-        )
-        for source in sources
-        if isinstance(source, TemplateStep)
-        for requirement in source.requirements
-        if requirement.required_step_id in steps  # an extra step may be missing
+        StepRequirement(series_id=series_id, step_id=row.id, required_step_id=rows[place].id)
+        for row, step in zip(rows, steps, strict=True)
+        for place in sorted(step.required_steps)
     ]
     session.add_all(requirements)
     await session.flush()
     return [
-        *(_added("series_step", step, STEP_FIELDS) for step in steps.values()),
+        *(_added("series_step", row, STEP_FIELDS) for row in rows),
         *(_added("step_requirement", item, REQUIREMENT_FIELDS) for item in requirements),
     ]
-
-
-async def _load_template_steps(
-    session: AsyncSession, workspace_id: UUID, template_id: UUID | None
-) -> Sequence[TemplateStep]:
-    """In their order, the extra ones included. None for an empty list."""
-    if template_id is None:
-        return []
-    query = select_step_templates(workspace_id).where(StepTemplate.id == template_id)
-    template = (await session.scalars(query)).unique().one_or_none()
-    if template is None:
-        raise StepTemplateNotFoundError
-    return template.steps
-
-
-async def _find_added_steps(
-    session: AsyncSession,
-    workspace_id: UUID,
-    template_steps: Sequence[TemplateStep],
-    type_ids: Sequence[UUID],
-) -> list[TemplateStep | StepType]:
-    """The extra step of the template for each type, or the type itself if there is none."""
-    types = {
-        step_type.id: step_type
-        for step_type in await session.scalars(
-            select(StepType).where(
-                StepType.id.in_(type_ids),
-                is_usable_in(workspace_id),
-            )
-        )
-    }
-    extra_steps = {step.step_type_id: step for step in template_steps if step.is_extra}
-    names = {step.name.lower() for step in template_steps if not step.is_extra}
-    found: list[TemplateStep | StepType] = []
-    problems: dict[int, Literal["unknown_step_type", "repeated_step"]] = {}
-    for index, type_id in enumerate(type_ids):
-        if type_id not in types:
-            problems[index] = "unknown_step_type"
-            continue
-        source = extra_steps.get(type_id, types[type_id])
-        if source.name.lower() in names:
-            problems[index] = "repeated_step"
-            continue
-        names.add(source.name.lower())
-        found.append(source)
-    if problems:
-        raise AddedStepsError(problems)
-    return found
 
 
 def _added(kind: str, row: SeriesStep | StepRequirement, fields: Sequence[str]) -> Change:

@@ -41,8 +41,10 @@ from sample_hub_api.shared.errors import ApiError, ErrorDetail
 from sample_hub_api.shared.http.series import EditableSeries, ManagedSeries, OpenSeries
 from sample_hub_api.shared.http.session import DatabaseSession
 from sample_hub_api.shared.http.sign_in import SignedInAccount
+from sample_hub_api.shared.http.steps import step_refusals
 from sample_hub_api.shared.http.workspace import EditableWorkspace, OpenWorkspace
 from sample_hub_api.shared.quantities import UnitMismatchError
+from sample_hub_api.shared.step_plans import PlannedStep
 
 router = APIRouter(prefix="/workspaces/{workspace_id}/series", tags=["series"])
 
@@ -65,7 +67,7 @@ async def create_series(
     """The person who creates a series is its owner. Every member of the workspace sees it, and
     nobody else changes it, until the owner decides otherwise. Names of series can repeat.
     """
-    with _refusals():
+    with _refusals(), step_refusals():
         series_id = await service.create_series(
             session,
             actor.id,
@@ -73,8 +75,16 @@ async def create_series(
             name=body.name,
             formula=body.formula,
             parameters=[_new_parameter(parameter) for parameter in body.parameters],
-            step_template_id=body.step_template_id,
-            added_step_type_ids=body.added_step_type_ids,
+            steps=[
+                PlannedStep(
+                    step_type_id=step.step_type_id,
+                    name=step.name,
+                    done_on=step.done_on,
+                    is_optional=step.is_optional,
+                    required_steps=step.required_steps,
+                )
+                for step in body.steps
+            ],
         )
         return await _load(session, actor, access.workspace, series_id)
 
@@ -380,23 +390,6 @@ def _wrong_fields(
     )
 
 
-def _wrong_added_steps(error: service.AddedStepsError) -> RequestValidationError:
-    messages = {
-        "unknown_step_type": "There is no such step type in this workspace",
-        "repeated_step": "The series already has a step with this name",
-    }
-    return RequestValidationError(
-        [
-            {
-                "type": problem,
-                "loc": ("body", "added_step_type_ids", index),
-                "msg": messages[problem],
-            }
-            for index, problem in error.problems.items()
-        ]
-    )
-
-
 def _unit_mismatch(*parents: tuple[str | int, ...]) -> RequestValidationError:
     return _wrong_fields(
         "unit_mismatch",
@@ -475,18 +468,6 @@ def _refusals() -> Iterator[None]:
         ) from error
     except service.ParameterUnitsError as error:
         raise _unit_mismatch(*(("parameters", index) for index in error.indexes)) from error
-    except service.StepTemplateNotFoundError as error:
-        raise RequestValidationError(
-            [
-                {
-                    "type": "unknown_step_template",
-                    "loc": ("body", "step_template_id"),
-                    "msg": "There is no such step template in this workspace",
-                }
-            ]
-        ) from error
-    except service.AddedStepsError as error:
-        raise _wrong_added_steps(error) from error
     except UnitMismatchError as error:
         raise _unit_mismatch(()) from error
     except service.TooManyParametersError as error:

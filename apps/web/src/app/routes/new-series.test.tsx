@@ -29,7 +29,7 @@ vi.hoisted(() => {
   });
 });
 
-const { basics, formula, parameters, submit, cancel, viewer } =
+const { basics, formula, parameters, steps, submit, cancel, viewer } =
   NEW_SERIES_STRINGS;
 const { leave } = APP_STRINGS.unsaved;
 
@@ -49,23 +49,71 @@ const GROUP: Schema<"WorkspaceSummary"> = {
 };
 const PATHS = workspacePaths(GROUP.id);
 
-const step = (name: string, isExtra: boolean) => ({
+const stepType = (
+  name: string,
+  result: Schema<"StepResult">,
+): Schema<"StepTypeSummary"> => ({
+  id: `type ${name}`,
+  code: name.toLowerCase(),
+  name,
+  kind: "measurement",
+  result,
+  quantity: null,
+  unit: null,
+  done_on: "crystal",
+});
+const TYPES = [
+  stepType("Synthesis", "check"),
+  stepType("Annealing", "check"),
+  stepType("Hall", "file"),
+  stepType("XRD", "file"),
+];
+
+const step = (
+  name: string,
+  required: string[],
+  isExtra = false,
+): Schema<"TemplateStepSummary"> => ({
   id: `step ${name}`,
   step_type_id: `type ${name}`,
   name,
-  done_on: "synthesis" as const,
+  done_on: "crystal",
   is_optional: false,
   is_extra: isExtra,
-  required_step_ids: [],
+  required_step_ids: required.map((other) => `step ${other}`),
 });
 const CRYSTALS: Schema<"StepTemplateSummary"> = {
   id: "00000000-0000-0000-0000-0000000000d1",
   name: "Invented crystals",
   is_default: true,
-  steps: [step("Weighing", false), step("Hall", true)],
+  steps: [
+    step("Synthesis", []),
+    step("Annealing", ["Synthesis"]),
+    step("Hall", ["Annealing"], true),
+  ],
   version: 1,
   can_edit: true,
 };
+const PLATES: Schema<"StepTemplateSummary"> = {
+  ...CRYSTALS,
+  id: "00000000-0000-0000-0000-0000000000d2",
+  name: "Invented plates",
+  is_default: false,
+  steps: [step("XRD", [])],
+};
+
+const sentStep = (
+  name: string,
+  required: number[],
+  part: Partial<Schema<"NewStep">> = {},
+): Schema<"NewStep"> => ({
+  step_type_id: `type ${name}`,
+  name,
+  done_on: "crystal",
+  is_optional: false,
+  required_steps: required,
+  ...part,
+});
 const QUANTITIES: Schema<"QuantitySummary">[] = [
   { code: "number", name: "Number", units: ["1", "%"], default_unit: "1" },
   {
@@ -79,7 +127,7 @@ const QUANTITIES: Schema<"QuantitySummary">[] = [
 /** Stands in for the API. `refusal` is its answer to a new series. */
 const server = {
   workspace: GROUP,
-  templates: [CRYSTALS],
+  templates: [CRYSTALS, PLATES],
   series: [] as Schema<"SeriesSummary">[],
   refusal: undefined as (() => Response) | undefined,
   received: [] as Schema<"NewSeries">[],
@@ -117,6 +165,7 @@ const answer = async (request: Request) => {
     "/api/workspaces": [server.workspace],
     "/api/quantities": QUANTITIES,
     [`/api/workspaces/${GROUP.id}/step-templates`]: server.templates,
+    [`/api/workspaces/${GROUP.id}/step-types`]: TYPES,
     [`/api/workspaces/${GROUP.id}/series`]: server.series,
   };
 
@@ -144,7 +193,7 @@ const refuseWith = (...details: Partial<Schema<"ErrorDetail">>[]) => {
 beforeEach(() => {
   Object.assign(server, {
     workspace: GROUP,
-    templates: [CRYSTALS],
+    templates: [CRYSTALS, PLATES],
     series: [],
     refusal: undefined,
     received: [],
@@ -213,6 +262,27 @@ const addParameter = (number: number) => {
 const choiceIn = (row: ReturnType<typeof within>, label: string) =>
   row.getByRole("combobox", { name: new RegExp(`^${label}`) });
 
+const sourceField = () =>
+  screen.getByRole("combobox", { name: new RegExp(`^${steps.source}`) });
+
+const stepRow = (number: number) =>
+  within(
+    screen.getByRole("group", {
+      name: new RegExp(`^${steps.numbered(number)}\\b`),
+    }),
+  );
+
+const nameFields = () =>
+  screen
+    .getAllByRole("group", { name: /^Step \d+/ })
+    .map((row) => within(row).getByLabelText<HTMLInputElement>(steps.name));
+
+const stepNames = () => nameFields().map(({ value }) => value);
+
+const press = (name: string) => {
+  fireEvent.click(screen.getByRole("button", { name }));
+};
+
 const errorOf = (field: HTMLElement) =>
   document.getElementById(field.getAttribute("aria-describedby") ?? "")
     ?.textContent;
@@ -247,25 +317,22 @@ test("a series with parameters is created and stands in the list", async () => {
         { name: "x", quantity: "number", unit: "1" },
         { name: "T_ann", quantity: "temperature", unit: "°C" },
       ],
-      step_template_id: CRYSTALS.id,
+      steps: [sentStep("Synthesis", []), sentStep("Annealing", [0])],
     },
   ]);
 });
 
 test("only a name is needed, and a series can start without steps", async () => {
   const name = await openForm();
-  expect(screen.getByText(basics.stepsOfPlan(["Weighing"]))).toBeTruthy();
   type(name, "Invented");
-  await choose(
-    screen.getByRole("combobox", { name: new RegExp(`^${basics.steps}`) }),
-    basics.noSteps,
-  );
+  await choose(sourceField(), steps.noSteps);
+  expect(screen.getByText(steps.empty)).toBeTruthy();
 
   send();
 
   await screen.findByRole("heading", { name: "Invented" });
   expect(server.received).toEqual([
-    { name: "Invented", formula: null, parameters: [], step_template_id: null },
+    { name: "Invented", formula: null, parameters: [], steps: [] },
   ]);
 });
 
@@ -343,20 +410,156 @@ test("a wrong formula is shown from the wrong place on, and nothing is lost", as
   expect(errorOf(field)).toBeUndefined();
 });
 
-test("a plan that was deleted in the meantime has to be replaced", async () => {
+test("steps are added, moved, renamed and made optional", async () => {
   type(await openForm(), "Invented");
-  refuseWith({ location: ["body", "step_template_id"] });
-  server.templates = [];
+  press("XRD");
+  press("Hall");
+  expect(stepNames()).toEqual(["Synthesis", "Annealing", "XRD", "Hall"]);
+  // The template says what its extra step waits for.
+  expect(stepRow(4).getByText("Annealing")).toBeTruthy();
+
+  press(steps.moveUp("Hall"));
+  press(steps.moveUp("Hall"));
+  press(steps.moveUp("Hall"));
+  press(steps.moveUp("Hall"));
+  expect(stepNames()).toEqual(["Hall", "Synthesis", "Annealing", "XRD"]);
+  expect(screen.getByRole("status").textContent).toBe(
+    steps.moved("Hall", 1, 4),
+  );
+  fireEvent.click(stepRow(1).getByRole("switch", { name: steps.optional }));
+  type(stepRow(3).getByLabelText(steps.name), "First annealing");
+  await choose(choiceIn(stepRow(4), steps.doneOn), steps.places.synthesis);
 
   send();
 
-  const plan = await screen.findByRole("combobox", {
-    name: new RegExp(`^${basics.steps}`),
-  });
+  await screen.findByRole("heading", { name: "Invented" });
+  expect(server.received[0]?.steps).toEqual([
+    sentStep("Hall", [2], { is_optional: true }),
+    sentStep("Synthesis", []),
+    sentStep("Annealing", [1], { name: "First annealing" }),
+    sentStep("XRD", [], { done_on: "synthesis" }),
+  ]);
+});
+
+test("behind a removed step counts what that one needs", async () => {
+  type(await openForm(), "Invented");
+  press("Hall");
+  press(steps.remove("Annealing"));
+  expect(stepNames()).toEqual(["Synthesis", "Hall"]);
+  expect(stepRow(2).getByText("Synthesis")).toBeTruthy();
+  expect(document.activeElement).toBe(
+    screen.getByRole("button", { name: steps.remove("Hall") }),
+  );
+
+  send();
+
+  await screen.findByRole("heading", { name: "Invented" });
+  expect(server.received[0]?.steps).toEqual([
+    sentStep("Synthesis", []),
+    sentStep("Hall", [0]),
+  ]);
+});
+
+test("removing keeps the focus next to the removed step", async () => {
+  await openForm();
+  const focused = () => document.activeElement?.getAttribute("aria-label");
+
+  press(steps.remove("Annealing"));
+  expect(focused()).toBe(steps.remove("Synthesis"));
+
+  press(steps.remove("Synthesis"));
+  expect(document.activeElement).toBe(
+    screen.getByRole("button", { name: "Synthesis" }),
+  );
+});
+
+test("Enter in the list of templates does not answer the question", async () => {
+  await openForm();
+  press(steps.remove("Annealing"));
+  fireEvent.keyDown(sourceField(), { key: "Enter" });
+
+  // False if the browser's own reaction to the key, a click, is prevented.
+  const isClicked = fireEvent.keyDown(
+    await screen.findByRole("option", { name: PLATES.name }),
+    { key: "Enter" },
+  );
+
+  expect(isClicked).toBe(false);
+  await screen.findByRole("alertdialog", { name: steps.replace.title });
+});
+
+test("changed steps are replaced only after a question", async () => {
+  await openForm();
+  press(steps.remove("Annealing"));
+
+  await choose(sourceField(), PLATES.name);
+  fireEvent.click(
+    await screen.findByRole("button", { name: steps.replace.cancel }),
+  );
   await waitFor(() => {
-    expect(errorOf(plan)).toBe(basics.stepsDeleted);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
-  expect(plan.textContent).toBe(basics.stepsPlaceholder);
+  expect(stepNames()).toEqual(["Synthesis"]);
+  expect(sourceField().textContent).toBe(CRYSTALS.name);
+
+  await choose(sourceField(), PLATES.name);
+  fireEvent.click(
+    await screen.findByRole("button", { name: steps.replace.confirm }),
+  );
+  await waitFor(() => {
+    expect(document.activeElement).toBe(sourceField());
+  });
+  expect(stepNames()).toEqual(["XRD"]);
+
+  // Nothing of the new ones was changed.
+  await choose(sourceField(), CRYSTALS.name);
+  expect(stepNames()).toEqual(["Synthesis", "Annealing"]);
+});
+
+test("wrong names of steps are marked before and after sending", async () => {
+  type(await openForm(), "Invented");
+  type(stepRow(2).getByLabelText(steps.name), "synthesis ");
+  send();
+  expect(nameFields().map(errorOf)).toEqual([undefined, steps.nameRepeated]);
+
+  type(stepRow(1).getByLabelText(steps.name), " ");
+  expect(nameFields().map(errorOf)).toEqual([undefined, undefined]);
+  send();
+  expect(nameFields().map(errorOf)).toEqual([steps.nameMissing, undefined]);
+
+  type(stepRow(1).getByLabelText(steps.name), "Growth");
+  refuseWith({ location: ["body", "steps", 1, "name"], code: "repeated_step" });
+  send();
+  await waitFor(() => {
+    expect(nameFields().map(errorOf)).toEqual([undefined, steps.nameRepeated]);
+  });
+  expect(document.activeElement).toBe(nameFields()[1]);
+});
+
+test("without a default template one has to be chosen, or a step added", async () => {
+  server.templates = [PLATES];
+  type(await openForm(), "Invented");
+  send();
+  expect(errorOf(sourceField())).toBe(steps.sourceMissing);
+  expect(server.received).toEqual([]);
+
+  press("Hall");
+  expect(errorOf(sourceField())).toBeUndefined();
+  send();
+  await screen.findByRole("heading", { name: "Invented" });
+  expect(server.received[0]?.steps).toEqual([sentStep("Hall", [])]);
+});
+
+test("changed steps are unsaved input too", async () => {
+  await openForm();
+  const isAsked = () =>
+    !globalThis.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+
+  press(steps.moveDown("Synthesis"));
+  expect(isAsked()).toBe(true);
+
+  press(steps.moveUp("Synthesis"));
+  expect(isAsked()).toBe(false);
 });
 
 test("a problem without a field is shown above the buttons", async () => {

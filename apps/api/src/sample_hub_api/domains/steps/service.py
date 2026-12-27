@@ -1,6 +1,6 @@
 """Step templates of a workspace."""
 
-from collections.abc import Collection, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -9,14 +9,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sample_hub_api.shared.access.step_templates import select_step_templates
-from sample_hub_api.shared.access.step_types import is_usable_in
 from sample_hub_api.shared.db.step_templates import (
     StepTemplate,
     TemplateRequirement,
     TemplateStep,
 )
-from sample_hub_api.shared.db.steps import DoneOn, StepType
+from sample_hub_api.shared.db.steps import DoneOn
 from sample_hub_api.shared.events import Change, record_event
+from sample_hub_api.shared.step_plans import PlannedStep, check_types_and_names
 
 
 class TemplateNotFoundError(Exception):
@@ -31,32 +31,9 @@ class NameTakenError(Exception):
     """The workspace has another template with this name."""
 
 
-class UnknownStepTypesError(Exception):
-    """`indexes` says which steps have a type that the workspace cannot use."""
-
-    def __init__(self, indexes: Sequence[int]) -> None:
-        super().__init__(indexes)
-        self.indexes = indexes
-
-
-class RepeatedStepsError(Exception):
-    """`indexes` says which steps have the name of an earlier one."""
-
-    def __init__(self, indexes: Sequence[int]) -> None:
-        super().__init__(indexes)
-        self.indexes = indexes
-
-
-@dataclass(frozen=True, slots=True)
-class PlannedStep:
-    """`required_steps` are places in the list of steps, counted from 0."""
-
-    step_type_id: UUID
-    name: str
-    done_on: DoneOn
-    is_optional: bool
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PlannedTemplateStep(PlannedStep):
     is_extra: bool
-    required_steps: Collection[int]
 
     def state(self) -> dict[str, object]:
         return {
@@ -75,7 +52,7 @@ class TemplatePlan:
 
     name: str
     is_default: bool
-    steps: Sequence[PlannedStep]
+    steps: Sequence[PlannedTemplateStep]
 
     def state(self) -> dict[str, object]:
         return {
@@ -102,7 +79,7 @@ async def get_template(
 async def create_template(
     session: AsyncSession, actor_id: UUID, workspace_id: UUID, plan: TemplatePlan
 ) -> UUID:
-    await _check_steps(session, workspace_id, plan.steps)
+    await check_types_and_names(session, workspace_id, plan.steps)
     changes = await _take_default(session, workspace_id) if plan.is_default else []
     template = StepTemplate(workspace_id=workspace_id, name=plan.name, is_default=plan.is_default)
     session.add(template)
@@ -136,7 +113,7 @@ async def change_template(
     changed = [field for field in new if old[field] != new[field]]
     if not changed:
         return
-    await _check_steps(session, workspace_id, plan.steps)
+    await check_types_and_names(session, workspace_id, plan.steps)
     changes = []
     if plan.is_default and not template.is_default:
         changes = await _take_default(session, workspace_id)
@@ -207,7 +184,7 @@ def _plan_of(template: StepTemplate) -> TemplatePlan:
         name=template.name,
         is_default=template.is_default,
         steps=[
-            PlannedStep(
+            PlannedTemplateStep(
                 step_type_id=step.step_type_id,
                 name=step.name,
                 done_on=DoneOn(step.done_on),
@@ -218,25 +195,6 @@ def _plan_of(template: StepTemplate) -> TemplatePlan:
             for step in template.steps
         ],
     )
-
-
-async def _check_steps(
-    session: AsyncSession, workspace_id: UUID, steps: Sequence[PlannedStep]
-) -> None:
-    type_ids = {step.step_type_id for step in steps}
-    usable = set(
-        await session.scalars(
-            select(StepType.id).where(StepType.id.in_(type_ids), is_usable_in(workspace_id))
-        )
-    )
-    unknown = [index for index, step in enumerate(steps) if step.step_type_id not in usable]
-    if unknown:
-        raise UnknownStepTypesError(unknown)
-    # The database says which names are the same, because its index decides about them.
-    names = (await session.execute(select(*(func.lower(step.name) for step in steps)))).one()
-    repeated = [index for index, name in enumerate(names) if name in names[:index]]
-    if repeated:
-        raise RepeatedStepsError(repeated)
 
 
 async def _take_default(session: AsyncSession, workspace_id: UUID) -> list[Change]:
@@ -261,7 +219,7 @@ async def _take_default(session: AsyncSession, workspace_id: UUID) -> list[Chang
 
 
 async def _insert_steps(
-    session: AsyncSession, template_id: UUID, steps: Sequence[PlannedStep]
+    session: AsyncSession, template_id: UUID, steps: Sequence[PlannedTemplateStep]
 ) -> None:
     rows = [
         TemplateStep(

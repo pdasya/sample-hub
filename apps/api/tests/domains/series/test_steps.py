@@ -1,40 +1,24 @@
 """The steps that a new series starts with."""
 
+from collections.abc import Callable
 from typing import Any
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
 from httpx2 import AsyncClient, Response
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from sample_hub_api.domains.series.schemas import NewSeries
 from sample_hub_api.shared.access.roles import Role
 from sample_hub_api.shared.db.events import Event
 from sample_hub_api.shared.db.samples import Series
-from sample_hub_api.shared.db.step_templates import StepTemplate
 from sample_hub_api.shared.db.steps import DoneOn, StepKind, StepResult, StepType
 from sample_hub_api.shared.db.workspaces import Workspace
 from tests.factories import PASSWORD, make_account_with_password, make_shared_workspace
 
-type Plan = list[tuple[str, str, list[str]]]
-
-CRYSTALS: Plan = [
-    ("Weighing", "synthesis", []),
-    ("Synthesis", "synthesis", ["Weighing"]),
-    ("Annealing", "crystal", ["Synthesis"]),
-    ("S & ρ", "crystal", ["Annealing"]),
-]
-SINTERED: Plan = [
-    ("Weighing", "synthesis", []),
-    ("Synthesis", "synthesis", ["Weighing"]),
-    ("SPS / pressing", "pellet", ["Synthesis"]),
-    ("Density", "pellet", ["SPS / pressing"]),
-    ("XRD", "synthesis", ["Synthesis"]),
-    ("SEM / EDX", "pellet", ["SPS / pressing"]),
-    ("S & ρ", "bar", ["SPS / pressing"]),
-    ("Hall", "bar", ["SPS / pressing"]),
-    ("Thermal (D, Cp)", "disc", ["SPS / pressing", "Density"]),
-]
+type Json = dict[str, Any]
 
 
 @pytest.fixture
@@ -43,6 +27,32 @@ async def workspace(client: AsyncClient, session: AsyncSession) -> Workspace:
     owner = await make_account_with_password(session)
     await client.post("/api/session", json={"email": owner.email, "password": PASSWORD})
     return await make_shared_workspace(session, {owner: Role.OWNER})
+
+
+@pytest.fixture
+async def steps(session: AsyncSession) -> list[Json]:
+    """Two of the same type, and one that waits for a step in a later column."""
+    rows = await session.execute(
+        select(StepType.code, StepType.id).where(StepType.code.is_not(None))
+    )
+    types = {code: str(type_id) for code, type_id in rows}
+    return [
+        step(types["synthesis"], "Synthesis", done_on="synthesis"),
+        step(types["hall"], "Hall", 3, is_optional=True),
+        step(types["annealing"], "Annealing", 0),
+        step(types["annealing"], "Second annealing", 0, 2),
+    ]
+
+
+def step(type_id: str, name: str, *required: int, **values: Any) -> Json:
+    return {
+        "step_type_id": type_id,
+        "name": name,
+        "done_on": "crystal",
+        "is_optional": False,
+        "required_steps": list(required),
+        **values,
+    }
 
 
 async def add_type(session: AsyncSession, workspace: Workspace, name: str) -> StepType:
@@ -58,232 +68,180 @@ async def add_type(session: AsyncSession, workspace: Workspace, name: str) -> St
     return step_type
 
 
-async def find_template(
-    session: AsyncSession, workspace: Workspace, name: str | None
-) -> UUID | None:
-    found: UUID | None = await session.scalar(
-        select(StepTemplate.id).where(
-            StepTemplate.workspace_id == workspace.id, StepTemplate.name == name
-        )
+async def create(client: AsyncClient, workspace: Workspace, steps: list[Json]) -> Response:
+    return await client.post(
+        f"/api/workspaces/{workspace.id}/series",
+        json={"name": "Invented Series", "formula": None, "parameters": [], "steps": steps},
     )
-    return found
 
 
-async def create(
-    client: AsyncClient,
-    session: AsyncSession,
-    workspace: Workspace,
-    template: str | None,
-    added: list[str] | None = None,
-) -> Response:
-    """The template by its name, the added types by their codes."""
-    template_id = await find_template(session, workspace, template)
-    body: dict[str, Any] = {
-        "name": "Invented Series",
-        "formula": None,
-        "parameters": [],
-        "step_template_id": str(template_id) if template_id else None,
-    }
-    if added is not None:
-        rows = await session.execute(
-            select(StepType.code, StepType.id).where(StepType.code.in_(added))
-        )
-        types = {code: str(type_id) for code, type_id in rows}
-        body["added_step_type_ids"] = [types[code] for code in added]
-    return await client.post(f"/api/workspaces/{workspace.id}/series", json=body)
-
-
-def plan_of(series: dict[str, Any]) -> Plan:
-    names = {step["id"]: step["name"] for step in series["steps"]}
+def as_sent(series: Json) -> list[Json]:
+    places = {item["id"]: place for place, item in enumerate(series["steps"])}
     return [
-        (step["name"], step["done_on"], [names[item] for item in step["required_step_ids"]])
-        for step in series["steps"]
+        {
+            **{key: item[key] for key in ("step_type_id", "name", "done_on", "is_optional")},
+            "required_steps": sorted(places[required] for required in item["required_step_ids"]),
+        }
+        for item in series["steps"]
     ]
 
 
-@pytest.mark.parametrize(
-    ("template", "plan"), [("Crystals", CRYSTALS), ("Sintered samples", SINTERED), (None, [])]
-)
-async def test_a_new_series_gets_the_steps_of_the_template(
-    client: AsyncClient,
-    session: AsyncSession,
-    workspace: Workspace,
-    template: str | None,
-    plan: Plan,
+async def test_a_new_series_gets_the_steps_as_they_were_sent(
+    client: AsyncClient, workspace: Workspace, steps: list[Json]
 ) -> None:
-    created = await create(client, session, workspace, template)
+    created = await create(client, workspace, steps)
 
     assert created.status_code == 201
     series = created.json()
-    assert plan_of(series) == plan
-    assert not any(step["is_optional"] or step["is_hidden"] for step in series["steps"])
+    assert as_sent(series) == steps
+    assert not any(item["is_hidden"] for item in series["steps"])
     path = f"/api/workspaces/{workspace.id}/series"
     assert (await client.get(f"{path}/{series['id']}")).json() == series
     assert (await client.get(path)).json() == [series]
 
 
-async def test_the_event_names_every_step_and_what_it_waits_for(
-    client: AsyncClient, session: AsyncSession, workspace: Workspace
+async def test_another_order_changes_neither_requirements_nor_optional_steps(
+    client: AsyncClient, workspace: Workspace, steps: list[Json]
 ) -> None:
-    series = (await create(client, session, workspace, "Crystals")).json()
+    def plan_of(series: Json) -> dict[str, tuple[bool, set[str]]]:
+        names = {item["id"]: item["name"] for item in series["steps"]}
+        return {
+            item["name"]: (item["is_optional"], {names[id_] for id_ in item["required_step_ids"]})
+            for item in series["steps"]
+        }
+
+    backwards = [
+        {**item, "required_steps": [3 - place for place in item["required_steps"]]}
+        for item in reversed(steps)
+    ]
+
+    first = (await create(client, workspace, steps)).json()
+    second = (await create(client, workspace, backwards)).json()
+
+    assert [item["name"] for item in second["steps"]] == [item["name"] for item in reversed(steps)]
+    assert plan_of(first) == plan_of(second)
+
+
+async def test_a_series_can_start_without_steps(client: AsyncClient, workspace: Workspace) -> None:
+    created = await create(client, workspace, [])
+
+    assert (created.status_code, created.json()["steps"]) == (201, [])
+
+
+async def test_the_event_names_every_step_and_what_it_waits_for(
+    client: AsyncClient, session: AsyncSession, workspace: Workspace, steps: list[Json]
+) -> None:
+    series = (await create(client, workspace, steps)).json()
 
     event = (await session.scalars(select(Event))).one()
     assert event.action == "series.created"
-    steps = [change for change in event.changes if change["kind"] == "series_step"]
-    assert steps == [
+    assert [change for change in event.changes if change["kind"] == "series_step"] == [
         {
             "kind": "series_step",
-            "id": step["id"],
+            "id": item["id"],
             "old": None,
             "new": {
                 "series_id": series["id"],
-                "step_type_id": step["step_type_id"],
-                "name": step["name"],
-                "done_on": step["done_on"],
+                "step_type_id": item["step_type_id"],
+                "name": item["name"],
+                "done_on": item["done_on"],
                 "position": position,
-                "is_optional": False,
+                "is_optional": item["is_optional"],
             },
         }
-        for position, step in enumerate(series["steps"])
+        for position, item in enumerate(series["steps"])
     ]
-    requirements = [
-        change["new"] for change in event.changes if change["kind"] == "step_requirement"
-    ]
-    assert requirements == [
-        {"series_id": series["id"], "step_id": step["id"], "required_step_id": required}
-        for step in series["steps"]
-        for required in step["required_step_ids"]
+    assert [change["new"] for change in event.changes if change["kind"] == "step_requirement"] == [
+        {"series_id": series["id"], "step_id": item["id"], "required_step_id": required}
+        for item in series["steps"]
+        for required in item["required_step_ids"]
     ]
 
 
-@pytest.mark.parametrize(
-    ("template", "added", "plan"),
-    [
-        (
-            "Crystals",
-            ["hall", "xrd"],
-            [*CRYSTALS, ("Hall", "crystal", ["Annealing"]), ("XRD", "synthesis", ["Synthesis"])],
-        ),
-        # Thermal also waits for pressing, but this series has none.
-        (
-            "Crystals",
-            ["density", "thermal"],
-            [*CRYSTALS, ("Density", "pellet", []), ("Thermal (D, Cp)", "disc", ["Density"])],
-        ),
-        # Already in the template with XRD and Hall. This type is not among its steps.
-        ("Sintered samples", ["annealing"], [*SINTERED, ("Annealing", "crystal", [])]),
-        (None, ["xrd", "hall"], [("XRD", "synthesis", []), ("Hall", "crystal", [])]),
-    ],
-)
-async def test_steps_can_be_added_to_any_set(
-    client: AsyncClient,
-    session: AsyncSession,
-    workspace: Workspace,
-    template: str | None,
-    added: list[str],
-    plan: Plan,
-) -> None:
-    created = await create(client, session, workspace, template, added)
-
-    assert created.status_code == 201
-    assert plan_of(created.json()) == plan
-
-
-async def test_a_type_of_the_workspace_can_be_added(
+async def test_a_type_of_the_workspace_can_be_used(
     client: AsyncClient, session: AsyncSession, workspace: Workspace
 ) -> None:
     polishing = await add_type(session, workspace, "Invented polishing")
+    steps = [step(str(polishing.id), "Invented polishing", done_on="sample")]
 
-    created = await client.post(
-        f"/api/workspaces/{workspace.id}/series",
-        json={
-            "name": "Invented Series",
-            "formula": None,
-            "parameters": [],
-            "step_template_id": None,
-            "added_step_type_ids": [str(polishing.id)],
-        },
-    )
+    created = await create(client, workspace, steps)
 
-    (step,) = created.json()["steps"]
-    assert (step["step_type_id"], step["name"], step["done_on"]) == (
-        str(polishing.id),
-        "Invented polishing",
-        "sample",
-    )
+    assert as_sent(created.json()) == steps
 
 
-async def test_wrong_added_types_are_refused_one_by_one(
-    client: AsyncClient, session: AsyncSession, workspace: Workspace
-) -> None:
-    person = await make_account_with_password(session)
-    foreign = await add_type(
-        session, await make_shared_workspace(session, {person: Role.OWNER}), "Invented etching"
-    )
-    same_name = await add_type(session, workspace, "hall")
-    types = {
-        code: type_id for code, type_id in await session.execute(select(StepType.code, StepType.id))
-    }
-    template_id = await find_template(session, workspace, "Crystals")
-
-    refused = await client.post(
-        f"/api/workspaces/{workspace.id}/series",
-        json={
-            "name": "Invented Series",
-            "formula": None,
-            "parameters": [],
-            "step_template_id": str(template_id),
-            "added_step_type_ids": [
-                str(type_id)
-                for type_id in (
-                    types["hall"],
-                    foreign.id,
-                    types["annealing"],
-                    same_name.id,
-                    uuid4(),
-                )
-            ],
-        },
-    )
-
-    assert refused.status_code == 422
-    assert [(item["location"], item["code"]) for item in refused.json()["details"]] == [
-        (["body", "added_step_type_ids", 1], "unknown_step_type"),
-        (["body", "added_step_type_ids", 2], "repeated_step"),
-        (["body", "added_step_type_ids", 3], "repeated_step"),
-        (["body", "added_step_type_ids", 4], "unknown_step_type"),
-    ]
+async def assert_nothing_saved(session: AsyncSession) -> None:
     assert (await session.scalars(select(Series))).all() == []
     assert (await session.scalars(select(Event))).all() == []
 
 
-async def test_an_unknown_template_is_refused(
-    client: AsyncClient, session: AsyncSession, workspace: Workspace
+@pytest.mark.parametrize(
+    ("change", "code"),
+    [
+        (lambda steps: steps[0].update(required_steps=[4]), "unknown_step"),
+        (lambda steps: steps[0].update(required_steps=[0]), "circular_steps"),
+        (lambda steps: steps[0].update(required_steps=[3]), "circular_steps"),
+        (lambda steps: steps.extend([steps[0]] * 47), "too_long"),
+    ],
+)
+async def test_an_impossible_plan_is_refused(
+    client: AsyncClient,
+    session: AsyncSession,
+    workspace: Workspace,
+    steps: list[Json],
+    change: Callable[[list[Json]], None],
+    code: str,
 ) -> None:
-    person = await make_account_with_password(session)
-    other = await make_shared_workspace(session, {person: Role.OWNER})
-    ready = await session.scalar(select(StepTemplate.id).where(StepTemplate.code == "crystals"))
-    for template_id in (uuid4(), await find_template(session, other, "Crystals"), ready):
-        await refuse_template(client, session, workspace, template_id)
+    change(steps)
 
-
-async def refuse_template(
-    client: AsyncClient, session: AsyncSession, workspace: Workspace, template_id: UUID | None
-) -> None:
-    refused = await client.post(
-        f"/api/workspaces/{workspace.id}/series",
-        json={
-            "name": "Invented Series",
-            "formula": None,
-            "parameters": [],
-            "step_template_id": str(template_id),
-        },
-    )
+    refused = await create(client, workspace, steps)
 
     assert refused.status_code == 422
     (detail,) = refused.json()["details"]
-    assert (detail["location"], detail["code"]) == (
-        ["body", "step_template_id"],
-        "unknown_step_template",
-    )
-    assert (await session.scalars(select(Series))).all() == []
+    assert (detail["location"], detail["code"]) == (["body", "steps"], code)
+    await assert_nothing_saved(session)
+
+
+async def test_a_long_list_is_refused_before_its_order_is_checked(steps: list[Json]) -> None:
+    circle = [{**steps[0], "required_steps": [(place + 1) % 51]} for place in range(51)]
+
+    with pytest.raises(ValidationError) as refused:
+        NewSeries.model_validate(
+            {"name": "Invented Series", "formula": None, "parameters": [], "steps": circle}
+        )
+
+    assert [error["type"] for error in refused.value.errors()] == ["too_long"]
+
+
+async def test_repeated_names_are_refused_one_by_one(
+    client: AsyncClient, session: AsyncSession, workspace: Workspace, steps: list[Json]
+) -> None:
+    steps[1]["name"] = "synthesis"
+    steps[3]["name"] = " ANNEALING "
+
+    refused = await create(client, workspace, steps)
+
+    assert refused.status_code == 422
+    assert [(item["location"], item["code"]) for item in refused.json()["details"]] == [
+        (["body", "steps", 1, "name"], "repeated_step"),
+        (["body", "steps", 3, "name"], "repeated_step"),
+    ]
+    await assert_nothing_saved(session)
+
+
+async def test_unknown_types_and_those_of_another_workspace_are_refused(
+    client: AsyncClient, session: AsyncSession, workspace: Workspace, steps: list[Json]
+) -> None:
+    person = await make_account_with_password(session)
+    other = await make_shared_workspace(session, {person: Role.OWNER})
+    foreign = await add_type(session, other, "Invented etching")
+    steps[1]["step_type_id"] = str(foreign.id)
+    steps[2]["step_type_id"] = str(uuid4())
+
+    refused = await create(client, workspace, steps)
+
+    assert refused.status_code == 422
+    assert [(item["location"], item["code"]) for item in refused.json()["details"]] == [
+        (["body", "steps", 1, "step_type_id"], "unknown_step_type"),
+        (["body", "steps", 2, "step_type_id"], "unknown_step_type"),
+    ]
+    await assert_nothing_saved(session)

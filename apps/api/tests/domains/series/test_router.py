@@ -37,7 +37,7 @@ NEW_SERIES: dict[str, Any] = {
         {"name": "x", "quantity": "number", "unit": "1"},
         {"name": "T_ann", "quantity": "temperature", "unit": "°C"},
     ],
-    "step_template_id": None,
+    "steps": [],
 }
 
 NUMBER = {"quantity": "number", "unit": "1"}
@@ -137,7 +137,7 @@ async def test_a_series_needs_neither_formula_nor_parameters(
             "name": "Invented Trials",
             "formula": None,
             "parameters": [],
-            "step_template_id": None,
+            "steps": [],
         },
     )
 

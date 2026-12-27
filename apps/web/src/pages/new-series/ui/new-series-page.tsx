@@ -13,7 +13,11 @@ import {
 } from "@shared/ui/screen-states";
 
 import { NEW_SERIES_STRINGS } from "../config/strings";
-import { quantitiesQuery, stepTemplatesQuery } from "../model/requests";
+import {
+  quantitiesQuery,
+  stepTemplatesQuery,
+  stepTypesQuery,
+} from "../model/requests";
 import { NewSeriesForm } from "./new-series-form";
 
 const STRINGS = NEW_SERIES_STRINGS;
@@ -25,14 +29,20 @@ const LoadedForm = ({
 }) => {
   const templates = useQuery(stepTemplatesQuery(workspace.id));
   const quantities = useQuery(quantitiesQuery);
-  const error = templates.error ?? quantities.error;
+  const stepTypes = useQuery(stepTypesQuery(workspace.id));
+  const error = templates.error ?? quantities.error ?? stepTypes.error;
 
-  if (templates.data !== undefined && quantities.data !== undefined) {
+  if (
+    templates.data !== undefined &&
+    quantities.data !== undefined &&
+    stepTypes.data !== undefined
+  ) {
     return (
       <NewSeriesForm
         workspace={workspace}
         templates={templates.data}
         quantities={quantities.data}
+        stepTypes={stepTypes.data}
       />
     );
   }
@@ -45,6 +55,7 @@ const LoadedForm = ({
       onRetry={() => {
         void templates.refetch();
         void quantities.refetch();
+        void stepTypes.refetch();
       }}
     />
   );

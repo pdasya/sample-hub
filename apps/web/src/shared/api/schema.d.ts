@@ -1248,8 +1248,8 @@ export interface components {
          * NewSeries
          * @description Two parameters with the same name are refused with the code `repeated_name`.
          *
-         *     Each wrong entry of `added_step_type_ids` is refused with `unknown_step_type`, or with
-         *     `repeated_step` if the series would have two steps with the same name.
+         *     A list of steps is refused with `unknown_step` if a step waits for one that is not in the list,
+         *     and with `circular_steps` if steps wait for each other, so that none of them could ever start.
          */
         NewSeries: {
             /** Name */
@@ -1265,16 +1265,35 @@ export interface components {
              */
             parameters: components["schemas"]["NewParameter"][];
             /**
-             * Step Template Id
-             * @description The template from `/step-templates` of the workspace whose steps the series starts with, or null for an empty list. Any other is refused, and the detail of the error has the code `unknown_step_template`.
+             * Steps
+             * @description In the order of the columns, which says nothing about what has to be done first. Can be empty. To start with a template, send its steps without the extra ones that the person did not add. The series does not remember the template.
              */
-            step_template_id: string | null;
+            steps: components["schemas"]["NewStep"][];
+        };
+        /** NewStep */
+        NewStep: {
             /**
-             * Added Step Type Ids
-             * @description Types from `/step-types` of the workspace. A step of each is added at the end, in this order. If the template has an extra step of the type, that one is copied, and it waits for those of its required steps that the series has. Otherwise the step is as its type says and waits for nothing.
-             * @default []
+             * Step Type Id
+             * Format: uuid
+             * @description A type from `/step-types` of the workspace. Any other is refused, and the detail of the error has the code `unknown_step_type`.
              */
-            added_step_type_ids?: string[];
+            step_type_id: string;
+            /**
+             * Name
+             * @description What the step is called in the series. Two steps with the same name, whatever the letter case, are refused with `repeated_step`.
+             */
+            name: string;
+            done_on: components["schemas"]["DoneOn"];
+            /**
+             * Is Optional
+             * @description Does not count in the percentage.
+             */
+            is_optional: boolean;
+            /**
+             * Required Steps
+             * @description The steps that have to be done before this one, by their place in the list, counted from 0.
+             */
+            required_steps: number[];
         };
         /**
          * NewStepTemplate
@@ -1312,7 +1331,7 @@ export interface components {
             step_type_id: string;
             /**
              * Name
-             * @description What the step is called in a new series. Two steps with the same name, whatever the letter case, are refused with `repeated_step`.
+             * @description What the step is called in the series. Two steps with the same name, whatever the letter case, are refused with `repeated_step`.
              */
             name: string;
             done_on: components["schemas"]["DoneOn"];
@@ -1322,15 +1341,15 @@ export interface components {
              */
             is_optional: boolean;
             /**
-             * Is Extra
-             * @description A new series gets the step only if a person adds its type.
-             */
-            is_extra: boolean;
-            /**
              * Required Steps
              * @description The steps that have to be done before this one, by their place in the list, counted from 0.
              */
             required_steps: number[];
+            /**
+             * Is Extra
+             * @description A new series gets the step only if a person adds its type.
+             */
+            is_extra: boolean;
         };
         /**
          * OpenInvitation

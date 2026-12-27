@@ -14,6 +14,9 @@ export const stepTemplatesQuery = (workspaceId: string) =>
     pathOf(workspaceId),
   );
 
+export const stepTypesQuery = (workspaceId: string) =>
+  apiQuery("/api/workspaces/{workspace_id}/step-types", pathOf(workspaceId));
+
 const seriesQuery = (workspaceId: string) =>
   apiQuery("/api/workspaces/{workspace_id}/series", pathOf(workspaceId));
 

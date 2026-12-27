@@ -1,12 +1,11 @@
 """Routes for the step types and step templates that a workspace can use."""
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator
 from contextlib import contextmanager
 from http import HTTPStatus
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException
-from fastapi.exceptions import RequestValidationError
 from sqlalchemy import select
 
 from sample_hub_api.domains.steps import service
@@ -26,6 +25,7 @@ from sample_hub_api.shared.db.steps import DoneOn, StepKind, StepResult, StepTyp
 from sample_hub_api.shared.errors import ApiError
 from sample_hub_api.shared.http.session import DatabaseSession
 from sample_hub_api.shared.http.sign_in import SignedInAccount
+from sample_hub_api.shared.http.steps import step_refusals
 from sample_hub_api.shared.http.workspace import EditableWorkspace, OpenWorkspace
 
 router = APIRouter(prefix="/workspaces/{workspace_id}", tags=["steps"])
@@ -79,7 +79,7 @@ async def create_step_template(
     """To copy a template or the plan of a series, send its steps under a new name. 409 with
     `name_taken`, or with `edit_conflict` if someone else chose a default at the same moment.
     """
-    with _refusals():
+    with _refusals(), step_refusals():
         template_id = await service.create_template(
             session, actor.id, access.workspace.id, _plan(body)
         )
@@ -97,7 +97,7 @@ async def change_step_template(
     """Replaces everything in the template. Existing series keep their steps. 409 with `name_taken`,
     or with `edit_conflict` if the template was changed after it was loaded.
     """
-    with _refusals():
+    with _refusals(), step_refusals():
         await service.change_template(
             session,
             actor.id,
@@ -158,7 +158,7 @@ def _plan(body: NewStepTemplate) -> service.TemplatePlan:
         name=body.name,
         is_default=body.is_default,
         steps=[
-            service.PlannedStep(
+            service.PlannedTemplateStep(
                 step_type_id=step.step_type_id,
                 name=step.name,
                 done_on=step.done_on,
@@ -168,17 +168,6 @@ def _plan(body: NewStepTemplate) -> service.TemplatePlan:
             )
             for step in body.steps
         ],
-    )
-
-
-def _wrong_steps(
-    indexes: Sequence[int], field: str, code: str, message: str
-) -> RequestValidationError:
-    return RequestValidationError(
-        [
-            {"type": code, "loc": ("body", "steps", index, field), "msg": message}
-            for index in indexes
-        ]
     )
 
 
@@ -195,15 +184,4 @@ def _refusals() -> Iterator[None]:
     except service.NameTakenError as error:
         raise ApiError(
             HTTPStatus.CONFLICT, "name_taken", "Another step template has this name"
-        ) from error
-    except service.UnknownStepTypesError as error:
-        raise _wrong_steps(
-            error.indexes,
-            "step_type_id",
-            "unknown_step_type",
-            "There is no such step type in this workspace",
-        ) from error
-    except service.RepeatedStepsError as error:
-        raise _wrong_steps(
-            error.indexes, "name", "repeated_step", "An earlier step has the same name"
         ) from error

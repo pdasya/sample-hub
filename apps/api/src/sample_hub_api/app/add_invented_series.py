@@ -447,9 +447,8 @@ async def _fill_series(
         name=name,
         formula=formula,
         parameters=parameters,
-        # No template has the optional and hidden steps that this series shows.
-        step_template_id=None,
-        added_step_type_ids=[],
+        # Added below, because a new series has no hidden steps.
+        steps=[],
     )
     filling = _Filling(
         session=session,

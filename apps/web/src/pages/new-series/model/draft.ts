@@ -1,10 +1,9 @@
 import type { Schema } from "@shared/api";
 
+import { type StepPlanDraft, toNewSteps } from "./step-plan";
+
 export const MAX_PARAMETERS = 50;
 export const MAX_TEXT_LENGTH = 200;
-
-/** The choice of a series without steps. The API gets null for it. */
-export const NO_STEPS = "none";
 
 export interface ParameterDraft {
   /** Stays the same when parameters before it are removed. */
@@ -20,8 +19,7 @@ export type ParameterChange = Partial<Omit<ParameterDraft, "key">>;
 export interface SeriesDraft {
   name: string;
   formula: string;
-  /** The ID of a step template, `NO_STEPS`, or empty until it is chosen. */
-  stepPlan: string;
+  stepPlan: StepPlanDraft;
   parameters: readonly ParameterDraft[];
 }
 
@@ -30,13 +28,6 @@ export type ChangeDraft = (
   part: Partial<SeriesDraft>,
   corrected: readonly string[],
 ) => void;
-
-export const defaultStepPlan = (
-  templates: readonly Schema<"StepTemplateSummary">[],
-) =>
-  templates.length === 0
-    ? NO_STEPS
-    : (templates.find(({ is_default }) => is_default)?.id ?? "");
 
 export const toNewSeries = ({
   name,
@@ -51,5 +42,5 @@ export const toNewSeries = ({
     quantity: parameter.quantity,
     unit: parameter.unit,
   })),
-  step_template_id: stepPlan === NO_STEPS ? null : stepPlan,
+  steps: toNewSteps(stepPlan),
 });

@@ -3193,29 +3193,14 @@
             "title": "Parameters",
             "description": "Can be empty. All are equal."
           },
-          "step_template_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Step Template Id",
-            "description": "The template from `/step-templates` of the workspace whose steps the series starts with, or null for an empty list. Any other is refused, and the detail of the error has the code `unknown_step_template`."
-          },
-          "added_step_type_ids": {
+          "steps": {
             "items": {
-              "type": "string",
-              "format": "uuid"
+              "$ref": "#/components/schemas/NewStep"
             },
             "type": "array",
             "maxItems": 50,
-            "title": "Added Step Type Ids",
-            "description": "Types from `/step-types` of the workspace. A step of each is added at the end, in this order. If the template has an extra step of the type, that one is copied, and it waits for those of its required steps that the series has. Otherwise the step is as its type says and waits for nothing.",
-            "default": []
+            "title": "Steps",
+            "description": "In the order of the columns, which says nothing about what has to be done first. Can be empty. To start with a template, send its steps without the extra ones that the person did not add. The series does not remember the template."
           }
         },
         "additionalProperties": false,
@@ -3224,10 +3209,55 @@
           "name",
           "formula",
           "parameters",
-          "step_template_id"
+          "steps"
         ],
         "title": "NewSeries",
-        "description": "Two parameters with the same name are refused with the code `repeated_name`.\n\nEach wrong entry of `added_step_type_ids` is refused with `unknown_step_type`, or with\n`repeated_step` if the series would have two steps with the same name."
+        "description": "Two parameters with the same name are refused with the code `repeated_name`.\n\nA list of steps is refused with `unknown_step` if a step waits for one that is not in the list,\nand with `circular_steps` if steps wait for each other, so that none of them could ever start."
+      },
+      "NewStep": {
+        "properties": {
+          "step_type_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Step Type Id",
+            "description": "A type from `/step-types` of the workspace. Any other is refused, and the detail of the error has the code `unknown_step_type`."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "description": "What the step is called in the series. Two steps with the same name, whatever the letter case, are refused with `repeated_step`."
+          },
+          "done_on": {
+            "$ref": "#/components/schemas/DoneOn"
+          },
+          "is_optional": {
+            "type": "boolean",
+            "title": "Is Optional",
+            "description": "Does not count in the percentage."
+          },
+          "required_steps": {
+            "items": {
+              "type": "integer",
+              "minimum": 0.0
+            },
+            "type": "array",
+            "uniqueItems": true,
+            "title": "Required Steps",
+            "description": "The steps that have to be done before this one, by their place in the list, counted from 0."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "step_type_id",
+          "name",
+          "done_on",
+          "is_optional",
+          "required_steps"
+        ],
+        "title": "NewStep"
       },
       "NewStepTemplate": {
         "properties": {
@@ -3277,7 +3307,7 @@
             "maxLength": 200,
             "minLength": 1,
             "title": "Name",
-            "description": "What the step is called in a new series. Two steps with the same name, whatever the letter case, are refused with `repeated_step`."
+            "description": "What the step is called in the series. Two steps with the same name, whatever the letter case, are refused with `repeated_step`."
           },
           "done_on": {
             "$ref": "#/components/schemas/DoneOn"
@@ -3286,11 +3316,6 @@
             "type": "boolean",
             "title": "Is Optional",
             "description": "Does not count in the percentage."
-          },
-          "is_extra": {
-            "type": "boolean",
-            "title": "Is Extra",
-            "description": "A new series gets the step only if a person adds its type."
           },
           "required_steps": {
             "items": {
@@ -3301,6 +3326,11 @@
             "uniqueItems": true,
             "title": "Required Steps",
             "description": "The steps that have to be done before this one, by their place in the list, counted from 0."
+          },
+          "is_extra": {
+            "type": "boolean",
+            "title": "Is Extra",
+            "description": "A new series gets the step only if a person adds its type."
           }
         },
         "additionalProperties": false,
@@ -3310,8 +3340,8 @@
           "name",
           "done_on",
           "is_optional",
-          "is_extra",
-          "required_steps"
+          "required_steps",
+          "is_extra"
         ],
         "title": "NewTemplateStep"
       },
