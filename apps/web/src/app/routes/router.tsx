@@ -8,6 +8,7 @@ import { NewSeriesPage } from "@pages/new-series";
 import { NotBuiltPage } from "@pages/not-built";
 import { NotFoundPage } from "@pages/not-found";
 import { PasswordResetPage } from "@pages/password-reset";
+import { SeriesPage } from "@pages/series";
 import { SeriesListPage } from "@pages/series-list";
 import { SignInPage } from "@pages/sign-in";
 import { SignUpPage } from "@pages/sign-up";
@@ -80,6 +81,10 @@ export const router = createBrowserRouter([
               {
                 path: WORKSPACE_PATTERNS.newSeries,
                 element: <NewSeriesPage />,
+              },
+              {
+                path: WORKSPACE_PATTERNS.oneSeries(":seriesId"),
+                element: <SeriesPage />,
               },
               {
                 path: WORKSPACE_PATTERNS.members,
