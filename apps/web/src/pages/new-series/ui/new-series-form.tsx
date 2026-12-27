@@ -171,6 +171,7 @@ export const NewSeriesForm = ({
           templates={templates}
           stepTypes={stepTypes}
           problems={problems}
+          isLocked={create.isPending}
           onChange={change}
         />
       </fieldset>

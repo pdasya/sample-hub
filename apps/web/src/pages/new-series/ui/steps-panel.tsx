@@ -24,6 +24,7 @@ import {
 } from "../model/step-plan";
 import { ChoiceField } from "./choice-field";
 import { ReplaceStepsQuestion } from "./replace-steps-question";
+import { SortableSteps } from "./sortable-steps";
 import { StepHeadings, StepRow } from "./step-row";
 
 const STRINGS = NEW_SERIES_STRINGS.steps;
@@ -33,12 +34,15 @@ export const StepsPanel = ({
   templates,
   stepTypes,
   problems,
+  isLocked,
   onChange,
 }: {
   plan: StepPlanDraft;
   templates: readonly Schema<"StepTemplateSummary">[];
   stepTypes: readonly Schema<"StepTypeSummary">[];
   problems: Problems;
+  /** While the form is being sent. */
+  isLocked: boolean;
   onChange: ChangeDraft;
 }) => {
   const addLabelId = useId();
@@ -86,8 +90,12 @@ export const StepsPanel = ({
     );
   };
 
-  const move = (step: StepDraft, distance: number) => {
-    const place = steps.indexOf(step) + distance;
+  const move = (key: string, place: number) => {
+    const step = steps.find((other) => other.key === key);
+
+    if (step === undefined) {
+      return;
+    }
     setNotice(STRINGS.moved(nameOf(step), place + 1, steps.length));
     onChange({ stepPlan: moveStep(plan, step, place) }, []);
   };
@@ -143,40 +151,51 @@ export const StepsPanel = ({
           sourceField.current?.querySelector("button")?.focus();
         }}
       />
-      <div role="group" aria-label={STRINGS.title}>
+      <div
+        role="group"
+        aria-label={STRINGS.title}
+        // A step dragged below the end would make the page longer, and it would scroll forever.
+        className="overflow-y-clip"
+      >
         {steps.length === 0 ? (
           <p className="m-0 text-(--color-zinc-600)">{STRINGS.empty}</p>
         ) : (
           <>
             <StepHeadings />
-            {steps.map((step, index) => (
-              <StepRow
-                key={step.key}
-                number={index + 1}
-                isLast={index === steps.length - 1}
-                step={step}
-                type={stepTypes.find(({ id }) => id === step.typeId)}
-                requiredNames={findRequiredSteps(step, plan).map(nameOf)}
-                problems={problems}
-                removeButtonRef={(button) => {
-                  const buttons = removeButtons.current;
-                  buttons.set(step.key, button);
+            <SortableSteps
+              keys={steps.map(({ key }) => key)}
+              isLocked={isLocked}
+              onMove={move}
+            >
+              {steps.map((step, index) => (
+                <StepRow
+                  key={step.key}
+                  number={index + 1}
+                  count={steps.length}
+                  step={step}
+                  type={stepTypes.find(({ id }) => id === step.typeId)}
+                  requiredNames={findRequiredSteps(step, plan).map(nameOf)}
+                  problems={problems}
+                  removeButtonRef={(button) => {
+                    const buttons = removeButtons.current;
+                    buttons.set(step.key, button);
 
-                  return () => {
-                    buttons.delete(step.key);
-                  };
-                }}
-                onChange={(part) => {
-                  change(step.key, part);
-                }}
-                onMove={(distance) => {
-                  move(step, distance);
-                }}
-                onRemove={() => {
-                  remove(step);
-                }}
-              />
-            ))}
+                    return () => {
+                      buttons.delete(step.key);
+                    };
+                  }}
+                  onChange={(part) => {
+                    change(step.key, part);
+                  }}
+                  onMove={(place) => {
+                    move(step.key, place);
+                  }}
+                  onRemove={() => {
+                    remove(step);
+                  }}
+                />
+              ))}
+            </SortableSteps>
             <p className="mt-2 mb-0 text-xs text-(--color-zinc-600)">
               {STRINGS.optionalExplanation}
             </p>

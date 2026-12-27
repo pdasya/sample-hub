@@ -323,6 +323,18 @@ const press = (name: string) => {
   fireEvent.click(screen.getByRole("button", { name }));
 };
 
+/** With the menu. Dragging needs a layout, which jsdom does not have. */
+const move = async (name: string, item: string) => {
+  const handle = screen.getByRole("button", {
+    name: new RegExp(`^Move ${name}, `),
+  });
+  fireEvent.click(handle);
+  fireEvent.click(await screen.findByRole("menuitem", { name: item }));
+  await waitFor(() => {
+    expect(document.activeElement).toBe(handle);
+  });
+};
+
 const errorOf = (field: HTMLElement) =>
   document.getElementById(field.getAttribute("aria-describedby") ?? "")
     ?.textContent;
@@ -653,13 +665,13 @@ test("steps are added, moved, renamed and made optional", async () => {
   // The template says what its extra step waits for.
   expect(stepRow(4).getByText("Annealing")).toBeTruthy();
 
-  press(steps.moveUp("Hall"));
-  press(steps.moveUp("Hall"));
-  press(steps.moveUp("Hall"));
-  press(steps.moveUp("Hall"));
+  await move("Hall", steps.moveUp);
+  expect(stepNames()).toEqual(["Synthesis", "Annealing", "Hall", "XRD"]);
+  await move("Hall", steps.moveToStart);
   expect(stepNames()).toEqual(["Hall", "Synthesis", "Annealing", "XRD"]);
+  expect(screen.getByText(steps.moved("Hall", 1, 4))).toBeTruthy();
   expect(
-    screen.getByText(steps.moved("Hall", 1, 4), { selector: "[role=status]" }),
+    screen.getByRole("button", { name: steps.move("Hall", 1, 4) }),
   ).toBeTruthy();
   fireEvent.click(stepRow(1).getByRole("switch", { name: steps.optional }));
   type(stepRow(3).getByLabelText(steps.name), "First annealing");
@@ -674,6 +686,28 @@ test("steps are added, moved, renamed and made optional", async () => {
     sentStep("Annealing", [1], { name: "First annealing" }),
     sentStep("XRD", [], { done_on: "synthesis" }),
   ]);
+});
+
+test("pressing the handle of a step again closes its menu", async () => {
+  await openForm();
+  const handle = screen.getByRole("button", {
+    name: steps.move("Annealing", 2, 2),
+  });
+  const pressHandle = () => {
+    fireEvent.pointerDown(handle, { button: 0 });
+    fireEvent.click(handle);
+  };
+
+  pressHandle();
+  await screen.findByRole("menu");
+  // Only then does the menu listen for a press outside of it.
+  await act(() => new Promise((resolve) => setTimeout(resolve)));
+  pressHandle();
+
+  await waitFor(() => {
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+  expect(document.activeElement).toBe(handle);
 });
 
 test("behind a removed step counts what that one needs", async () => {
@@ -790,10 +824,10 @@ test("changed steps are unsaved input too", async () => {
   const isAsked = () =>
     !globalThis.dispatchEvent(new Event("beforeunload", { cancelable: true }));
 
-  press(steps.moveDown("Synthesis"));
+  await move("Synthesis", steps.moveDown);
   expect(isAsked()).toBe(true);
 
-  press(steps.moveUp("Synthesis"));
+  await move("Synthesis", steps.moveUp);
   expect(isAsked()).toBe(false);
 });
 
