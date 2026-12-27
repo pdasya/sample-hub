@@ -1,10 +1,38 @@
-import { useTable } from "@tanstack/react-table";
-import { Fragment, useMemo } from "react";
+import { FlexRender, type Row, useTable } from "@tanstack/react-table";
+import { Fragment, memo, type RefObject, useMemo } from "react";
 
 import type { Schema } from "@shared/api";
 
 import { SERIES_STRINGS } from "../config/strings";
-import { MATRIX_FEATURES, matrixColumns } from "./matrix-columns";
+import { type ChosenCell, ChosenStepContext } from "./chosen-cell";
+import {
+  type ChooseCell,
+  MATRIX_FEATURES,
+  matrixColumns,
+} from "./matrix-columns";
+
+/** Drawn again only when its own data or its own chosen cell change. */
+const MatrixRow = memo(
+  ({
+    row,
+    chosenStepId,
+  }: {
+    row: Row<typeof MATRIX_FEATURES, Schema<"MatrixSampleSummary">>;
+    chosenStepId: string | null;
+  }) => {
+    return (
+      <ChosenStepContext value={chosenStepId}>
+        <tr className="group">
+          {row.getAllCells().map((cell) => (
+            <Fragment key={cell.id}>
+              <FlexRender cell={cell} />
+            </Fragment>
+          ))}
+        </tr>
+      </ChosenStepContext>
+    );
+  },
+);
 
 /**
  * All rows are in the page, so that the browser's search finds a sample and printing has all of
@@ -13,12 +41,20 @@ import { MATRIX_FEATURES, matrixColumns } from "./matrix-columns";
  */
 export const MatrixTable = ({
   matrix: { series, steps, samples },
+  frame,
+  chosen,
+  onChoose,
 }: {
   matrix: Schema<"SeriesMatrix">;
+  /** The element that scrolls. */
+  frame: RefObject<HTMLDivElement | null>;
+  chosen: ChosenCell | null;
+  /** Has to stay the same, or every cell is drawn again. */
+  onChoose: ChooseCell;
 }) => {
   const columns = useMemo(
-    () => matrixColumns({ series, steps }),
-    [series, steps],
+    () => matrixColumns({ series, steps, onChoose }),
+    [series, steps, onChoose],
   );
   const table = useTable({
     features: MATRIX_FEATURES,
@@ -29,6 +65,7 @@ export const MatrixTable = ({
 
   return (
     <div
+      ref={frame}
       role="region"
       aria-label={SERIES_STRINGS.matrix}
       // `relative` clips the texts for screen readers, which would stretch the page otherwise.
@@ -50,13 +87,11 @@ export const MatrixTable = ({
         </thead>
         <tbody>
           {table.getRowModel().rows.map((row) => (
-            <tr key={row.id} className="group">
-              {row.getAllCells().map((cell) => (
-                <Fragment key={cell.id}>
-                  <table.FlexRender cell={cell} />
-                </Fragment>
-              ))}
-            </tr>
+            <MatrixRow
+              key={row.id}
+              row={row}
+              chosenStepId={chosen?.sampleId === row.id ? chosen.stepId : null}
+            />
           ))}
         </tbody>
       </table>

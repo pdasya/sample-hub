@@ -52,6 +52,16 @@ def work_out_status(attempts: Iterable[PieceAttempt]) -> CellStatus:
     return CellStatus.IN_PROGRESS if latest else CellStatus.TO_DO
 
 
+def decides_status(piece_status: CellStatus, cell_status: CellStatus) -> bool:
+    """Whether the cell has its status because of this piece. More than one can.
+
+    `piece_status` is what `work_out_status()` gives for the attempts of the piece alone. The cell
+    has the first one of Done, Redo and In progress that any of its pieces has, so the pieces with
+    the same status are those that decide. To do and Skipped come from no piece.
+    """
+    return piece_status == cell_status and cell_status not in {CellStatus.TO_DO, CellStatus.SKIPPED}
+
+
 async def find_cell_statuses(session: AsyncSession, sample_ids: Select[UUID]) -> CellStatuses:
     """For the samples that the query `sample_ids` selects, each with every step of its series.
 

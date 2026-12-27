@@ -1,6 +1,7 @@
 import type { Schema } from "@shared/api";
 
 import { SERIES_STRINGS } from "../config/strings";
+import type { ChosenCell } from "./chosen-cell";
 
 type CellStatus = Schema<"CellStatus">;
 
@@ -28,25 +29,43 @@ const MARKS: Record<CellStatus, { sign: string; className: string }> = {
 
 const MARK =
   "inline-flex h-6.5 w-7.5 items-center justify-center rounded-md border align-middle text-xs font-semibold";
+const BUTTON =
+  "cursor-pointer p-0 outline-offset-1 outline-foreground focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none aria-[current]:outline-2";
 
-/** One element with a sign, not an SVG icon, because a large series has ten thousand of them. */
-export const StatusMark = ({
+/**
+ * A cell of the matrix. The mark itself is the button, with a sign and not an SVG icon, because a
+ * large series has ten thousand of them.
+ */
+export const StatusButton = ({
   status,
-  isDropped = false,
+  name,
+  cell,
+  isDropped,
+  isChosen,
+  onChoose,
 }: {
   status: CellStatus;
-  isDropped?: boolean;
+  /** The sample, the step and the status. */
+  name: string;
+  cell: ChosenCell;
+  isDropped: boolean;
+  isChosen: boolean;
+  onChoose: (cell: ChosenCell, button: HTMLButtonElement) => void;
 }) => {
   const { sign, className } = MARKS[status];
 
   return (
-    <span
-      role="img"
-      aria-label={SERIES_STRINGS.statuses[status]}
-      className={`${MARK} ${className} ${isDropped ? "opacity-50" : ""}`}
+    <button
+      type="button"
+      aria-label={name}
+      aria-current={isChosen || undefined}
+      onClick={({ currentTarget }) => {
+        onChoose(cell, currentTarget);
+      }}
+      className={`${MARK} ${BUTTON} ${className} ${isDropped && !isChosen ? "opacity-50" : ""}`}
     >
       {sign}
-    </span>
+    </button>
   );
 };
 
@@ -58,7 +77,7 @@ const LEGEND_ORDER: readonly CellStatus[] = [
   "skipped",
 ];
 
-/** Hidden from screen readers, which hear the name of the status in each cell. */
+/** Hidden from screen readers, which hear the status in the name of each cell. */
 export const StatusLegend = () => (
   <ul
     aria-hidden="true"
@@ -66,7 +85,9 @@ export const StatusLegend = () => (
   >
     {LEGEND_ORDER.map((status) => (
       <li key={status} className="inline-flex items-center gap-1.5">
-        <StatusMark status={status} />
+        <span className={`${MARK} ${MARKS[status].className}`}>
+          {MARKS[status].sign}
+        </span>
         {SERIES_STRINGS.statuses[status]}
       </li>
     ))}

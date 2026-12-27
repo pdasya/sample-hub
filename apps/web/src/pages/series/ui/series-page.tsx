@@ -11,7 +11,7 @@ import {
 } from "@shared/ui/screen-states";
 
 import { SERIES_STRINGS } from "../config/strings";
-import { MatrixTable } from "./matrix-table";
+import { MatrixWithPanel } from "./matrix-with-panel";
 import { StatusLegend } from "./status-mark";
 
 const summary = ({ samples, completion }: Schema<"SeriesMatrix">) => {
@@ -40,8 +40,8 @@ const Matrix = ({ matrix }: { matrix: Schema<"SeriesMatrix"> }) => {
       ) : (
         <StatusLegend />
       )}
-      {/* Another series starts at its first sample. */}
-      <MatrixTable key={matrix.series.id} matrix={matrix} />
+      {/* Another series starts at its first sample, without a chosen cell. */}
+      <MatrixWithPanel key={matrix.series.id} matrix={matrix} />
     </>
   );
 };

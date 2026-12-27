@@ -1,18 +1,21 @@
 import { createColumnHelper, tableFeatures } from "@tanstack/react-table";
-import type { ReactNode } from "react";
+import { type ReactNode, useContext } from "react";
 
 import type { Schema } from "@shared/api";
 import { cn } from "@shared/lib/utils";
 
 import { SERIES_STRINGS } from "../config/strings";
-import { StatusMark } from "./status-mark";
+import { type ChosenCell, ChosenStepContext } from "./chosen-cell";
+import { StatusButton } from "./status-mark";
 
 type MatrixSample = Schema<"MatrixSampleSummary">;
 
 /** The unit of a plain number in the API. */
-const NO_UNIT = "1";
+export const NO_UNIT = "1";
 
 export const MATRIX_FEATURES = tableFeatures({});
+
+export type ChooseCell = (cell: ChosenCell, button: HTMLButtonElement) => void;
 
 const helper = createColumnHelper<typeof MATRIX_FEATURES, MatrixSample>();
 
@@ -117,11 +120,39 @@ const ValueCell = ({ value }: { value: string | undefined }) => (
   </td>
 );
 
+const StatusCell = ({
+  sample,
+  step,
+  status,
+  onChoose,
+}: {
+  sample: MatrixSample;
+  step: Schema<"SeriesStepSummary">;
+  status: Schema<"CellStatus">;
+  onChoose: ChooseCell;
+}) => (
+  <StatusButton
+    status={status}
+    name={SERIES_STRINGS.cell.open(
+      sample.label,
+      step.name,
+      SERIES_STRINGS.statuses[status],
+    )}
+    cell={{ sampleId: sample.id, stepId: step.id }}
+    isDropped={sample.drop_reason !== null}
+    isChosen={useContext(ChosenStepContext) === step.id}
+    onChoose={onChoose}
+  />
+);
+
 /** Each column draws its whole `th` and `td`: the sample, the parameters, then the steps. */
 export const matrixColumns = ({
   series,
   steps,
-}: Pick<Schema<"SeriesMatrix">, "series" | "steps">) =>
+  onChoose,
+}: Pick<Schema<"SeriesMatrix">, "series" | "steps"> & {
+  onChoose: ChooseCell;
+}) =>
   helper.columns([
     helper.accessor("label", {
       header: () => (
@@ -176,9 +207,11 @@ export const matrixColumns = ({
                 return (
                   <td className={STATUS_CELL}>
                     {status !== undefined && (
-                      <StatusMark
+                      <StatusCell
+                        sample={row.original}
+                        step={step}
                         status={status}
-                        isDropped={row.original.drop_reason !== null}
+                        onChoose={onChoose}
                       />
                     )}
                   </td>

@@ -1503,6 +1503,80 @@
         }
       }
     },
+    "/api/workspaces/{workspace_id}/series/{series_id}/samples/{sample_id}/steps/{step_id}": {
+      "get": {
+        "tags": [
+          "series"
+        ],
+        "summary": "Get Matrix Cell",
+        "description": "One cell of the matrix with everything that was done in it, for each piece separately. 404\nalso for a hidden step, which the matrix does not have.",
+        "operationId": "get_matrix_cell",
+        "parameters": [
+          {
+            "name": "sample_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Sample Id"
+            }
+          },
+          {
+            "name": "step_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Step Id"
+            }
+          },
+          {
+            "name": "series_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Series Id"
+            }
+          },
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workspace Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatrixCellDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/workspaces/{workspace_id}/series/{series_id}/parameters": {
       "post": {
         "tags": [
@@ -2349,6 +2423,163 @@
         ],
         "title": "Answer"
       },
+      "AttemptState": {
+        "type": "string",
+        "enum": [
+          "in_progress",
+          "done",
+          "redo"
+        ],
+        "title": "AttemptState",
+        "description": "There is none for \"to do\": a step without an attempt is still to be done."
+      },
+      "CellAttemptSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AttemptState"
+          },
+          "redo_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Redo Reason"
+          },
+          "is_main": {
+            "type": "boolean",
+            "title": "Is Main"
+          },
+          "is_in_history": {
+            "type": "boolean",
+            "title": "Is In History"
+          },
+          "performed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Performed By"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "confirmed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed By"
+          },
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "state",
+          "redo_reason",
+          "is_main",
+          "is_in_history",
+          "performed_by",
+          "started_at",
+          "confirmed_by",
+          "confirmed_at"
+        ],
+        "title": "CellAttemptSummary",
+        "description": "One execution of the step. `performed_by` and `confirmed_by` are names, null if unknown or\nnot confirmed. A confirmed attempt that was sent to `redo` afterwards keeps its confirmation.\nThe attempt that `is_main` is the one that plots read. One that `is_in_history` is no longer\nvalid, because an earlier step was repeated, and does not count in the status."
+      },
+      "CellPieceSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "cut_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cut From"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CellStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decides_status": {
+            "type": "boolean",
+            "title": "Decides Status"
+          },
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/CellAttemptSummary"
+            },
+            "type": "array",
+            "title": "Attempts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "cut_from",
+          "status",
+          "decides_status",
+          "attempts"
+        ],
+        "title": "CellPieceSummary",
+        "description": "`status` is the one of this piece alone, and null if all its attempts are in history. The\ncell has its status because of the pieces with `decides_status`; there is none if the step is\nto do or skipped. `cut_from` is the label of the pellet of a bar or a disc."
+      },
       "CellStatus": {
         "type": "string",
         "enum": [
@@ -2359,6 +2590,25 @@
           "skipped"
         ],
         "title": "CellStatus"
+      },
+      "CellSynthesisSummary": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "sample_count": {
+            "type": "integer",
+            "title": "Sample Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "sample_count"
+        ],
+        "title": "CellSynthesisSummary",
+        "description": "The batch that the step is done on, with the number of samples that share it."
       },
       "CompletionSummary": {
         "properties": {
@@ -2899,6 +3149,62 @@
         ],
         "title": "LinkAccountStep",
         "description": "`email` already has an account, which first has to be signed in to.\n\n`has_password` is false if that account signs in only with another service."
+      },
+      "MatrixCellDetails": {
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/CellStatus"
+          },
+          "waits_for": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waits For"
+          },
+          "synthesis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CellSynthesisSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pieces": {
+            "items": {
+              "$ref": "#/components/schemas/CellPieceSummary"
+            },
+            "type": "array",
+            "title": "Pieces"
+          },
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/CellAttemptSummary"
+            },
+            "type": "array",
+            "title": "Attempts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "waits_for",
+          "synthesis",
+          "pieces",
+          "attempts"
+        ],
+        "title": "MatrixCellDetails",
+        "description": "`status` and `waits_for` are those of the matrix. For a step on pieces, `pieces` has every\npiece of the right kind that the sample has now, and `attempts` is empty. For a step on the\nwhole sample or synthesis it is the other way round. `synthesis` is null for a step that is not\ndone on the synthesis, and for a sample without one. Attempts are the newest first."
       },
       "MatrixCellSummary": {
         "properties": {

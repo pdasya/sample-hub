@@ -13,6 +13,7 @@ from sample_hub_api.shared.db.steps import DoneOn, SeriesStep, SkippedStep, Step
 from sample_hub_api.shared.progress.cells import (
     CellStatus,
     PieceAttempt,
+    decides_status,
     find_cell_statuses,
     work_out_status,
 )
@@ -68,6 +69,23 @@ def test_status_follows_from_the_attempts(
     attempts: list[tuple[UUID | None, AttemptState]], expected: CellStatus
 ) -> None:
     assert work_out_status(PieceAttempt(*attempt) for attempt in attempts) == expected
+
+
+@pytest.mark.parametrize(
+    ("piece", "cell", "expected"),
+    [
+        (CellStatus.DONE, CellStatus.DONE, True),
+        (CellStatus.REDO, CellStatus.DONE, False),
+        (CellStatus.IN_PROGRESS, CellStatus.REDO, False),
+        (CellStatus.IN_PROGRESS, CellStatus.IN_PROGRESS, True),
+        (CellStatus.TO_DO, CellStatus.TO_DO, False),
+        (CellStatus.DONE, CellStatus.SKIPPED, False),
+    ],
+)
+def test_pieces_with_the_status_of_the_cell_decide_it(
+    piece: CellStatus, cell: CellStatus, expected: bool
+) -> None:
+    assert decides_status(piece, cell) is expected
 
 
 async def test_latest_attempt_is_the_one_added_last(session: AsyncSession, series: Series) -> None:
